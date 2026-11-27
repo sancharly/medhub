@@ -28,6 +28,8 @@ export const LAZY_GROUPS = [
   "src/core/appointments/index.ts",
   "src/core/consent/index.ts",
   "src/core/admin/index.ts",
+  // The DICOM viewer module's page, with Cornerstone behind it (TASK-102, ADR-0025 decision 7).
+  "src/modules/dicom-viewer/ViewerPage.tsx",
 ];
 
 const kB = (bytes) => (bytes / 1000).toFixed(2);

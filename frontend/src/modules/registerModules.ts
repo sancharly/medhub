@@ -1,3 +1,4 @@
+import { dicomViewerModule } from "./dicom-viewer/descriptor";
 import { moduleRegistry } from "./registry";
 import type { ModuleRegistryContract } from "./registry";
 
@@ -6,5 +7,5 @@ import type { ModuleRegistryContract } from "./registry";
  * module is a new folder plus one `registry.register(...)` line here.
  */
 export function registerModules(registry: ModuleRegistryContract = moduleRegistry): void {
-  void registry;
+  registry.register(dicomViewerModule);
 }

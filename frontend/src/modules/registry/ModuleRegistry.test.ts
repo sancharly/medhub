@@ -47,6 +47,22 @@ describe("ModuleRegistry", () => {
     expect(registry.list()).toEqual([first]);
   });
 
+  it.each(["", "A", "1a", "a/b", "../x", "a b", "a.b", "é", "-a", "_a", "a".repeat(65), "a\n"])(
+    "throws on the module key %j (the backend manifest-key pattern) and registers nothing",
+    (moduleKey) => {
+      const registry = new ModuleRegistry();
+      expect(() => registry.register(moduleOf(moduleKey))).toThrow(/not a valid module key/);
+      expect(registry.list()).toEqual([]);
+    }
+  );
+
+  it.each(["a", "dicom-viewer", "my_module", "a1-b_2", "a".repeat(64)])(
+    "accepts the module key %j",
+    (moduleKey) => {
+      expect(() => new ModuleRegistry().register(moduleOf(moduleKey))).not.toThrow();
+    }
+  );
+
   it.each(["/abs", "../up", "a/../b", "a/.."])("throws on the route path %j", (path) => {
     const registry = new ModuleRegistry();
     expect(() => registry.register(moduleOf("a", ["ok", path]))).toThrow(/relative/);

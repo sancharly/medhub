@@ -42,7 +42,8 @@ export class ApiClient {
   private async request<T>(
     method: string,
     path: string,
-    body?: unknown
+    body?: unknown,
+    responseType: "json" | "arrayBuffer" = "json"
   ): Promise<T> {
     const isForm = body instanceof FormData;
     const headers: HeadersInit = {};
@@ -81,6 +82,8 @@ export class ApiClient {
 
       });
     }
+
+    if (responseType === "arrayBuffer") return (await response.arrayBuffer()) as unknown as T;
 
     if (response.status === 204 || response.headers.get("content-length") === "0") {
       return undefined as unknown as T;
@@ -145,6 +148,19 @@ export class ApiClient {
 
   getAttachmentUrl(attachmentId: string): string {
     return `${this.baseUrl}/attachments/${attachmentId}`;
+  }
+
+  /**
+   * The stored DICOM object of an attachment, byte for byte, from the DICOM module endpoint (SR-017
+   * AC 8, AC 11). Module routers are not part of `openapi.json`, so this method has no generated type.
+   */
+  getDicomStudy(attachmentId: string): Promise<ArrayBuffer> {
+    return this.request<ArrayBuffer>(
+      "GET",
+      `/modules/dicom-viewer/studies/${encodeURIComponent(attachmentId)}`,
+      undefined,
+      "arrayBuffer"
+    );
   }
 
   listMyModules(): Promise<string[]> {

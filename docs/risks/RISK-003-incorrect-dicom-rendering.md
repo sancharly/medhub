@@ -20,6 +20,22 @@ links:
     relation: relates_to
   - target: SOUP-037
     relation: relates_to
+  - target: SOUP-038
+    relation: relates_to
+  - target: SOUP-039
+    relation: relates_to
+  - target: SOUP-040
+    relation: relates_to
+  - target: SOUP-041
+    relation: relates_to
+  - target: SOUP-042
+    relation: relates_to
+  - target: SOUP-045
+    relation: relates_to
+  - target: SOUP-046
+    relation: relates_to
+  - target: SOUP-047
+    relation: relates_to
 tags:
   - hazard:misinterpretation
   - class:B

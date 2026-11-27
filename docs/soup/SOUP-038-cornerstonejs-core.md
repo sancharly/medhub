@@ -1,0 +1,154 @@
+---
+id: SOUP-038
+type: soup
+title: "Cornerstone3D core (@cornerstonejs/core)"
+status: in_review
+version: "1.0"
+author: Carlos Santiago Liceras
+created: "2026-11-27"
+updated: "2026-11-27"
+manufacturer: "Cornerstone.js (cornerstonejs organisation)"
+soup_version: 5.17.2
+anomaly_review: "2026-11-27"
+anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit"
+links:
+  - target: ADD-022
+    relation: relates_to
+tags:
+  - soup
+  - layer:frontend
+  - class:B
+---
+
+# SOUP-038 — Cornerstone3D core (@cornerstonejs/core) 5.17.2
+
+## Functional and performance requirements
+
+Used only by `frontend/src/modules/dicom-viewer/cornerstone.ts` (SI-MOD-DICOM-FE `U-DICOMFE-Viewport`, ADD-022): `init`, one
+`RenderingEngine` with one `StackViewport` (`Enums.ViewportType.STACK`), `enableElement`, `setStack([imageId], 0)`,
+`render`, `destroy` and `cache.purgeCache`. Relied on:
+
+- the stack viewport shows the image the loader hands it with the image's own modality LUT scaling (Rescale
+  Slope and Intercept) and VOI: with no VOI set by MedHub, the default window comes from Window Center and
+  Width of the object, or from the computed pixel range when the object has none (SR-017 AC 4, ADR-0025
+  decision 3). MedHub adds no scaling or windowing code;
+- `RenderingEngine.destroy()` and `cache.purgeCache()` release the viewport and every cached image, so no
+  decoded pixels of one study remain for the next (RISK-001, SR-017 AC 12);
+- `setStack` rejects when the loader cannot parse or decode the object, and then draws nothing (SR-017 AC 5).
+
+Not relied on: volume viewports, MPR, 3-D, tools (TASK-103), the CPU rendering fallback (the viewer refuses
+without WebGL), `SharedArrayBuffer`, the streaming volume loaders. Performance: the first image of a study is
+measured on a started stack by TASK-246 (SR-026 AC 3), not by this review.
+
+**Behaviour found in the browser (round 2, 2026-11-27).** In 5.17.2 `StackViewport.setStack` resolves even when
+its image fails to load: it loads through `Promise.allSettled` and reports a failure only as an
+`IMAGE_LOAD_ERROR` event (`StackViewport.js`, `loadImages`). MedHub therefore awaits
+`imageLoader.loadAndCacheImage(imageId)` first, inside the code that maps a failure to "The image could not be
+decoded", and refuses an image that holds fewer samples than rows times columns; `setStack` is called only for an
+image already in the cache. Cornerstone is also initialised with `rendering.webGlContextCount: 1`: the default of
+seven contexts per engine, with one engine per study, made the browser drop contexts ("Too many active WebGL
+contexts") after a few study changes; 24 study changes in a row then produced no warning.
+
+## Required hardware and software environment
+
+A browser with WebGL 2, ES module workers and WebAssembly (the viewer refuses with "This browser cannot
+display images" when WebGL is missing, SR-019). React 18 (SOUP-025) hosts the viewer; Vite 5 bundles it as the
+lazy chunk of `frontend/src/modules/dicom-viewer/ViewerPage.tsx` (build tooling, not SOUP). Development and CI
+run Node 24.22.2 (decision H-7); the Vitest suite runs on Node 20.19.0 as well because the Cornerstone
+packages are mocked there (ADR-0025 decision 9). Licence: MIT.
+
+Peers: `@cornerstonejs/metadata` and `@cornerstonejs/utils`, both 5.17.2 (SOUP-040, SOUP-041). Transitive
+dependencies covered here: `@kitware/vtk.js` 36.4.1 (BSD-3-Clause; the WebGL rendering of the stack viewport; it
+gets its own record, SOUP-044, in TASK-103, which relies on it for tools), `gl-matrix` 3.4.3, `comlink` 4.4.2
+and `loglevel` 1.9.2. Pinned exactly at 5.17.2 (`npm install --save-exact`, decision H-6) in `frontend/package.json` and held by `frontend/package-lock.json` and `npm ci`. 5.17.2 was published 2026-11-13T00:48Z.
+
+**Build note.** `@kitware/vtk.js` bundles `xmlbuilder2`, whose callback builder extends Node's `EventEmitter`
+when its module is evaluated; Vite replaces the Node builtin `events` with an empty module for the browser, so
+evaluating the viewer chunk threw "Class extends value undefined" and the route could not load (found only in the
+browser smoke run; the unit tests mock the adapter). `frontend/vite.config.ts` maps `events` to a small stub class
+(`events-stub` plugin); no `events` package is added and the viewer never builds XML.
+
+## Anomaly list review
+
+**Reviewed 2026-11-27** for Cornerstone3D core (@cornerstonejs/core) 5.17.2 (TASK-102, viewer phase #29; Software Developer role, for the
+Software Architect's and the human's approval).
+
+### Sources checked
+
+Published information and local reads only: nothing was fetched from a component's repository to be built
+or run. The one executed probe (SOUP-040) ran the installed `dcmjs` build in a scratch Node process on a
+198-byte object written for the purpose.
+
+- OSV.dev, npm ecosystem, `POST https://api.osv.dev/v1/querybatch` with the 56 packages that `npm install`
+  added to `frontend/package-lock.json`, each at its locked version: no vulnerability for any
+  `@cornerstonejs/*` package, `dicom-parser`, `@kitware/vtk.js`, `dcmjs`, `pako` 2.1.0, `gl-matrix` or
+  `loglevel`; hits only for `adm-zip` 0.5.17 (8 advisories), `fflate` 0.7.3 (1) and `uuid` 9.0.1 (1),
+  evaluated in SOUP-040, SOUP-038 and SOUP-039.
+- GitHub Advisory Database, `GET https://api.github.com/advisories?ecosystem=npm&affects=<package>@<version>`:
+  none for every package named in this record (control: `uuid@9.0.1` returned its two advisories).
+- Repository security advisories (`GET /repos/<owner>/<repo>/security-advisories`): none published for
+  `cornerstonejs/cornerstone3D`, `cornerstonejs/codecs`, `cornerstonejs/JPEGLosslessDecoderJS` and
+  `cornerstonejs/dicomParser`; two for `dcmjs-org/dcmjs` (SOUP-040).
+- npm registry metadata (`npm view <package>@<version>`): not deprecated; the `integrity` of
+  `frontend/package-lock.json` equals the registry's (first 24 characters compared); publication date as
+  stated below.
+- `npm audit --omit=dev` (Node 24.22.2, npm 11.19.1, 2026-11-27): flags the packages as high (through
+  `dcmjs` and `adm-zip`, and `uuid`) or moderate (through `fflate`); each is evaluated in the record of the
+  package that declares the dependency. Reachability was judged from the installed sources and from the
+  built bundle (`npm run build`: markers of the vulnerable code searched in
+  `dist/assets/ViewerPage-*.js` and the decode worker), not from the audit alone.
+- Open issues of `cornerstonejs/cornerstone3D`, `cornerstonejs/codecs` and `cornerstonejs/dicomParser`
+  (GitHub issue search, 2026-11-27), read for rendering, scaling, windowing, decoding and cache problems.
+- Release notes of `cornerstone3D` v5.17.2 (2026-11-13): "correct CPU image coordinates on high-DPI displays
+  and stop the labelmap render loop at mount" (planar viewport and labelmap code MedHub does not use).
+
+### Findings
+
+**No known anomaly in `@cornerstonejs/core` 5.17.2 applies to the functions MedHub relies on.** No
+hazard-relevant anomaly of this package is handed to `risk-management`.
+
+- OSV and the GitHub Advisory Database: none for `@cornerstonejs/core` 5.17.2, `@kitware/vtk.js` 36.4.1,
+  `gl-matrix` 3.4.3, `comlink` 4.4.2 and `loglevel` 1.9.2.
+- **`fflate` 0.7.3 (via `@kitware/vtk.js`, `npm audit` moderate, GHSA-px8p-9vwx-vf98: `unzipSync` can loop
+  forever on a malformed ZIP64 archive). Not reachable.** The viewer chunk contains fflate's inflate code (the
+  vtk.js data-access helpers call `decompressSync`) but none of its ZIP code: the ZIP record signatures
+  101010256, 117853008, 33639248 and 67324752 (0x06054b50, 0x07064b50, 0x02014b50, 0x04034b50) do not occur in
+  the built chunk, so `unzipSync` is not in the bundle. MedHub never passes a ZIP to the viewer.
+- **`js-yaml` 4.2.0 (via `xmlbuilder2`, in vtk.js `IO/XML`; GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj,
+  GHSA-2883-xcg3-v3hh: quadratic CPU time in YAML merge keys and `!!omap`, 4.0.0 to 4.3.1).** Bundled in the
+  viewer chunk, not called: nothing in the viewer or in the Cornerstone code MedHub calls passes YAML or XML
+  to it, and the only input of the viewer is the DICOM object. Impact if it were reached: CPU time in one
+  tab, no wrong image. Not reachable with attacker-controlled data.
+- `autoprefixer`, `postcss`, `nanoid`, `source-map-js`, `shelljs`, `glob`, `minimatch` and `brace-expansion`
+  (declared by vtk.js for its CSS and CLI tooling; flagged by `npm audit`): none of them occurs in the built
+  chunk or the worker (no marker string found). Not shipped to the browser.
+- Open issues read: cornerstone3D #3099 (CPU rendering ignores First Value Mapped of a Modality LUT
+  Sequence, 2026-11-19): the CPU path is not used (no WebGL means refusal). #3011 (high memory for a CT of more
+  than 150 slices on an 8 GB laptop, 2026-10-27, awaiting reproduction): availability, relates to SR-026 and to the series
+  handling of TASK-243. #2909 (offscreen buffer not shrunk after `removeViewport`): MedHub destroys the whole
+  engine on every study change.
+- **14-day rule (ADR-0025 decision 10).** On the review date (2026-11-27, 10:15Z) the 14-day cut-off is
+  2026-11-13, 10:15Z. 5.17.2 (2026-11-13T00:48Z), 5.18.0 (01:17Z) and 5.18.1 (01:57Z) were published before it, so
+  5.17.2 is no longer the newest 5.x release at least 14 days old (read by calendar date alone, 5.18.2 and 5.18.3
+  of the same day qualify too). The pin stays at 5.17.2, as the human decided (decision H-6, restated in the
+  TASK-102 instructions); the version choice is returned to the human in the task's hand-off, not changed.
+
+Evidence that the pipeline renders correctly is not an anomaly review: the reference-image cases of
+TASK-246 (generated CT, MR and X-ray objects with known values per browser) are the control (RISK-003).
+
+## Monitoring
+
+Per [PLAN-002](../plans/PLAN-002-maintenance-plan.md): reviewed at every dependency change, before every
+release and at most 365 days apart (`soup_anomaly_max_age_days`), by the Software Architect role with the
+human accountable. New 5.x releases are read for changes to `StackViewport`, the modality LUT and VOI pipeline and the cache; the whole 5.x set is bumped together (peers require equal versions). Hazard-relevant anomalies go to `risk-management` (RISK-003); defects affecting
+MedHub become PRBs.
+
+## Change log
+
+- 2026-11-27 — Record created at 5.17.2 by TASK-102 (viewer phase #29): new runtime dependency of the DICOM
+  viewer module, exact pin decided by the human (H-6). First anomaly-list review. Impact analysis:
+  RISK-003 1.8 (change analysis of the viewer phase) and RISK-010. ADD-022 is approved; its link to this
+  record follows in TASK-245.
+- 2026-11-27 — Round 2 of TASK-102 (QA-R1-2, QA-R1-7, smoke run): behaviour of `setStack` recorded, the image is
+  loaded before `setStack` and refused when incomplete, one WebGL context, `events` stub in the build. Version unchanged
+  (5.17.2); impact: RISK-003 (refusal instead of partial display) and RISK-001.

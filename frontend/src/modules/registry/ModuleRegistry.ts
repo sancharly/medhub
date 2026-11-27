@@ -1,5 +1,8 @@
 import type { FrontendModule, ModuleRegistry as ModuleRegistryContract } from "./types";
 
+/** The backend manifest-key pattern (`backend/app/core/module_key.py`): the key goes into URLs. */
+const MODULE_KEY = /^[a-z][a-z0-9_-]{0,63}$/;
+
 function assertRelativePath(moduleKey: string, path: string) {
   if (path.startsWith("/") || path.split("/").includes("..")) {
     throw new Error(
@@ -13,6 +16,9 @@ export class ModuleRegistry implements ModuleRegistryContract {
   private readonly modules: FrontendModule[] = [];
 
   register(module: FrontendModule): void {
+    if (!MODULE_KEY.test(module.moduleKey)) {
+      throw new Error(`Module key "${module.moduleKey}" is not a valid module key`);
+    }
     if (this.modules.some((m) => m.moduleKey === module.moduleKey)) {
       throw new Error(`Module "${module.moduleKey}" is already registered`);
     }

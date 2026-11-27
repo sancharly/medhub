@@ -10,6 +10,12 @@ what the bundle needs (workers, WebAssembly); ADR-0008's decision is unchanged. 
 decisions of 2026-11-27 are reflected: H-2 (b) for the allow-list (decision 4), H-4 for the SPA CSP
 (decision 6), H-6 for the pin and the codec pin confirmed at the plan gate (decision 10).
 
+**Editorial correction (2026-11-27, TASK-102, QA-R1-6; no decision changed).** Decisions 4 and 10 named the
+lossless JPEG decoder `jpeg-lossless-decoder-js`. The package `frontend/package-lock.json` resolves, and the loader
+imports, is the scoped `@cornerstonejs/jpeg-lossless-decoder-js` 2.2.1 (the unscoped npm package of the other name
+is not installed). The two decisions now use the scoped name; the version, the pin rule and everything else are as
+accepted.
+
 ## Context
 
 - The module endpoint `GET /api/v1/modules/dicom-viewer/studies/{attachment_id}` (ADD-015) serves two
@@ -61,7 +67,7 @@ decisions of 2026-11-27 are reflected: H-2 (b) for the allow-list (decision 4), 
    (1.2.840.10008.1.2.4.80) and JPEG 2000 Lossless Only (1.2.840.10008.1.2.4.90). Lossy syntaxes are
    refused until a lossy-compression indicator exists as a risk control (RISK-003). The three codecs that
    decode the four compressed entries are relied-on SOUP with their own records, created by TASK-102:
-   `jpeg-lossless-decoder-js` (.4.57, .4.70; SOUP-045), `@cornerstonejs/codec-charls` (.4.80; SOUP-046)
+   `@cornerstonejs/jpeg-lossless-decoder-js` (.4.57, .4.70; SOUP-045), `@cornerstonejs/codec-charls` (.4.80; SOUP-046)
    and `@cornerstonejs/codec-openjpeg` (.4.90; SOUP-047). Adding a syntax is a table entry plus a
    reference-image test case and a SOUP review of its codec.
 5. **Fail closed on ambiguous series geometry.** Slices of one series are ordered by the projection of
@@ -95,9 +101,9 @@ decisions of 2026-11-27 are reflected: H-2 (b) for the allow-list (decision 4), 
     dependencies require equal versions; decision H-6): the newest 5.x release published at least 14
     days before 2026-11-27 whose anomaly review is clean, re-checked when TASK-102 starts; a different
     result goes back to the human. The codec packages (`@cornerstonejs/codec-*` and
-    `jpeg-lossless-decoder-js`) have their own version lines and are pinned exactly at the version
+    `@cornerstonejs/jpeg-lossless-decoder-js`) have their own version lines and are pinned exactly at the version
     `frontend/package-lock.json` resolves: `@cornerstonejs/codec-charls` 1.2.7,
-    `@cornerstonejs/codec-openjpeg` 1.3.6, `jpeg-lossless-decoder-js` 2.2.1 for the three relied-on
+    `@cornerstonejs/codec-openjpeg` 1.3.6, `@cornerstonejs/jpeg-lossless-decoder-js` 2.2.1 for the three relied-on
     codecs (confirmed by the human at the plan gate, 2026-11-27), and the version the lock resolves for
     the codecs shipped but never invoked. The committed lock file and `npm ci` hold these versions; each
     `soup_version` is that exact version, never a range. If the install resolves a different codec
