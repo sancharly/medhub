@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted
+Accepted. Frontend module contract amended by [ADR-0026](0026-frontend-module-contract-routes-and-attachment-actions.md)
+(2026-11-27, accepted at the phase 8 plan gate): a frontend module contributes `routes` and optional
+`attachmentActions` through the registry, and `navItem` is optional. The **Frontend** paragraph below is
+superseded in that part; the backend contract and enablement still stand.
 
 ## Context
 

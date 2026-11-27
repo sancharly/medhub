@@ -1,80 +1,121 @@
 ---
 id: "TASK-103"
 type: task
-title: "DICOM viewer controls"
+title: "DICOM viewer controls: window/level, zoom, pan and slice navigation"
 status: draft
-version: "1.0"
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-07-07"
-updated: "2026-07-07"
+updated: "2026-11-27"
 links:
   - target: "SR-018"
     relation: implements
+  - target: "RISK-003"
+    relation: mitigates
+  - target: "RISK-010"
+    relation: mitigates
   - target: "TASK-102"
     relation: relates_to
-tags: ["phase:8-frontend-module-system-dicom"]
+  - target: "TASK-243"
+    relation: relates_to
+  - target: "ADD-022"
+    relation: relates_to
+tags: ["phase:8-frontend-module-system-dicom", "issue:29", "frontend", "control:design", "soup"]
 ---
 
-- **Phase:** 8 — Frontend module system + DICOM viewer
-- **Software item / unit:** SI-MOD-DICOM-FE / U-DICOMFE-Controls
-- **Implements:** SR-018 (AC-1 window level/contrast; AC-2 zoom in/out; AC-3 pan; AC-4 slice navigation for volumetric studies; AC-5 consistent across browsers); ADR-0008
-- **Depends on:** TASK-102 (Cornerstone3D viewport + rendering engine) — must be merged first
-- **Branch:** `feature/dicom-controls`
-- **Status:** Not started
+# TASK-103 — DICOM viewer controls: window/level, zoom, pan and slice navigation
+
+- **Software item / unit:** SI-MOD-DICOM-FE `U-DICOMFE-Controls` (ADD-022).
+- **Implements:** SR-018 AC 1 (window level/contrast), AC 2 (zoom), AC 3 (pan), AC 4 (slice navigation;
+  the index shown equals the slice rendered), AC 5 (same behaviour in the supported browsers; evidence in
+  TASK-246); SR-017 AC 12 (viewport-state part: window/level, zoom and pan of a previous study never shown;
+  a study change starts from the new study's initial state). ADR-0008, ADR-0025 decisions 2 and 9.
+- **Mitigates:** RISK-003 (controls that cannot misrepresent the image: slice index bound to the
+  rendered image id, current window values and a reset always visible), RISK-010 (SOUP-043 reviewed).
+- **Depends on:** TASK-102 (viewport and adapter). Slice navigation over multi-file series needs TASK-243;
+  over the frames of one multi-frame object it works after TASK-102 alone, so TASK-103 and TASK-243 can be
+  built in parallel and the slice tests use a multi-frame fixture.
+- **Size:** M.
 
 ## Objective
 
-Add the **interactive controls** to the DICOM viewer (TASK-102): window level/contrast adjustment, zoom in/out, pan, and slice navigation for volumetric multi-slice studies. Controls use Cornerstone3D's built-in tools (`@cornerstonejs/tools`, ADR-0008) so each updates the displayed image consistently and predictably (SR-018). Slice navigation must show the correct slice for the indicated index — a safety-relevant correctness property (SR-018 risk analysis), verified in system testing (TASK-111).
+Add a Cornerstone3D tool group bound to the TASK-102 viewport and an on-screen control bar, so every
+control can be used with mouse, keyboard and touch, and the display states what it shows.
 
-## Interfaces to honor
+## Behaviour
 
-Operates on the Cornerstone3D viewport created in TASK-102; adds tools via `@cornerstonejs/tools`:
+- Tools (`@cornerstonejs/tools`): `WindowLevelTool` (primary drag), `PanTool` (middle drag / toolbar
+  mode), `ZoomTool` (right drag, wheel with Ctrl, buttons ±), `StackScrollTool` (wheel, arrow keys,
+  slider, previous/next buttons). No rotate, flip, invert or measurement tools (not required; a flip could
+  invert laterality, RISK-003).
+- Display, always on: current window width / center, zoom factor, "slice i of n" taken from the image id
+  the viewport has rendered (`viewport.getCurrentImageIdIndex()` after the render event), not from the
+  slider value; a "Reset" button restoring the object's default VOI, zoom and pan.
+- Slice controls are hidden for a one-image stack; bounded at first and last slice (no wrap).
+- Controls fetch nothing (no request after the study is loaded).
 
-```ts
-// @cornerstonejs/tools: WindowLevelTool, ZoomTool, PanTool, StackScrollTool (slice nav)
-// bound to mouse/touch + on-screen control affordances; act on the TASK-102 viewport/toolGroup
-```
+## SOUP (same commit as the dependency)
 
-- Controls act **only** on the already-loaded, already-authorized image data from TASK-102 — they perform no new byte fetch and no PHI access beyond what the viewport already holds (the authorized bytes from the module endpoint). No new API calls.
-- Controls must behave consistently across the four supported browsers (SR-018 AC-5, SR-019); WebGL-backed, standards-based (ADR-0008, §8.8).
+Install `@cornerstonejs/tools` at the TASK-102 version (exact 5.17.2, decision H-6), `--save-exact`; like
+the other `@cornerstonejs/*` 5.x framework packages it is pinned exactly at 5.17.2. The codec packages
+stay pinned exactly at the version `frontend/package-lock.json` resolved in TASK-102
+(`@cornerstonejs/codec-charls` 1.2.7, `@cornerstonejs/codec-openjpeg` 1.3.6, `jpeg-lossless-decoder-js`
+2.2.1; ADR-0025 decision 10): this install must not change any codec entry in the lock (check the lock
+diff; a changed codec version goes back to the human). Create **SOUP-043**
+(`@cornerstonejs/tools` 5.17.2, `in_review`, `relates_to` → ADD-022); body covers the peers that enter the
+lock (`d3-array` 3.2.4, `d3-interpolate` 3.0.1, `@types/d3-*` (types only), `clipper2-ts` 2.0.1,
+`lodash.get` 4.4.2). **SOUP-044** is reserved for `@kitware/vtk.js` 36.4.1 if TASK-102's review decides it
+needs its own record; otherwise unused. Add `relates_to` → SOUP-043 on RISK-003.
 
-## Implementation detail
+## Files
 
-- Files to create / modify (within `frontend/src/modules/dicom-viewer/`):
-  - `tools.ts` — register and configure the Cornerstone3D tool group for the viewport: `WindowLevelTool` (level/contrast, SR-018.1), `ZoomTool` (SR-018.2), `PanTool` (SR-018.3), `StackScrollTool` / volume slice scroll (SR-018.4); bind primary/secondary mouse, wheel, and touch gestures.
-  - `ViewerControls.tsx` — on-screen MUI control bar: window/level presets + sliders, zoom in/out buttons, pan toggle, and a slice scrubber + prev/next for volumetric studies (showing current slice index / total). Wired to the tool group so on-screen controls and direct interaction stay in sync.
-  - `DicomViewport.tsx` (modify, TASK-102) — attach the tool group from `tools.ts` to the viewport; render `<ViewerControls>`. Slice controls render **only** for volumetric (multi-slice) series; single-image/X-ray hides slice navigation.
-- Libraries (exact): `@cornerstonejs/tools` (with `@cornerstonejs/core` from TASK-102), React 18, MUI controls.
-- Consistency (SR-018 AC-1–4): each control updates the displayed image predictably; window/level changes re-render with the new VOI; zoom/pan adjust the camera; slice nav changes the displayed slice. Slice index shown to the user must match the slice rendered (safety, SR-018 risk control).
-- Cross-browser (SR-018 AC-5, SR-019): no browser-proprietary input APIs; verified in the cross-browser system-test pass (TASK-111).
-- Edge cases / SR rules quoted:
-  - SR-018.4: "For a volumetric multi-slice study, the user can navigate forward and backward through slices, and the displayed slice changes accordingly." — prev/next + scrubber, bounded at first/last slice.
-  - SR-018 risk control: "Verify each control's behavior … including slice-index correctness." — covered by TASK-111 system tests against expected output.
+- `frontend/package.json`, `package-lock.json`.
+- `frontend/src/modules/dicom-viewer/cornerstone.ts` (tool group creation and binding, still the only
+  Cornerstone import), `tools.ts` (configuration table), `ViewerControls.tsx` (MUI), `ViewerStatus.tsx`
+  (window, zoom, slice display), `Viewport.tsx` (attach the group, render controls).
 
-## Tests (write first — TDD, CLAUDE.md §4)
+## Tests (write first; adapter mocked)
 
-- Component tests (Vitest + RTL, Cornerstone3D tools mocked at the tool-group boundary), `frontend/src/modules/dicom-viewer/ViewerControls.test.tsx`:
-  - window/level slider/preset change invokes the `WindowLevelTool` / viewport VOI update (SR-018.1).
-  - zoom in / zoom out buttons invoke the zoom action with the expected direction (SR-018.2).
-  - pan toggle activates the `PanTool` (SR-018.3).
-  - volumetric series: next/prev and scrubber change the active slice index and the index display updates; bounded at first/last (SR-018.4).
-  - single-image/X-ray: slice navigation controls are **not** rendered (SR-018.4 scope).
-  - controls perform **no** API/byte fetch (operate on loaded data only).
-- Slice-index correctness (displayed slice == indicated index) and cross-browser consistency (SR-018 AC-5) are verified as **system tests** in TASK-111 (Safari/Firefox/Chrome/Edge), per the SR-018 risk control.
-- Each test names the SR AC it verifies.
+`frontend/src/modules/dicom-viewer/ViewerControls.test.tsx`, `ViewerStatus.test.tsx`:
+- Each control calls the adapter with the expected tool and direction (SR-018 AC 1 to AC 3).
+- Slice next/previous/slider/keys change the requested index, bounded at 0 and n-1; the displayed
+  "slice i of n" follows the adapter's rendered-index event, not the request (SR-018 AC 4; a mock that
+  renders a different index than requested shows the rendered one).
+- One-image stack: no slice controls. Reset restores the default VOI, zoom and pan.
+- Change window, zoom and pan on study A, open study B: B starts at its own default VOI, zoom and pan and
+  slice 1, and the status shows B's values (SR-017 AC 12).
+- No network request from any control (MSW records none after load).
+
+## Verification records
+
+- **TS-021** (new, `verifies` SR-018; `level:unit`, `level:system`): TC-021.1 to TC-021.5 for the cases
+  above. The browser cases (AC 5 and slice-index correctness on rendered pixels) are added by TASK-246.
+
+## Verification
+
+- Locally on Node 24.22.2, as CI (H-7): `cd frontend && npm ci && npm run lint && npm run typecheck &&
+  npm test -- --run && npm run build`; budget unchanged for the initial payload. Node 20.19.0
+  compatibility run of `npm test -- --run`.
+- Manual on a started stack: each control on a CT multi-frame and an X-ray object, recorded in the task.
+- `traceability-check` on TASK-103, TS-021, SOUP-043, RISK-003: 0 errors. `graphify update .`.
 
 ## Acceptance criteria
 
-- [ ] The user can adjust window level/contrast and the image updates accordingly (SR-018.1).
-- [ ] The user can zoom in and out (SR-018.2) and pan when zoomed (SR-018.3).
-- [ ] For volumetric studies the user can navigate forward/backward through slices and the displayed slice changes; index display matches the rendered slice (SR-018.4).
-- [ ] Slice navigation is shown only for multi-slice series; single images hide it (SR-018.4 scope).
-- [ ] Controls perform no new byte/API fetch; they act on the loaded, authorized data only.
-- [ ] Controls behave consistently across Safari/Firefox/Chrome/Edge (SR-018 AC-5) — verified in TASK-111.
+- [ ] Window/level, zoom, pan and slice navigation work and update the image (SR-018 AC 1 to AC 4).
+- [ ] The slice display shows the rendered index; current window and zoom are visible; Reset works (RISK-003).
+- [ ] No rotate/flip/invert; no request from controls.
+- [ ] SOUP-043 `in_review` with a dated anomaly review; TS-021 written.
 
-## Definition of Done
+## Version history
 
-- [ ] Lint + type-check pass (`eslint`/`tsc`)
-- [ ] Unit/component tests pass; coverage target met
-- [ ] Slice-index correctness + cross-browser consistency scheduled in the system-test matrix (TASK-111, SR-018)
-- [ ] Traceability matrix row updated (SR-018 → TASK-103 → tests)
+- 1.0 (2026-07-07) — Draft (phase 8 plan).
+- 1.1 (2026-11-27) — Rewritten for today's code at the #29 Plan stage (Software Architect role): stack-only
+  tools via the adapter (ADR-0025), rendered-index slice display, visible window/zoom and Reset, no flip or
+  rotate; SOUP-043 named; TS-021 named; cross-browser evidence moved to TASK-246 (TASK-111 still covers
+  the per-release pass); `mitigates` RISK-003, RISK-010 added; per-task branch replaced. Stays `draft`.
+- 1.2 (2026-11-27) — Plan-stage decisions: SR-017 AC 12 viewport-state part and its A-then-B test added
+  (H-1); exact 5.17.2 pin (H-6); Node 24.22.2 locally with a Node 20 compatibility run (H-7). Stays
+  `draft`.
+- 1.3 (2026-11-27) — Plan gate follow-up (Software Architect role): ADR-0025 accepted; the pin is stated
+  as confirmed: `@cornerstonejs/tools` and the other 5.x framework packages exactly 5.17.2, the codec
+  packages exactly at TASK-102's lock-resolved versions, unchanged by this install. Stays `draft`.

@@ -3,10 +3,10 @@ id: "TS-019"
 type: test-specification
 title: "DICOM image opening and rendering verification"
 status: approved
-version: "1.8"
+version: "1.9"
 author: "Carlos Santiago Liceras"
 created: "2026-11-13"
-updated: "2026-11-26"
+updated: "2026-11-27"
 links:
   - target: "SR-017"
     relation: verifies
@@ -21,8 +21,7 @@ Software requirement covered: SR-017 AC 6 (stored-size and declared-decoded-size
 decode; a failed decode returns an error and no image) and AC 10 (transfer syntax allow-list and bounded
 inflation of Deflated objects before any decode; TASK-234, CR-008, PRB-046; RISK-003, RISK-007) and AC 8 and AC 9 (whole object byte-identical; a frame returned as `application/octet-stream` with the ADD-015 layout; TASK-235, CR-008 D-A, D-4, PRB-046) and AC 11 (no
 viewer control in the attachment list; TASK-237, CR-008 D-5, PRB-048), TASK-218 (PRB-006; RISK-003, RISK-007; SR-026 AC 3
-as context for TC-019.4). SR-017 AC 1 to AC 5 (opening, modalities, ordering, scaling, authorization) belong
-to the unfinished DICOM viewer phase and have no test case here yet. Software item under test: SI-MOD-DICOM-BE
+as context for TC-019.4). SR-017 AC 2 (CT, MR and X-ray objects served; backend half) and AC 5 (only an enabled and authorized user gets the study; backend half) are covered by TC-019.14 and TC-019.15 (TASK-244, TASK-073). Only AC 1, AC 3 and AC 4 (opening, ordering, scaling) and the frontend halves of AC 2 and AC 5 are left to the frontend test specification TS-020 (the DICOM viewer phase) and have no test case here. Software item under test: SI-MOD-DICOM-BE
 `U-DICOMBE-Studies` (`backend/modules/dicom_viewer/dicom_viewer/dicom.py`, `router.py`, ADD-015) and the host helper
 `backend/app/modules/dicom_support.py` (SI-MODHOST, ADD-014), SI-FE-CORE `AttachmentItem`
 (`frontend/src/core/clinical/AttachmentItem.tsx`; AC 11), over
@@ -42,7 +41,7 @@ the encoded length is reproducible; Implicit, Explicit LE and BE and Deflated ob
 objects with arbitrary pixel bytes, deflate bombs, corrupt streams) and spy on `pydicom.dcmread` and
 `Dataset.pixel_array`; the host helper is also tested on streams (`backend/tests/modules/test_dicom_support.py`).
 Tests that could hang (a Deflated object over one chunk) run in a thread with a join timeout, so a
-regression fails instead of stalling the suite. No database, Redis or object store is needed: the repository is
+regression fails instead of stalling the suite. No database, Redis or object store is needed, except for two tests of TC-019.14 (`test_audit_module_key.py` and `test_failure_audit_persistence.py`), which need Docker (a testcontainers PostgreSQL): the repository is
 a mock and the store is `FakeObjectStore` (TASK-217). The frontend case (TC-019.12) runs on Node 24 with the
 dependencies locked in `frontend/package-lock.json`, under Vitest with MSW (`npm test`).
 
@@ -63,6 +62,8 @@ dependencies locked in `frontend/package-lock.json`, under Vitest with MSW (`npm
 | TC-019.11 | SR-017 AC 9 | same file: `test_last_frame_and_out_of_range` (single-frame and 3-frame objects), `test_frame_count_disagreeing_with_the_data_is_refused` (NumberOfFrames absent, 1 and 2 with data for 3 frames), `test_negative_frame_is_refused_before_decoding` | N = frames - 1 returns 200 with that frame's bytes; N = frames is the existing 400 problem with the unchanged text ("Frame N out of range; this DICOM has M frame(s)."), a problem media type and no pixel bytes, after a real decode; an object whose decoded array is not one frame, or NumberOfFrames frames, of the header's shape is refused with a 400 problem, rule `dicom_decode_failed`, for every N; a negative index is refused by the unit | Status and detail as stated, body without the frame bytes, not `application/octet-stream`. Negative controls: shape check removed and the three mismatch cases fail; negative check removed and the negative-index test fails |
 | TC-019.12 | SR-017 AC 11 | `frontend/src/core/clinical/AttachmentItem.test.tsx`: `shows the file name and a Download link to the attachment`, `offers no viewer for a DICOM attachment even when the DICOM module is enabled`, `offers no viewer for a non-DICOM attachment, and keeps Download`, `does not request the user's module list`; `frontend/src/core/clinical/ClinicalEntriesPage.test.tsx`: `SR-013 AC-3 / SR-017 AC 11: DICOM attachment offers no viewer link when the module is disabled`, `SR-013 AC-3 / SR-017 AC 11: DICOM attachment offers no viewer link even when the module is enabled` (TASK-237, CR-008 D-5, RISK-003) | No attachment shows a control named or linking as a viewer, whatever the module list (module enabled, disabled, non-DICOM type); every attachment keeps its Download link (new tab, `noopener`); `AttachmentItem` makes no `/me/modules` request | All listed tests pass; on the previous implementation (viewer link present) the DICOM-enabled case and the no-request case fail |
 | TC-019.13 | SR-017 AC 9 | `backend/modules/dicom_viewer/tests/test_frame_decode.py::test_trailing_pixel_data_under_one_frame_is_ignored_a_whole_frame_refused` (extra bytes 2, 30 and 32 after one 32-byte frame; fixture `build_trailing_pixel_data`) | A single-frame 4 x 4 16-bit object with fewer extra pixel bytes than one frame (2 or 30) is served as that exact frame (pydicom drops the excess padding): 200 `application/octet-stream`; with one whole extra frame (32 bytes) the decoded array has two frames for NumberOfFrames 1 and the object is refused with a 400 problem, rule `dicom_decode_failed`, and no frame bytes (ADD-015 "Frame response"; TASK-238 QA-1) | Status, media type and bytes as stated. Executed 2026-11-26 (TASK-239): 3 passed |
+| TC-019.14 | SR-017 AC 5 (backend half; SR-015 AC 4) | `backend/modules/dicom_viewer/tests/test_studies_endpoint.py`: `TestDICOMStudiesEndpoint::test_authorized_returns_dicom_bytes`, `::test_authorized_returns_bytes_from_attachments_service`, `::test_enabled_but_unauthorized_returns_403`, `::test_audit_emitted_on_authorization_failure`, `::test_audit_event_emitted_on_success`; `TestModuleGateOnStudiesRoute::test_module_enabled_for_a_group_returns_the_bytes`, `::test_module_disabled_for_every_group_returns_403_and_no_bytes` (two cases: the user's group has no module enabled; only another module enabled); `test_audit_module_key.py::test_denied_module_gate_returns_403_with_one_authz_denied_row` (real PostgreSQL via testcontainers: a user in no group, one `AUTHZ_DENIED` row); `test_failure_audit_persistence.py::test_dicom_study_read_failure_persists_after_403` (the `DICOM_STUDY_READ` failure row persists after the 403) | Enabled and authorized: 200 with the stored bytes and a `DICOM_STUDY_READ` success audit event. Enabled but the user is not authorized for the attachment (`AttachmentService.open` raises `AuthorizationError`): 403 and one `DICOM_STUDY_READ` failure audit event. Module not enabled for any group of the user, through the real `RouterRegistry.mount` gate, the real `ModuleAccessGuard` and the real `AuthorizationService`: 403, one `AUTHZ_DENIED` audit event, `attachments.open` never called. No study bytes in any 403 body | Status as stated; audit action and outcome as stated; `attachments.open.assert_not_called()` and the study bytes absent from the 403 response in the not-enabled cases. Negative controls (TASK-244, run 2026-11-27): the `AuthorizationError` branch of the router returning an empty 200 instead of re-raising makes `test_enabled_but_unauthorized_returns_403` and `test_dicom_study_read_failure_persists_after_403` fail; `ModuleAccessGuard.is_module_enabled` made to return `True` makes both `test_module_disabled_for_every_group_returns_403_and_no_bytes` cases fail. The frontend half (a user without the module sees no viewer entry) belongs to TS-020 |
+| TC-019.15 | SR-017 AC 2 (backend half) | `backend/modules/dicom_viewer/tests/test_frame_decode.py::test_ct_mr_and_xray_objects_are_served_byte_identical_and_decode` (Modality `CT`, `MR`, `DX`, `CR`; real objects, real decode; TASK-244); route-level, decode mocked: `test_studies_endpoint.py::TestDICOMStudiesEndpoint::test_ct_modality_streams_successfully`, `::test_mri_modality_streams_successfully`, `::test_xr_modality_streams_successfully` (TASK-073) | An object whose Modality (0008,0060) is CT, MR, DX or CR is returned whole as 200 `application/dicom` with a body byte-identical to the stored bytes, and `?frame=0` returns 200 `application/octet-stream` with the known bytes of the frame. The three TASK-073 tests only check status 200 with a mocked `stream_dicom` and carry no modality in their data; the router has no modality-specific code | Status, media type and bytes as stated for the four modalities. Negative control (TASK-244, run 2026-11-27): the router returning the result minus its last byte makes the four cases fail. Limit: the objects are small 16-bit uncompressed objects built in memory with the Modality element set; no clinical CT, MR or X-ray study is used, and compressed syntaxes are outside the frame decode (SR-017 AC 10)|
 
 ## Acceptance criteria (class B unit level)
 
@@ -74,6 +75,8 @@ one unit over (decoded) is refused; any exception from the full read or `pixel_a
 never partial bytes; the frame-out-of-range problems are unchanged. Both limits are settings
 (`dicom_max_stored_bytes` = 157286400, `dicom_max_decoded_bytes` = 1073741824), exactly 150 MiB and 1 GiB
 (CR-006 D-2).
+
+From 1.9 (TASK-244): the module gate runs before the router, so a user whose groups have the module disabled gets a 403 and `attachments.open` is not called; an `AuthorizationError` from `attachments.open` gives a 403 and a `DICOM_STUDY_READ` failure audit event; the router has no modality-specific code, so CT, MR and X-ray objects take the same path (TC-019.14, TC-019.15).
 
 From 1.7 (TASK-239): bytes after the last frame are dropped by the decode when fewer than one frame's worth, and a whole extra frame is refused (TC-019.13).
 
@@ -97,6 +100,7 @@ TC-019.6 to TC-019.8: see TASK-234 "Implementation record" and "Implementation r
 TC-019.9 to TC-019.11 and the real TC-019.3 / TC-019.4 tests: see TASK-235 "Implementation record" (2026-11-25).
 TC-019.12: see TASK-237 "Implementation record".
 TC-019.5 (backend frame part), TC-019.13 and the re-run of TC-019.1 to TC-019.12 (module suite 84 passed, 2026-11-26): see TASK-239 "Implementation record".
+TC-019.14 and TC-019.15 (module suite 91 passed, 2026-11-27): see TASK-244 "Implementation record".
 
 ## Version history
 
@@ -116,3 +120,5 @@ TC-019.5 (backend frame part), TC-019.13 and the re-run of TC-019.1 to TC-019.12
 - 1.7 (2026-11-26, QA) — QA review of TASK-239 (round 1): TC-019.4 (fixed UID), TC-019.5 backend part and TC-019.13 approved: `approved` (status only; content unchanged). LOW QA-4 (Levels omit system, TC-019.5) carried in TASK-239.
 - 1.8 (2026-11-26) — TASK-239 QA-4: the Levels line adds "system (TC-019.5)". Content change on an approved record, so the approval record is cleared: `in_review`.
 - 1.8 (2026-11-26, QA) — QA review of TASK-241 (round 1): Levels line approved: `approved` (status only; content unchanged).
+- 1.9 (2026-11-27) — TASK-244 (issue #29; TASK-073 coverage). Added TC-019.14 (SR-017 AC 5 backend: enabled and authorized, authorized-not, module not enabled; audit; no bytes on 403) and TC-019.15 (SR-017 AC 2 backend: CT, MR, DX, CR byte-identical); Scope now leaves only AC 1, AC 3, AC 4 and the frontend halves of AC 2 and AC 5 to TS-020. Content change on an approved record, so the approval record is cleared: `in_review`.
+- 1.9 (2026-11-27, QA) — QA review of TASK-244 (round 2): TC-019.14, TC-019.15, the Scope sentence, the Preconditions Docker note and the "From 1.9" unit acceptance paragraph approved: `approved` (status only; content unchanged).

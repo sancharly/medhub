@@ -2,11 +2,11 @@
 id: RISK-001
 type: risk
 title: Clinical data disclosed to a user without authorization or consent
-status: approved
-version: "1.7"
+status: draft
+version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-14"
+updated: "2026-11-27"
 hazard: Protected health information reaching a person who has neither a role-based right nor the patient's consent to see it.
 cause: A defect or misconfiguration in the authorization or consent evaluation (a route missing the `AuthorizationService` dependency, a wrong consent union, an admin projection not applied) → the API returns clinical data or PII to the caller → the caller reads information about a patient who never granted access.
 harm: "Privacy harm: loss of confidentiality of health data, loss of trust, potential social or employment consequences for the patient; a reportable GDPR breach. No direct physical injury."
@@ -15,10 +15,6 @@ probability_initial: 4
 severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-14"
-approved_digest: 3183f7fd3545b088fa049a663846e886be64dfc73d5a95bbd5073851843a9a47
-approval_note: self-approved
 links:
   - target: SOUP-002
     relation: relates_to
@@ -73,6 +69,8 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | No known or placeholder credential in the deployment; no root process in an image MedHub builds; the application connects with a non-superuser runtime role (CR-004) | Design | SR-041 AC 1 to AC 4, SR-023 AC 8; TASK-197, TASK-203, TASK-198, TASK-190, TASK-191 | TS-015 TC-015.1..4; TS-009 TC-009.11 (started stack: the runtime role is refused `UPDATE audit_log`, smoke test) |
 | A consent revoke, or any write, is answered only after it is committed, so "revoked" is never reported for a grant that still exists; a failed commit is a 5xx, not a success (CR-006 D-27, PRB-080, ADR-0023) | Design | SR-008 AC 4, SR-012 AC 5; TASK-227 | none yet (planned: TS-002 new case, revoke whose commit fails gives 5xx and the grant is reported unchanged; TASK-227 test 1, response sent after the commit) |
 | No clinical data outlives the client session: at the client inactivity timeout the query cache is cleared before the redirect and the server session is logged out, so going Back at an unattended workstation cannot re-render the PHI the clinician last loaded or reach the API with their session. The warning dialog ends the session the same way (it calls `handleExpired` instead of redirecting on its own, at the end of its countdown and on an extend answered 401) (CR-006 D-33, PRB-089; D-34, PRB-090) | Design | SR-030 AC 1, AC 2, AC 5; TASK-222 | TS-001 TC-001.13 (and TC-001.11), `frontend/src/auth/SessionActivityProvider.test.tsx`: "Back after a timeout shows no clinical data", "extend 401 then Back shows no clinical data", "timeout logs out, clears the cache and redirects once", "timeout still clears and redirects when logout fails with a 401" / "... with a network error", "clock jump with the warning open: one logout, an empty cache and one redirect", "Log out now logs out once, clears the cache and does not ask the server again", "a mutation's AuthError redirects once and clears the cache (the upload included)"; passed 2026-11-14, TASK-222 QA round 2. TC-001.14 (system level) pending (TASK-226) |
+| Decoded DICOM pixels and parsed metadata (patient name and ID) held by Cornerstone3D outside the query cache are discarded: the viewer destroys its rendering engine and purges the image cache and `wadouri.fileManager` on unmount and on every study change, and the session-end path unmounts it (viewer phase #29, ADR-0025 decision 8); a module route not enabled for the user never mounts and so requests no study (ADR-0026 decision 3) | Design | SR-017; SR-015 AC 3; TASK-102, TASK-101 | Planned (2026-11-27): TS-020 TC-020.6 (purge on unmount and study change, TASK-102), TC-020.13 (heap check after study change and after the inactivity timeout in a browser, TASK-246); TS-005 TC-005.7 (gate, TASK-101) |
+| A `Content-Security-Policy` on every SPA response (document, assets, activation page) restricting scripts, workers, connections and framing to the MedHub origin, with `'wasm-unsafe-eval'` for the viewer codecs and no unsafe script source, so an injected or compromised script can neither load further code nor send clinical data elsewhere; set in `frontend/nginx.conf` and the proxy's SPA locations (PRB-097, CR-009, ADR-0025 decision 6) | Protective | SR-031 AC 2; TASK-247 | Planned (2026-11-27): TS-011 TC-011.10 (config drift test, smoke-test check of exactly one policy on `/` and `/activation/x`), and the viewer and core flows in Chromium, Firefox and WebKit with no CSP violation (TASK-247, TASK-246) |
 
 ## Residual risk
 
@@ -105,6 +103,9 @@ the client cache, and the defect predates CR-006.
 
 ## Risks introduced by controls
 
+Viewer phase (#29, 2026-11-27): the SPA Content-Security-Policy (TASK-247) can break a page or the viewer if
+it is too strict (availability, RISK-007, not disclosure); it is drift-tested and exercised in three engines.
+
 Deny-by-default can wrongly deny a legitimate clinician access — that is RISK-004, assessed separately.
 
 CR-004 (2026-10-31): moving every decision into `AuthorizationService` can change a decision
@@ -133,3 +134,4 @@ because the server decides.
 - 1.6 (2026-11-14) — CR-006 D-33 (PRB-089), §7.4 change analysis (Software Architect role). Control row added: no clinical data outlives the client session (cache cleared and session logged out at the client timeout; TASK-222, verification planned). Scores unchanged (2 × 2 → acceptable). Content change, so the approval record (approved 2026-11-13) is cleared and the record returns to review.
 - 1.7 (2026-11-14) — CR-006 D-34 (PRB-090, `major`): the "no clinical data outlives the client session" row names the warning dialog route, and the planned verification covers it. Same hazard as PRB-089; scores unchanged (2 × 2 → acceptable). Stays `in_review`.
 - 1.7 (2026-11-14, same version, still `in_review`) — Verification cell of the "no clinical data outlives the client session" row filled with the TASK-222 tests (TS-001 TC-001.13) after QA round 2 approved them.
+- 1.8 (2026-11-27) — Viewer phase (#29) Risk stage, §7.4 change analysis (Software Architect role): control row added for the viewer's own in-memory PHI (Cornerstone cache and `fileManager` purged; module route not mounted when not enabled), verification planned (TS-020 TC-020.6, TC-020.13; TS-005 TC-005.7). No new hazard; scores unchanged (2 × 2 → acceptable), re-scored from the evidence at TASK-246. Content change, so the approval record is cleared; `draft` until the Plan gate. Same version (uncommitted draft), Plan-stage decision H-4: control row added for the SPA Content-Security-Policy (PRB-097, CR-009, TASK-247), planned verification TS-011 TC-011.10; "Risks introduced by controls" extended. Scores unchanged.

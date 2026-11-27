@@ -148,6 +148,8 @@ interface FrontendModule {
 }
 ```
 
+> Amended 2026-11-27 ([ADR-0026](adr/0026-frontend-module-contract-routes-and-attachment-actions.md), accepted at the phase 8 plan gate): the target shape above is superseded. A `FrontendModule` contributes `routes` (each with its own `lazyComponent`) and optional `attachmentActions` through the registry, and `navItem` is optional. This section is rewritten to the built contract in TASK-245.
+
 ## 12.3 Item dependency rules (enforced in review)
 
 1. Data items (SI-CLINICAL, SI-ATTACH, SI-APPT, SI-IDENTITY, SI-GROUPS) **must** call `AuthorizationService` before returning protected data; they never re-implement access checks (SR-005, deny-by-default).
