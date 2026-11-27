@@ -47,8 +47,12 @@ function rootTag(expr: ts.Expression): string {
   return "";
 }
 
+// Module routes are owned by the registry, not by routeRoles (ADR-0026 decision 6): the one file that
+// builds them may declare a computed path, provided the element is a ModuleGate.
+const REGISTRY_ROUTES_FILE = "modules/ModuleRoutes.tsx";
+
 /** Every rule a `<Route>` element in `text` breaks (empty when it is fine). */
-function routeViolations(text: string): string[] {
+function routeViolations(text: string, file = ""): string[] {
   const out: string[] = [];
   visit(parse(text), (n) => {
     // A renamed or namespaced router import would let a <Route> hide under another tag name.
@@ -67,6 +71,11 @@ function routeViolations(text: string): string[] {
     if (n.tagName.getText() !== "Route") return;
     const pathAttr = attr(n, "path");
     const init = pathAttr?.initializer;
+    if (file.endsWith(REGISTRY_ROUTES_FILE) && init && ts.isJsxExpression(init)) {
+      const el = attr(n, "element")?.initializer;
+      const root = el && ts.isJsxExpression(el) && el.expression ? rootTag(el.expression) : "";
+      if (init.expression && ts.isIdentifier(init.expression) && root === "ModuleGate") return;
+    }
     if (!init || !ts.isStringLiteral(init)) {
       out.push(`Route without a string-literal path: ${n.getText()}`);
       return;
@@ -119,8 +128,8 @@ describe("route role table (TASK-142, PRB-014)", () => {
     expect(routeCount).toBeGreaterThanOrEqual(12);
   });
 
-  it.each(files)("every <Route> in $f is declared and guarded", ({ text }) => {
-    expect(routeViolations(text)).toEqual([]);
+  it.each(files)("every <Route> in $f is declared and guarded", ({ f, text }) => {
+    expect(routeViolations(text, f)).toEqual([]);
   });
 
   // AC 3: other ways to declare routes would bypass the scan.
@@ -145,6 +154,22 @@ describe("route role table (TASK-142, PRB-014)", () => {
 
   it("every role list is non-empty", () => {
     Object.values(routeRoles).forEach((r) => expect(r.length).toBeGreaterThan(0));
+  });
+});
+
+describe("registry-owned module routes (ADR-0026 decision 6)", () => {
+  const moduleRoute = `<Route path={path} element={<ModuleGate moduleKey="k"><Page /></ModuleGate>} />`;
+
+  it("accepts a computed path behind ModuleGate in ModuleRoutes.tsx only", () => {
+    expect(routeViolations(moduleRoute, "/x/src/modules/ModuleRoutes.tsx")).toEqual([]);
+    expect(routeViolations(moduleRoute, "/x/src/app/App.tsx")).toHaveLength(1);
+    expect(routeViolations(moduleRoute)).toHaveLength(1);
+  });
+
+  it("flags a computed path that is not behind ModuleGate, even in ModuleRoutes.tsx", () => {
+    expect(
+      routeViolations(`<Route path={path} element={<Page />} />`, "/x/src/modules/ModuleRoutes.tsx")
+    ).toHaveLength(1);
   });
 });
 

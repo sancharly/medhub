@@ -6,6 +6,7 @@ import { server } from "../tests/setup";
 import { queryClient } from "../api/queryClient";
 import { routeRoles, type RoutePath } from "../core/nav/routeRoles";
 import type { UserType } from "../api/generated/types";
+import { moduleRegistry } from "../modules/registry";
 import { App } from "./App";
 
 const { mounted } = vi.hoisted(() => ({ mounted: vi.fn() }));
@@ -123,6 +124,20 @@ describe("route-level role guards (TASK-142, PRB-014)", () => {
     visit("/nowhere");
     await screen.findByText("page:/profile");
     expect(window.location.pathname).toBe("/profile");
+  });
+
+  // ADR-0026 decision 6: /modules/* is owned by the registry, not by routeRoles. A registered module
+  // route is not redirected as an unknown path; until TASK-101 fills the gate it renders nothing and
+  // its chunk is not requested (fail closed).
+  it("treats a registered /modules/<key>/ route as registry-owned and renders nothing", async () => {
+    const lazyComponent = vi.fn(() => Promise.resolve({ default: () => <div>module page</div> }));
+    moduleRegistry.register({ moduleKey: "app-test", routes: [{ path: "x", lazyComponent }] });
+    meAs("PATIENT");
+    visit("/modules/app-test/x");
+    await screen.findByRole("navigation");
+    expect(window.location.pathname).toBe("/modules/app-test/x");
+    expect(screen.queryByText("module page")).not.toBeInTheDocument();
+    expect(lazyComponent).not.toHaveBeenCalled();
   });
 
   // Unauthenticated user goes to login (RequireAuth), no protected page mounts.
