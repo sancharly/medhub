@@ -2,8 +2,8 @@
 id: "TASK-101"
 type: task
 title: "Module gate and attachment actions driven by GET /me/modules"
-status: draft
-version: "1.2"
+status: approved
+version: "1.5"
 author: "Carlos Santiago Liceras"
 created: "2026-07-07"
 updated: "2026-11-27"
@@ -101,11 +101,134 @@ and enabled modules' optional `navItem`s in `AppNavigation`, all from `useMyModu
 
 ## Acceptance criteria
 
-- [ ] Module routes, actions and nav items render only for modules in the user's list; fail closed before
+- [x] Module routes, actions and nav items render only for modules in the user's list; fail closed before
       the first load; last list kept on a failed refetch (SR-015 AC 3, AC 4; RISK-004).
-- [ ] An enablement change shows or hides the attachment action within 60 s or on the next navigation (SR-015 AC 5).
-- [ ] Every attachment keeps Download; the only viewer control opens the in-app route (SR-017 AC 11).
-- [ ] TC-005.7, TC-005.8, TC-010.11 written; TC-019.12 revised.
+- [x] An enablement change shows or hides the attachment action within 60 s or on the next navigation (SR-015 AC 5).
+- [x] Every attachment keeps Download; the only viewer control opens the in-app route (SR-017 AC 11).
+- [x] TC-005.7, TC-005.8, TC-010.11 written; TC-019.12 revised.
+
+## Implementation record (Software Developer, 2026-11-27)
+
+Files: `modules/ModuleGate.tsx` (real gate), `core/clinical/AttachmentItem.tsx` and `ClinicalEntryList.tsx`
+(`entryId`), `core/nav/AppNavigation.tsx` (module `navItem`s); tests `modules/ModuleGate.test.tsx` (new),
+`core/clinical/AttachmentItem.test.tsx`, `ClinicalEntriesPage.test.tsx` (TC-019.12 cases),
+`core/nav/AppNavigation.test.tsx`, `modules/ModuleRoutes.test.tsx` (placeholder cases removed, now in the gate
+test), `app/App.test.tsx`, `core/nav/routeRoles.test.ts`. Records: TS-005 1.7 (TC-005.7, TC-005.8), TS-010 1.11
+(TC-010.11; TC-010.10 follows the real gate), TS-019 1.10 (TC-019.12 revised), all `in_review`.
+
+- The gate shows a progress indicator while the list is pending and an inline `Alert` ("Your modules could not
+  be loaded.") when the first load failed, instead of the error toast: the toast needs `ErrorToastProvider`,
+  and an inline alert keeps the gate usable without it. Nothing of the module renders in either state.
+- `AttachmentItem` and `AppNavigation` call `useMyModules()` only from a child rendered when a registered
+  module declares an attachment action or a `navItem` (hooks cannot be conditional), so with none registered
+  they make no `/me/modules` request and their existing tests need no `QueryClientProvider`.
+- Tests register a test module with `vi.spyOn(moduleRegistry, "list")` (restored after each test), so the
+  singleton is never written. This also fixes QA-2 of TASK-100 (`App.test.tsx` no longer registers `app-test`
+  on the singleton; `afterEach` restores mocks).
+- QA-1 of TASK-100: the scanner now compares `relative(SRC, file)` exactly with `modules/ModuleRoutes.tsx` and
+  requires `ModuleGate` to be a named import from `"./ModuleGate"` with no other declaration of the name;
+  fixtures: `src/core/modules/`, `src/app/submodules/`, `src/modules/sub/` paths, no import, renamed import,
+  other source, default import, local `const`/`function` declarations (all flagged).
+- Negative controls: gate key check replaced by `if (false)` → 3 tests fail (2 in `ModuleGate.test.tsx`, 1 in
+  `App.test.tsx`); the attachment action rendered without filtering by the list → 3 `AttachmentItem` tests and
+  the disabled case of `ClinicalEntriesPage.test.tsx` fail.
+- Node 24.22.2: `npm test -- --run` 45 files / 457 tests passed, `npm run lint` 0, `npm run typecheck` 0,
+  `npm run build` 0 (initial JavaScript 161.91 kB gzip, budget 165 kB; 160.82 kB after TASK-100).
+  Node 20.19.0: `npm test -- --run` 457 passed. `prettier --check` is clean on the new and fully
+  reformatted files; four existing files already failed it at HEAD in hunks this task does not touch
+  (`ClinicalEntriesPage.test.tsx`, `ClinicalEntryList.tsx`, `AppNavigation.test.tsx`, `AppNavigation.tsx`), and
+  those hunks were left as they were.
+
+## QA review — round 1 (2026-11-27): CHANGES REQUESTED
+
+Reviewed on head d73ee0c plus the working tree. Re-run by QA in `frontend/`: Node 24.22.2 `npm test -- --run`
+45 files / 457 tests passed, `npm run lint` 0, `npm run typecheck` 0, `npm run build` 0 (initial JavaScript
+161.91 kB gzip, budget 165 kB); Node 20.19.0 `npm test -- --run` 457 passed. `npx --no-install prettier --check`:
+0 on `ModuleGate.tsx`, `ModuleGate.test.tsx`, `AttachmentItem.tsx`, `AttachmentItem.test.tsx`, `App.test.tsx`,
+`routeRoles.test.ts`, `ModuleRoutes.test.tsx`; 1 on `ClinicalEntriesPage.test.tsx`, `ClinicalEntryList.tsx`,
+`AppNavigation.test.tsx`, `AppNavigation.tsx`. All four also fail at HEAD, and every line Prettier wants
+changed is outside the task's hunks (pre-existing). `traceability-check` on TASK-101, TS-005, TS-010, TS-019:
+0 errors, 7 warnings (W5 on approved records linking to the `in_review` TASK-101/TS-010 and the draft RISK-001;
+W6 CR-008 → obsolete ADD-004), all expected.
+
+Carried findings: QA-1 of TASK-100 is fixed (exact relative path plus named-import check; mutants with the old
+suffix match and with the import check off are killed). QA-2 of TASK-100 is fixed (no test writes the
+`moduleRegistry` singleton; every file that spies on `list` restores its mocks in `afterEach`).
+
+Negative controls re-run by QA in a scratch copy: the gate failing open while pending → 3 tests fail; failing
+open on a first-load error → 1 fails; nav items not filtered by the list → 1 fails; actions shown before the
+first load → 1 fails; `appliesTo` ignored → 1 fails; `ModuleActions` always mounted → the no-request test fails.
+RISK-001 (a disabled or never-loaded module's route does not mount, so no chunk and no study request) is
+implemented and tested. The RISK-004 test does not detect its mutant (QA-R1-1).
+
+- **QA-R1-1 [HIGH] The RISK-004 gate test does not detect a gate that hides the page on a failed refetch.**
+  `frontend/src/modules/ModuleGate.test.tsx:115-130` (`keeps the module page when a refetch fails`) checks the
+  DOM right after `await client.refetchQueries(...)`. TanStack Query sends the error state to its observers
+  through its batched notifier (a `setTimeout(0)`), so at the assertion the component has not yet re-rendered
+  with `isError: true`. Mutant `if (!modules || isError) {` in `ModuleGate.tsx:20` (an enabled module hidden by
+  a transient failure, the RISK-004 hazard) passes this test and the whole suite (457 passed). With
+  `await act(() => new Promise((r) => setTimeout(r, 50)));` added after the `status` assertion, the real code
+  passes and the mutant fails. The task claims this control (`mitigates` RISK-004, AC 1, TC-005.7). → Add that
+  settle (or wait for an observable that follows the error notification) before the DOM assertions, and add
+  this mutant to TC-005.7's negative-control column.
+- **QA-R1-2 [MEDIUM] Attachment actions and nav items have no "last list kept" test.** AC 1 asks for the last
+  list to be kept on a failed refetch for "module routes, actions and nav items"; only the gate has a test
+  (QA-R1-1). `ModuleActions` (`AttachmentItem.tsx:19-20`) and `useModuleNavItems` (`AppNavigation.tsx:22-27`)
+  would pass every test if they dropped the list on `isError`. → Add one `AttachmentItem.test.tsx` case:
+  enabled → link shown → `state.fail = true` → refetch → settle → link still shown; list it in TC-005.8.
+- **QA-R1-3 [LOW] The "first load fails" attachment case asserts before the load has failed.**
+  `frontend/src/core/clinical/AttachmentItem.test.tsx:131-140` waits for `calls === 1`, but `useMyModules`
+  retries once (`retry: 1`), so the query is still pending when the case asserts. It covers the pending half
+  only. → Wait for `calls === 2` (or the query state `error`) and settle before the last assertion.
+
+Judgements asked for:
+
+- **Inline alert instead of the error toast (decision 1): accepted.** The task text ("a progress indicator / the
+  error toast") is about failing closed, and that holds: nothing of the module renders. In this codebase the
+  toast is used for mutation failures (`RevokeAction`), and failed page loads use an inline
+  `Alert severity="error"` (`ProfilePage`, `ClinicalEntriesPage`, `ConsentPage` and others), so the alert follows
+  convention. The stated reason (the toast needs `ErrorToastProvider`) is weak, because `App.tsx` provides it;
+  the convention is the better reason.
+- **Spying on `moduleRegistry.list` (decision 2): accepted.** It never writes the singleton, it is restored in
+  `afterEach` in all four files, and it needs no test-only API on the production class. `moduleRoutes(registry)`
+  already accepts an injected registry, and the gate test uses that.
+- **`useMyModules` in a conditionally rendered child: sound under react-patterns.** No hook is called
+  conditionally: `ModuleActions` and `ModuleNavEntries` always call it. Only whether those components mount is
+  conditional, which is ordinary conditional rendering. The condition reads the registry, which
+  `registerModules` fills before the first render and which does not change afterwards, so the child does not
+  flip between mounted and unmounted. The query is the only reader (ADD-021), and the "no request when no module
+  declares an action" behaviour is tested and survives its mutant.
+
+Not blocking: the attachment-action `to` is not checked at runtime to be an in-app path (a descriptor could
+return an `/api/` or absolute URL, which React Router's `Link` renders as given). Descriptors are first-party
+code, and TASK-102 should test the real descriptor's `to`. The project has no axe checks (`vitest-axe` is not a
+dependency), so none were expected here.
+
+### Round 2 (2026-11-27)
+
+QA-R1-1: `ModuleGate.test.tsx` waits 50 ms after the error status before asserting; the mutant
+`if (!modules || isError)` now fails it (reverted). QA-R1-2: new cases `keeps the viewer action when a refetch
+fails` (`AttachmentItem.test.tsx`) and `keeps the entry of an enabled module when a refetch fails`
+(`AppNavigation.test.tsx`). QA-R1-3: the first-load-fails attachment case waits for the retried request
+(`calls === 2`) and a tick. TS-005 1.7 updated (TC-005.7, TC-005.8). Node 24.22.2: 45 files, 459 tests passed,
+lint 0, typecheck 0, build 0 (161.91 kB gzip); Node 20.19.0: 459 passed; prettier clean on the changed test
+files except the pre-existing `AppNavigation.test.tsx` hunk left as it was.
+
+## QA review — round 2 (2026-11-27): APPROVED
+
+Re-run by QA in `frontend/`: Node 24.22.2 `npm test -- --run` 45 files / 459 tests passed, `npm run lint` 0,
+`npm run typecheck` 0, `npm run build` 0 (initial JavaScript 161.91 kB gzip, budget 165 kB); Node 20.19.0
+`npm test -- --run` 459 passed. `prettier --check` 0 on `ModuleGate.test.tsx` and `AttachmentItem.test.tsx`;
+`AppNavigation.test.tsx` still fails only on its pre-existing hunk (lines 46-48), outside the task hunks. Source
+unchanged since round 1. RISK-004 mutants (scratch copy): the gate with `if (!modules || isError)`, `ModuleActions`
+and `useModuleNavItems` dropping the list on `isError` are each killed by their new refetch-failure test; actions
+shown on a first-load error are killed by the revised fail-closed case. `traceability-check` on TASK-101, TS-005,
+TS-010, TS-019: 0 errors, the same 7 expected W5/W6 warnings.
+
+- QA-R1-1 fixed: 50 ms settle after the refetch; the mutant is recorded in TC-005.7.
+- QA-R1-2 fixed: `keeps the viewer action when a refetch fails` (TC-005.8) and `keeps the entry of an enabled
+  module when a refetch fails` (TC-005.7).
+- QA-R1-3 fixed: the case waits for the retried request (`calls === 2`) and a settle.
 
 ## Version history
 
@@ -116,3 +239,10 @@ and enabled modules' optional `navItem`s in `AppNavigation`, all from `useMyModu
   added; TASK-067 link replaced by ADD-021 and the TS links. Stays `draft`.
 - 1.2 (2026-11-27) — Decision H-7: develop and test on Node 24.22.2 locally, as CI, with a Node 20.19.0
   compatibility run. Scope unchanged. Stays `draft`.
+- 1.3 (2026-11-27) — Implemented (Software Developer role); `in_review`. Carries QA-1 and QA-2 of the TASK-100
+  review. Records: TS-005 1.7, TS-010 1.11, TS-019 1.10.
+- 1.4 (2026-11-27) — QA review round 1: CHANGES REQUESTED (QA-R1-1 HIGH, QA-R1-2 MEDIUM, QA-R1-3 LOW);
+  `in_review → draft`. TS-005, TS-010 and TS-019 stay `in_review`.
+- 1.5 (2026-11-27) — Round 2 of QA-R1-1 to QA-R1-3 (Software Developer role); `draft → in_review`.
+- 1.5 (2026-11-27) — QA review round 2: `approved` (status only; content unchanged). TS-005 1.7, TS-010 1.11 and
+  TS-019 1.10 approved.

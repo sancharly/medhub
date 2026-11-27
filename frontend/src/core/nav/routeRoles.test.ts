@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { routeRoles } from "./routeRoles";
 import { navConfig } from "./navConfig";
@@ -48,12 +48,45 @@ function rootTag(expr: ts.Expression): string {
 }
 
 // Module routes are owned by the registry, not by routeRoles (ADR-0026 decision 6): the one file that
-// builds them may declare a computed path, provided the element is a ModuleGate.
+// builds them may declare a computed path, provided the element is the ModuleGate imported from
+// "./ModuleGate". The file is matched by its exact path under src, not by a suffix.
 const REGISTRY_ROUTES_FILE = "modules/ModuleRoutes.tsx";
+
+function isRegistryRoutesFile(file: string): boolean {
+  return relative(SRC, file).split(sep).join("/") === REGISTRY_ROUTES_FILE;
+}
+
+/** True when `text` imports `ModuleGate` by that name, as a named import from "./ModuleGate", and declares no other `ModuleGate`. */
+function importsRealModuleGate(text: string): boolean {
+  let imported = false;
+  let declaredElsewhere = false;
+  visit(parse(text), (n) => {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
+      const from = n.moduleSpecifier.text;
+      const b = n.importClause?.namedBindings;
+      if (b && ts.isNamedImports(b)) {
+        b.elements.forEach((e) => {
+          if (e.name.text !== "ModuleGate") return;
+          if (from === "./ModuleGate" && !e.propertyName) imported = true;
+          else declaredElsewhere = true;
+        });
+      }
+      if (n.importClause?.name?.text === "ModuleGate") declaredElsewhere = true;
+      return;
+    }
+    if (
+      (ts.isVariableDeclaration(n) || ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) &&
+      n.name?.getText() === "ModuleGate"
+    )
+      declaredElsewhere = true;
+  });
+  return imported && !declaredElsewhere;
+}
 
 /** Every rule a `<Route>` element in `text` breaks (empty when it is fine). */
 function routeViolations(text: string, file = ""): string[] {
   const out: string[] = [];
+  const registryFile = isRegistryRoutesFile(file) && importsRealModuleGate(text);
   visit(parse(text), (n) => {
     // A renamed or namespaced router import would let a <Route> hide under another tag name.
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
@@ -71,7 +104,7 @@ function routeViolations(text: string, file = ""): string[] {
     if (n.tagName.getText() !== "Route") return;
     const pathAttr = attr(n, "path");
     const init = pathAttr?.initializer;
-    if (file.endsWith(REGISTRY_ROUTES_FILE) && init && ts.isJsxExpression(init)) {
+    if (registryFile && init && ts.isJsxExpression(init)) {
       const el = attr(n, "element")?.initializer;
       const root = el && ts.isJsxExpression(el) && el.expression ? rootTag(el.expression) : "";
       if (init.expression && ts.isIdentifier(init.expression) && root === "ModuleGate") return;
@@ -158,18 +191,41 @@ describe("route role table (TASK-142, PRB-014)", () => {
 });
 
 describe("registry-owned module routes (ADR-0026 decision 6)", () => {
+  const gateImport = `import { ModuleGate } from "./ModuleGate";\n`;
   const moduleRoute = `<Route path={path} element={<ModuleGate moduleKey="k"><Page /></ModuleGate>} />`;
+  const REAL = join(SRC, "modules", "ModuleRoutes.tsx");
 
-  it("accepts a computed path behind ModuleGate in ModuleRoutes.tsx only", () => {
-    expect(routeViolations(moduleRoute, "/x/src/modules/ModuleRoutes.tsx")).toEqual([]);
-    expect(routeViolations(moduleRoute, "/x/src/app/App.tsx")).toHaveLength(1);
-    expect(routeViolations(moduleRoute)).toHaveLength(1);
+  it("accepts a computed path behind the imported ModuleGate in src/modules/ModuleRoutes.tsx only", () => {
+    expect(routeViolations(gateImport + moduleRoute, REAL)).toEqual([]);
+    expect(routeViolations(gateImport + moduleRoute, join(SRC, "app", "App.tsx"))).toHaveLength(1);
+    expect(routeViolations(gateImport + moduleRoute)).toHaveLength(1);
   });
 
   it("flags a computed path that is not behind ModuleGate, even in ModuleRoutes.tsx", () => {
-    expect(
-      routeViolations(`<Route path={path} element={<Page />} />`, "/x/src/modules/ModuleRoutes.tsx")
-    ).toHaveLength(1);
+    expect(routeViolations(`<Route path={path} element={<Page />} />`, REAL)).toHaveLength(1);
+  });
+
+  // QA-1 of TASK-100: a suffix match let any directory ending in "modules" through.
+  it.each([
+    join(SRC, "core", "modules", "ModuleRoutes.tsx"),
+    join(SRC, "app", "submodules", "ModuleRoutes.tsx"),
+    join(SRC, "modules", "sub", "ModuleRoutes.tsx"),
+  ])("flags a computed path in %s (not the registry file)", (file) => {
+    expect(routeViolations(gateImport + moduleRoute, file)).toHaveLength(1);
+  });
+
+  it("flags a ModuleGate that is not the one imported from ./ModuleGate", () => {
+    const variants = [
+      moduleRoute, // no import at all
+      `import { X as ModuleGate } from "./ModuleGate";\n` + moduleRoute,
+      `import { ModuleGate } from "./other";\n` + moduleRoute,
+      `import { ModuleGate } from "../ModuleGate";\n` + moduleRoute,
+      `import ModuleGate from "./ModuleGate";\n` + moduleRoute,
+      `const ModuleGate = ({ children }) => children;\n` + moduleRoute,
+      gateImport + `const ModuleGate = ({ children }) => children;\n` + moduleRoute,
+      gateImport + `function ModuleGate() { return null; }\n` + moduleRoute,
+    ];
+    variants.forEach((src) => expect(routeViolations(src, REAL)).toHaveLength(1));
   });
 });
 

@@ -2,12 +2,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { Suspense } from "react";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Routes } from "react-router-dom";
 import { ThemeProvider as MuiThemeProvider } from "@mui/material/styles";
 import { theme } from "../core/theme/theme";
 import { AppErrorBoundary } from "../core/error/AppErrorBoundary";
 import { RouteChunkBoundary } from "../core/error/RouteChunkBoundary";
-import { ModuleGate } from "./ModuleGate";
 import { moduleRoutes } from "./ModuleRoutes";
 import { ModuleRegistry } from "./registry";
 import type { ModuleRoute } from "./registry";
@@ -93,30 +91,5 @@ describe("a failed module chunk", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This page could not be loaded.");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.getByText("shell")).toBeInTheDocument();
-  });
-});
-
-describe("ModuleGate placeholder (fails closed until TASK-101)", () => {
-  it("renders nothing and never requests the module chunk", () => {
-    const lazyComponent = vi.fn(loads());
-    const registry = registryWith({ path: "x", lazyComponent });
-    render(
-      <MemoryRouter initialEntries={["/modules/test/x"]}>
-        <Routes>{moduleRoutes(registry)}</Routes>
-        <div>shell</div>
-      </MemoryRouter>
-    );
-    expect(screen.getByText("shell")).toBeInTheDocument();
-    expect(screen.queryByText("test module page")).not.toBeInTheDocument();
-    expect(lazyComponent).not.toHaveBeenCalled();
-  });
-
-  it("renders no children", () => {
-    const { container } = render(
-      <ModuleGate moduleKey="test">
-        <div>child</div>
-      </ModuleGate>
-    );
-    expect(container).toBeEmptyDOMElement();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -6,6 +6,7 @@ import { http, HttpResponse } from "msw";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider as MuiThemeProvider } from "@mui/material/styles";
 import { server } from "../../tests/setup";
+import { moduleRegistry } from "../../modules";
 import { ClinicalEntriesPage } from "./ClinicalEntriesPage";
 import { theme } from "../theme/theme";
 
@@ -44,6 +45,27 @@ const newerEntry = {
   description: "Newer entry",
   createdAt: "2024-06-15T10:00:00Z",
 };
+
+// The DICOM module as TASK-102 will register it, for these cases only (the spy is restored below).
+function registerViewerModule() {
+  vi.spyOn(moduleRegistry, "list").mockReturnValue([
+    {
+      moduleKey: "dicom-viewer",
+      routes: [],
+      attachmentActions: [
+        {
+          label: "Open in viewer",
+          appliesTo: (a) => a.contentType === "application/dicom",
+          to: (a, { entryId }) => `/modules/dicom-viewer/entries/${entryId}/attachments/${a.id}`,
+        },
+      ],
+    },
+  ]);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function mockMeAndModules(modules: string[] = []) {
   server.use(
@@ -275,6 +297,7 @@ describe("ClinicalEntriesPage", () => {
   });
 
   it("SR-013 AC-3 / SR-017 AC 11: DICOM attachment offers no viewer link when the module is disabled", async () => {
+    registerViewerModule();
     const postSpy = vi.fn();
     const uploaded: Record<string, unknown>[] = [];
 
@@ -317,7 +340,8 @@ describe("ClinicalEntriesPage", () => {
     expect(screen.queryByText(/open in viewer/i)).not.toBeInTheDocument();
   });
 
-  it("SR-013 AC-3 / SR-017 AC 11: DICOM attachment offers no viewer link even when the module is enabled", async () => {
+  it("SR-013 AC-3 / SR-017 AC 11: DICOM attachment offers the in-app viewer, and keeps Download, when the module is enabled", async () => {
+    registerViewerModule();
     const postSpy = vi.fn();
     const uploaded: Record<string, unknown>[] = [];
 
@@ -356,8 +380,15 @@ describe("ClinicalEntriesPage", () => {
     await waitFor(() => {
       expect(screen.getByText("scan.dcm")).toBeInTheDocument();
     });
-    expect(screen.queryByText(/open in viewer/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Download" })).toBeInTheDocument();
+    const viewer = await screen.findByRole("link", { name: "Open in viewer" });
+    expect(viewer).toHaveAttribute(
+      "href",
+      "/modules/dicom-viewer/entries/e2/attachments/att-dicom"
+    );
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+      "href",
+      "/api/v1/attachments/att-dicom"
+    );
   });
 
   it("SR-012 AC-4: shows the authoring doctor's name, not the raw authorId", async () => {

@@ -9,14 +9,28 @@ import MenuIcon from "@mui/icons-material/Menu";
 import Box from "@mui/material/Box";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
+import { moduleRegistry, useMyModules } from "../../modules";
 import { useNavItems } from "./useNavItems";
-import type { UserType } from "./types";
+import type { NavItem, UserType } from "./types";
 
 interface AppNavigationProps {
   userType: UserType;
 }
 
 const DRAWER_WIDTH = 240;
+
+/** The `navItem`s of the modules in the user's list (SR-015 AC 3, AC 5). */
+function useModuleNavItems(): NavItem[] {
+  const { data: modules } = useMyModules();
+  return moduleRegistry
+    .list()
+    .flatMap((m) => (m.navItem && modules?.includes(m.moduleKey) ? [m.navItem] : []));
+}
+
+/** Rendered only when a registered module declares a `navItem`, so no module request otherwise. */
+function ModuleNavEntries({ renderItem }: { renderItem: (item: NavItem) => React.ReactNode }) {
+  return <>{useModuleNavItems().map(renderItem)}</>;
+}
 
 export function AppNavigation({ userType }: AppNavigationProps) {
   const { items } = useNavItems(userType);
@@ -26,20 +40,23 @@ export function AppNavigation({ userType }: AppNavigationProps) {
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const renderItem = (item: NavItem) => (
+    <ListItemButton
+      key={item.path}
+      selected={location.pathname === item.path}
+      onClick={() => {
+        navigate(item.path);
+        setMobileOpen(false);
+      }}
+    >
+      <ListItemText primary={item.label} />
+    </ListItemButton>
+  );
+
   const navList = (
     <List>
-      {items.map((item) => (
-        <ListItemButton
-          key={item.path}
-          selected={location.pathname === item.path}
-          onClick={() => {
-            navigate(item.path);
-            setMobileOpen(false);
-          }}
-        >
-          <ListItemText primary={item.label} />
-        </ListItemButton>
-      ))}
+      {items.map(renderItem)}
+      {moduleRegistry.list().some((m) => m.navItem) && <ModuleNavEntries renderItem={renderItem} />}
     </List>
   );
 
