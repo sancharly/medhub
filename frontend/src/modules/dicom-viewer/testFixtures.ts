@@ -153,3 +153,99 @@ export function encapsulatedFramesBytes(
     ...u32(0),
   ]).buffer;
 }
+
+/** The text of a string-valued element, padded to an even length as DICOM requires. */
+const textValue = (s: string) => Array.from(Buffer.from(s.length % 2 ? `${s} ` : s, "ascii"));
+
+/** A sequence element of explicit VR little endian with undefined lengths; each item is its element bytes. */
+function sequence(group: number, tag: number, items: number[][]): number[] {
+  const head = [group & 255, group >> 8, tag & 255, tag >> 8, ...Buffer.from("SQ", "ascii"), 0, 0];
+  const undefinedLength = [0xff, 0xff, 0xff, 0xff];
+  return [
+    ...head,
+    ...undefinedLength,
+    ...items.flatMap((item) => [
+      ...[0xfe, 0xff, 0x00, 0xe0, ...undefinedLength], // item
+      ...item,
+      ...[0xfe, 0xff, 0x0d, 0xe0, 0, 0, 0, 0], // item delimiter
+    ]),
+    ...[0xfe, 0xff, 0xdd, 0xe0, 0, 0, 0, 0], // sequence delimiter
+  ];
+}
+
+/**
+ * The content of one functional group item of an enhanced object: a Plane Orientation Sequence
+ * (0020,9116) holding Image Orientation (Patient) (0020,0037), or nothing for `null`.
+ */
+export function planeOrientationGroup(cosines: number[] | null): number[] {
+  if (!cosines) return [];
+  const orientation = element(0x0020, 0x0037, "DS", textValue(cosines.join("\\")));
+  return sequence(0x0020, 0x9116, [orientation]);
+}
+
+/**
+ * The content of one functional group item holding a Frame Anatomy Sequence (0020,9071) with Frame
+ * Laterality (0020,9072), or nothing for `null`. Concatenate it before `planeOrientationGroup` (tag order).
+ */
+export function frameAnatomyGroup(laterality: string | null): number[] {
+  if (laterality === null) return [];
+  return sequence(0x0020, 0x9071, [element(0x0020, 0x9072, "CS", textValue(laterality))]);
+}
+
+/**
+ * A complete explicit VR little endian Part 10 object of 2 x 2 grey frames that also holds the
+ * given string-valued attributes, `[group, element, VR, value]`, which are written in tag order.
+ * An attribute left out of the list is absent from the object; an empty value gives a zero-length element.
+ * `frames` (default 1) sets the number of frames, and `sequences` adds sequence elements of enhanced
+ * objects, `[group, element, items]`, each item being the bytes of its elements.
+ */
+export function identityDicomBytes(
+  attributes: [number, number, string, string][],
+  {
+    frames = 1,
+    sequences = [],
+  }: { frames?: number; sequences?: [number, number, number[][]][] } = {}
+): ArrayBuffer {
+  const us = (n: number) => [n & 255, n >> 8];
+  const transferSyntax = element(0x0002, 0x0010, "UI", textValue("1.2.840.10008.1.2.1"));
+  const groupLength = element(0x0002, 0x0000, "UL", [transferSyntax.length, 0, 0, 0]);
+  const body: [number, number, number[]][] = [
+    [0x0008, 0x0060, element(0x0008, 0x0060, "CS", textValue("CT"))],
+    [0x0028, 0x0002, element(0x0028, 0x0002, "US", us(1))],
+    [0x0028, 0x0004, element(0x0028, 0x0004, "CS", textValue("MONOCHROME2"))],
+    [0x0028, 0x0010, element(0x0028, 0x0010, "US", us(2))],
+    [0x0028, 0x0011, element(0x0028, 0x0011, "US", us(2))],
+    [0x0028, 0x0100, element(0x0028, 0x0100, "US", us(16))],
+    [0x0028, 0x0101, element(0x0028, 0x0101, "US", us(16))],
+    [0x0028, 0x0102, element(0x0028, 0x0102, "US", us(15))],
+    [0x0028, 0x0103, element(0x0028, 0x0103, "US", us(0))],
+    [0x7fe0, 0x0010, element(0x7fe0, 0x0010, "OW", new Array<number>(8 * frames).fill(1))],
+    ...(frames > 1
+      ? [
+          [0x0028, 0x0008, element(0x0028, 0x0008, "IS", textValue(String(frames)))] as [
+            number,
+            number,
+            number[],
+          ],
+        ]
+      : []),
+    ...attributes.map(([group, tag, vr, value]): [number, number, number[]] => [
+      group,
+      tag,
+      element(group, tag, vr, textValue(value)),
+    ]),
+    ...sequences.map(([group, tag, items]): [number, number, number[]] => [
+      group,
+      tag,
+      sequence(group, tag, items),
+    ]),
+  ];
+  body.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return new Uint8Array([
+    ...new Array<number>(128).fill(0),
+    ...Buffer.from("DICM", "ascii"),
+    ...groupLength,
+    ...transferSyntax,
+    ...body.flatMap(([, , bytes]) => bytes),
+  ]).buffer;
+}

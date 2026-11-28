@@ -117,6 +117,8 @@ const mocks = vi.hoisted(() => {
     isLoaded: vi.fn((url: string) => loader.dataSets.has(url)),
     unload: vi.fn((url: string) => loader.dataSets.delete(url)),
     dataSetPurge: vi.fn(() => loader.dataSets.clear()),
+    /** The metadata provider: the naturalized data set of the object, whatever id is asked. */
+    metaGet: vi.fn((..._query: unknown[]) => ({ NumberOfFrames: loader.frames })),
     clearCacheData: vi.fn(() => loader.metadata.clear()),
     clearTypedCacheData: vi.fn((_type: string, imageId: string) => loader.metadata.delete(imageId)),
   };
@@ -142,7 +144,7 @@ vi.mock("@cornerstonejs/core", () => ({
           : { lower: center - 0.5 - (width - 1) / 2, upper: center - 0.5 + (width - 1) / 2 },
     },
   },
-  metaData: { get: () => ({ NumberOfFrames: mocks.loader.frames }) },
+  metaData: { get: mocks.metaGet },
   Enums: {
     ViewportType: { STACK: "stack" },
     Events: { IMAGE_RENDERED: "IMAGE_RENDERED" },
@@ -728,5 +730,62 @@ describe("multi-frame objects: every frame is a slice (SR-018 AC 4)", () => {
     expect([...mocks.loader.images]).toEqual(["dicomfile:0", "dicomfile:0?frame=2"]);
     purge();
     expect(mocks.loader.images.size).toBe(0);
+  });
+});
+
+describe("readDataSet (SR-017 AC 12, RISK-003)", () => {
+  it("reads the naturalized data set of the displayed object by its own image id, and of nothing else", async () => {
+    const { showStudy, readDataSet } = await adapter();
+    expect(readDataSet()).toBeUndefined(); // nothing is shown yet
+    await showStudy(element(), BYTES);
+
+    mocks.metaGet.mockClear();
+    expect(readDataSet()).toEqual({ NumberOfFrames: 1 });
+    expect(mocks.metaGet).toHaveBeenCalledWith("naturalized", "dicomfile:0");
+  });
+
+  it("reads the second study by the second study's id, never the first's", async () => {
+    const { showStudy, purge, readDataSet } = await adapter();
+    await showStudy(element(), BYTES);
+    purge();
+    await showStudy(element(), OTHER);
+
+    mocks.metaGet.mockClear();
+    readDataSet();
+    expect(mocks.metaGet).toHaveBeenCalledTimes(1);
+    expect(mocks.metaGet).toHaveBeenCalledWith("naturalized", "dicomfile:1");
+  });
+
+  it("gives nothing after the purge, and nothing when the provider holds no data set", async () => {
+    const { showStudy, purge, readDataSet } = await adapter();
+    await showStudy(element(), BYTES);
+    mocks.metaGet.mockReturnValueOnce(undefined as never);
+    expect(readDataSet()).toBeUndefined();
+    purge();
+    expect(readDataSet()).toBeUndefined();
+  });
+
+  it("gives nothing for a study that was refused", async () => {
+    mocks.loader.failLoad = true;
+    const { showStudy, readDataSet } = await adapter();
+    await expect(showStudy(element(), BYTES)).rejects.toThrow();
+    expect(readDataSet()).toBeUndefined();
+  });
+});
+
+describe("readDataSet of a superseded study (QA-R1-5 of TASK-242)", () => {
+  it("gives nothing for a study purged while its stack was being set", async () => {
+    let finish!: (id: string) => void;
+    mocks.viewport.setStack.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (finish = resolve))
+    );
+    const { showStudy, purge, readDataSet } = await adapter();
+    const shown = showStudy(element(), BYTES);
+    await vi.waitFor(() => expect(mocks.viewport.setStack).toHaveBeenCalled());
+    purge();
+    finish("dicomfile:0");
+    await shown;
+    expect(readDataSet()).toBeUndefined();
+    expect(mocks.viewport.render).not.toHaveBeenCalled();
   });
 });

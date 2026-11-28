@@ -87,8 +87,9 @@ function resolveBare(specifier: string, fromDir: string): string {
 
 /** The source without block comments and whole-line `//` comments, which may mention `export` or `from`. */
 function withoutComments(source: string): string {
-  // Line comments first: one may mention `@scope/*`, which would open a block comment.
-  return source.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  // One left-to-right pass, so the comment that starts first wins: a line comment may mention
+  // `@scope/*` (not a block comment), and a block comment may hold a line starting with `//`.
+  return source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 }
 
 /** Bare specifiers and relative files a module imports (`from`, side-effect, `import()`, worker URL). */
@@ -224,9 +225,14 @@ describe("dev server pre-bundle of the excluded DICOM image loader (PRB-100)", (
       "const w = new URL('./worker.js', import.meta.url);",
       "// import c from 'pkg-commented';",
       "/* import d from 'pkg-block'; */",
+      // A block comment holding a line that starts with `//` (QA-R3-1 of TASK-248, shape N9).
+      "/* note",
+      "// end of note */",
+      "import r from 'react';",
+      "/* x */",
     ].join("\n");
     const { bare, relative } = importsOf(source);
-    expect(bare.sort()).toEqual(["pkg-dynamic", "pkg-effect", "pkg-static"]);
+    expect(bare.sort()).toEqual(["pkg-dynamic", "pkg-effect", "pkg-static", "react"]);
     expect(relative.sort()).toEqual(["./local-effect.js", "./worker.js"]);
   });
 

@@ -21,3 +21,19 @@ export class NoWebGlError extends Error {
     this.name = "NoWebGlError";
   }
 }
+
+/** The opened attachment is not one of the attachments of the entry in the URL (SR-017 AC 12, RISK-002). */
+export class StudyNotInEntryError extends Error {
+  constructor() {
+    super("The attachment is not in this clinical entry");
+    this.name = "StudyNotInEntryError";
+  }
+}
+
+/** The data set of the displayed object cannot be read for its identity, so no image is shown (SR-017 AC 12). */
+export class IdentityUnreadableError extends Error {
+  constructor() {
+    super("The identity of the object could not be read");
+    this.name = "IdentityUnreadableError";
+  }
+}

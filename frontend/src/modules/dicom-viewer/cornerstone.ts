@@ -66,6 +66,8 @@ const TOOL_CLASSES = {
 let initialized = false;
 let engine: RenderingEngine | undefined;
 let stackViewport: Types.IStackViewport | undefined;
+/** The image id of the object on screen (its first frame), which keys the metadata read for identity. */
+let displayedImageId: string | undefined;
 let primaryTool: PrimaryTool = DEFAULT_PRIMARY_TOOL;
 let latest: ViewState | undefined;
 const listeners = new Set<(state: ViewState) => void>();
@@ -268,6 +270,7 @@ export async function showStudy(element: HTMLElement, bytes: ArrayBuffer): Promi
   }
   if (mine !== generation) return discardAll(ownIds);
   stackViewport = viewport;
+  displayedImageId = imageId;
   bindTools(DEFAULT_PRIMARY_TOOL);
   const handler = () => publish();
   element.addEventListener(Enums.Events.IMAGE_RENDERED, handler);
@@ -287,6 +290,18 @@ function numberOfFrames(imageId: string): number {
   return Number.isInteger(frames) && frames > 1 ? frames : 1;
 }
 
+/**
+ * The naturalized data set (attribute name to value, as the loader's metadata provider holds it) of
+ * the object on screen, or `undefined` when nothing is displayed or the provider holds none. It is read
+ * by the id of the displayed image, which is never reused, so it can only be this object's own data
+ * (SR-017 AC 12, RISK-003); the viewer takes the identity values from it and from nowhere else.
+ */
+export function readDataSet(): Record<string, unknown> | undefined {
+  if (!displayedImageId) return undefined;
+  const natural = metaData.get(MetadataEnums.MetadataModules.NATURALIZED, displayedImageId);
+  return natural && typeof natural === "object" ? (natural as Record<string, unknown>) : undefined;
+}
+
 function discardAll(imageIds: string[]): void {
   for (const imageId of imageIds) discard(imageId);
 }
@@ -302,6 +317,7 @@ export function purge(): void {
   rendered?.element.removeEventListener(Enums.Events.IMAGE_RENDERED, rendered.handler);
   rendered = undefined;
   stackViewport = undefined;
+  displayedImageId = undefined;
   latest = undefined;
   primaryTool = DEFAULT_PRIMARY_TOOL;
   ToolGroupManager.destroyToolGroup(TOOL_GROUP_ID);

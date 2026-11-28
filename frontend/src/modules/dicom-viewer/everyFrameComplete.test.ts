@@ -32,6 +32,10 @@ describe("everyFrameIsComplete", () => {
     expect(everyFrameIsComplete(encapsulatedDicomBytes(uid, [...body, 0xff, 0xd0]), uid)).toBe(
       false
     );
+    // And the other way round: a last byte 0xD9 without the 0xFF before it is not the marker either.
+    expect(everyFrameIsComplete(encapsulatedDicomBytes(uid, [...body, 0x12, 0xd9]), uid)).toBe(
+      false
+    );
   });
 
   it("refuses an object with no pixel data, and one that cannot be parsed", () => {

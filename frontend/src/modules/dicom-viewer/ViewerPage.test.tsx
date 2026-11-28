@@ -6,7 +6,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { server } from "../../tests/setup";
 import { queryKeys } from "../../api/queryKeys";
-import { purge, scrollBy, scrollTo, showStudy, subscribe, type ViewState } from "./cornerstone";
+import {
+  purge,
+  readDataSet,
+  scrollBy,
+  scrollTo,
+  showStudy,
+  subscribe,
+  type ViewState,
+} from "./cornerstone";
 import { DecodeError, NoWebGlError } from "./errors";
 import { dicomBytes, encapsulatedDicomBytes } from "./testFixtures";
 import { viewState } from "./testViewState";
@@ -19,6 +27,7 @@ import { Viewport } from "./Viewport";
 
 vi.mock("./cornerstone", () => ({
   showStudy: vi.fn(),
+  readDataSet: vi.fn(),
   purge: vi.fn(),
   subscribe: vi.fn(),
   scrollBy: vi.fn(),
@@ -34,7 +43,13 @@ vi.mock("./cornerstone", () => ({
 let report: ((state: ViewState) => void) | undefined;
 
 const STUDY_URL = (id: string) => `http://localhost/api/v1/modules/dicom-viewer/studies/${id}`;
+const LIST_URL = (entryId: string) =>
+  `http://localhost/api/v1/clinical-entries/${entryId}/attachments`;
+const ME_URL = "http://localhost/api/v1/me";
 const EXPLICIT_LE = "1.2.840.10008.1.2.1";
+const PATIENT_ID = "11111111-1111-4111-8111-111111111111";
+
+const NO_NAME = { name: null, loading: false, unchecked: false };
 
 function problem(status: number, title: string, type = `/errors/${title}`, detail?: string) {
   return HttpResponse.json(
@@ -86,7 +101,50 @@ function renderPage(attachmentId = "a1", initialEntries?: unknown[]) {
   return { client, invalidate, ...view };
 }
 
+function attachment(id: string, patientId = PATIENT_ID) {
+  return {
+    id,
+    clinicalEntryId: "e1",
+    patientId,
+    filename: `${id}.dcm`,
+    contentType: "application/dicom",
+    size: 10,
+    checksum: "x",
+    createdAt: "2026-11-28T10:00:00Z",
+  };
+}
+
+/** The attachments of entry `e1` and the signed-in user, as the server would answer them. */
+function serveContext({
+  attachments = [attachment("a1"), attachment("a2")],
+  me = patientMe(PATIENT_ID, "Pat", "Example"),
+}: {
+  attachments?: ReturnType<typeof attachment>[];
+  me?: ReturnType<typeof patientMe>;
+} = {}) {
+  server.use(
+    http.get(LIST_URL("e1"), () => HttpResponse.json(attachments)),
+    http.get(ME_URL, () => HttpResponse.json(me))
+  );
+}
+
+function patientMe(id: string, firstName: string | null, surname: string | null) {
+  return {
+    id,
+    email: "p@example.test",
+    userType: "PATIENT",
+    state: "ACTIVE",
+    firstName,
+    surname,
+    dateOfBirth: null,
+    createdAt: "2026-01-01T00:00:00Z",
+    mustChangePassword: false,
+  };
+}
+
 beforeEach(() => {
+  serveContext();
+  vi.mocked(readDataSet).mockReset().mockReturnValue({});
   vi.mocked(showStudy).mockReset().mockResolvedValue(undefined);
   vi.mocked(purge).mockReset();
   vi.mocked(scrollBy).mockReset();
@@ -113,7 +171,12 @@ describe("ViewerPage", () => {
 
     expect(await screen.findByRole("img", { name: "DICOM image" })).toBeInTheDocument();
     server.events.removeAllListeners();
-    expect(requests).toEqual([`GET ${STUDY_URL("a1")}`]);
+    // The study itself only through the module endpoint; besides it, only the entry's attachment
+    // list and the signed-in user, for the MedHub patient (SR-017 AC 12). Nothing else is read
+    // from the route: no other id, no patient.
+    expect(requests.sort()).toEqual(
+      [`GET ${STUDY_URL("a1")}`, `GET ${LIST_URL("e1")}`, `GET ${ME_URL}`].sort()
+    );
   });
 
   it("hands the response bytes to the adapter unchanged (RISK-003)", async () => {
@@ -258,8 +321,11 @@ describe("ViewerPage", () => {
     expect(screen.queryByText("The image could not be decoded")).not.toBeInTheDocument();
   });
 
-  it("goes back to the page the user came from after a refusal (QA-R1-8)", async () => {
-    server.use(http.get(STUDY_URL("a1"), () => problem(403, "denied")));
+  it("goes back to the page the user came from after a refusal when the list gives no patient (QA-R1-8)", async () => {
+    server.use(
+      http.get(STUDY_URL("a1"), () => problem(403, "denied")),
+      http.get(LIST_URL("e1"), () => new HttpResponse(null, { status: 500 }))
+    );
     renderPage("a1", [
       "/patients/p1/clinical-entries",
       "/modules/dicom-viewer/entries/e1/studies/a1",
@@ -268,8 +334,11 @@ describe("ViewerPage", () => {
     expect(screen.queryByText("You do not have access to this study")).not.toBeInTheDocument();
   });
 
-  it("offers an in-app link, not a history step out of the app, when there is no history", async () => {
-    server.use(http.get(STUDY_URL("a1"), () => problem(403, "denied")));
+  it("offers an in-app link, not a history step out of the app, when there is no history and the list gives no patient", async () => {
+    server.use(
+      http.get(STUDY_URL("a1"), () => problem(403, "denied")),
+      http.get(LIST_URL("e1"), () => new HttpResponse(null, { status: 500 }))
+    );
     renderPage();
     expect(await screen.findByRole("link", { name: "Back to your profile" })).toHaveAttribute(
       "href",
@@ -377,12 +446,20 @@ describe("ViewerPage", () => {
   });
 
   it("shows no status of the previous bytes when the same viewport gets new bytes (QA-R1-3)", async () => {
-    const view = render(<Viewport bytes={dicomBytes(EXPLICIT_LE)} onError={() => undefined} />);
+    const view = render(
+      <Viewport bytes={dicomBytes(EXPLICIT_LE)} medhub={NO_NAME} onError={() => undefined} />
+    );
     await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(1));
     act(() => report!(viewState({ zoom: 3 })));
     expect(screen.getByLabelText("Image state")).toBeInTheDocument();
 
-    view.rerender(<Viewport bytes={dicomBytes("1.2.840.10008.1.2")} onError={() => undefined} />);
+    view.rerender(
+      <Viewport
+        bytes={dicomBytes("1.2.840.10008.1.2")}
+        medhub={NO_NAME}
+        onError={() => undefined}
+      />
+    );
     await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(2));
     expect(screen.queryByLabelText("Image state")).not.toBeInTheDocument();
     expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
