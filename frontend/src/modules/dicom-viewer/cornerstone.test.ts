@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => {
     // Window 400 / center 40 as Cornerstone holds it for a LINEAR window (DICOM C.11.2.1.2).
     range: { lower: -160, upper: 239 } as { lower: number; upper: number } | undefined,
     voiLutFunction: "LINEAR" as string,
+    /** True until the user sets a window: the range is then the image's own default. */
+    computedVoi: true,
     zoom: 1,
     pan: [0, 0] as [number, number],
     /** What `getCurrentImageIdIndex` says: the requested slice, which is not necessarily drawn. */
@@ -50,7 +52,11 @@ const mocks = vi.hoisted(() => {
     getPan: vi.fn(() => view.pan),
     getImageIds: vi.fn(() => view.imageIds),
     getCornerstoneImage: vi.fn(() => (view.imageId ? { imageId: view.imageId } : undefined)),
-    getProperties: vi.fn(() => ({ voiRange: view.range, VOILUTFunction: view.voiLutFunction })),
+    getProperties: vi.fn(() => ({
+      voiRange: view.range,
+      VOILUTFunction: view.voiLutFunction,
+      isComputedVOI: view.computedVoi,
+    })),
     getCurrentImageIdIndex: vi.fn(() => view.requestedIndex),
   };
   const toolGroup = {
@@ -239,6 +245,7 @@ beforeEach(() => {
     imageIds: ["dicomfile:0"],
     range: { lower: -160, upper: 239 },
     voiLutFunction: "LINEAR",
+    computedVoi: true,
     zoom: 1,
     pan: [0, 0],
     requestedIndex: 0,
@@ -528,6 +535,8 @@ describe("view state (SR-018 AC 4, RISK-003)", () => {
         zoom: 2,
         sliceIndex: 1,
         sliceCount: 3,
+        imageId: "dicomfile:0?frame=2",
+        frameIndex: 1,
         primaryTool: "windowLevel",
       },
     ]);
@@ -734,14 +743,19 @@ describe("multi-frame objects: every frame is a slice (SR-018 AC 4)", () => {
 });
 
 describe("readDataSet (SR-017 AC 12, RISK-003)", () => {
-  it("reads the naturalized data set of the displayed object by its own image id, and of nothing else", async () => {
+  it("reads the naturalized data set of the object that holds an image by that image's own id, and of nothing else", async () => {
     const { showStudy, readDataSet } = await adapter();
-    expect(readDataSet()).toBeUndefined(); // nothing is shown yet
+    expect(readDataSet("dicomfile:0")).toBeUndefined(); // nothing is shown yet
     await showStudy(element(), BYTES);
 
     mocks.metaGet.mockClear();
-    expect(readDataSet()).toEqual({ NumberOfFrames: 1 });
+    expect(readDataSet("dicomfile:0")).toEqual({ NumberOfFrames: 1 });
     expect(mocks.metaGet).toHaveBeenCalledWith("naturalized", "dicomfile:0");
+    // A frame id reads its object; an id this study did not load reads nothing and asks nothing.
+    expect(readDataSet("dicomfile:0?frame=2")).toEqual({ NumberOfFrames: 1 });
+    mocks.metaGet.mockClear();
+    expect(readDataSet("dicomfile:7")).toBeUndefined();
+    expect(mocks.metaGet).not.toHaveBeenCalled();
   });
 
   it("reads the second study by the second study's id, never the first's", async () => {
@@ -751,7 +765,8 @@ describe("readDataSet (SR-017 AC 12, RISK-003)", () => {
     await showStudy(element(), OTHER);
 
     mocks.metaGet.mockClear();
-    readDataSet();
+    expect(readDataSet("dicomfile:0")).toBeUndefined();
+    readDataSet("dicomfile:1");
     expect(mocks.metaGet).toHaveBeenCalledTimes(1);
     expect(mocks.metaGet).toHaveBeenCalledWith("naturalized", "dicomfile:1");
   });
@@ -760,16 +775,17 @@ describe("readDataSet (SR-017 AC 12, RISK-003)", () => {
     const { showStudy, purge, readDataSet } = await adapter();
     await showStudy(element(), BYTES);
     mocks.metaGet.mockReturnValueOnce(undefined as never);
-    expect(readDataSet()).toBeUndefined();
+    expect(readDataSet("dicomfile:0")).toBeUndefined();
     purge();
-    expect(readDataSet()).toBeUndefined();
+    expect(readDataSet("dicomfile:0")).toBeUndefined();
   });
 
   it("gives nothing for a study that was refused", async () => {
     mocks.loader.failLoad = true;
     const { showStudy, readDataSet } = await adapter();
     await expect(showStudy(element(), BYTES)).rejects.toThrow();
-    expect(readDataSet()).toBeUndefined();
+    mocks.metaGet.mockReturnValueOnce(undefined as never); // a failed load leaves no metadata
+    expect(readDataSet("dicomfile:0")).toBeUndefined();
   });
 });
 
@@ -785,7 +801,204 @@ describe("readDataSet of a superseded study (QA-R1-5 of TASK-242)", () => {
     purge();
     finish("dicomfile:0");
     await shown;
-    expect(readDataSet()).toBeUndefined();
+    expect(readDataSet("dicomfile:0")).toBeUndefined();
     expect(mocks.viewport.render).not.toHaveBeenCalled();
+  });
+});
+
+describe("the identity of the object is checked before anything is drawn (QA-R2-2 of TASK-242, SR-017 AC 12)", () => {
+  it("rejects with IdentityUnreadableError and neither sets the stack nor renders when the data set cannot be read", async () => {
+    // The first read is the frame count, the second the identity check.
+    mocks.metaGet
+      .mockReturnValueOnce({ NumberOfFrames: 1 })
+      .mockReturnValueOnce(undefined as never);
+    const { showStudy, IdentityUnreadableError } = await adapter();
+    await expect(showStudy(element(), BYTES)).rejects.toBeInstanceOf(IdentityUnreadableError);
+    expect(mocks.viewport.setStack).not.toHaveBeenCalled();
+    expect(mocks.viewport.render).not.toHaveBeenCalled();
+  });
+
+  it("resolves with the frames and the data set of the object, once it is drawn", async () => {
+    mocks.loader.frames = 2;
+    const { showStudy } = await adapter();
+    expect(await showStudy(element(), BYTES)).toEqual({
+      imageIds: ["dicomfile:0", "dicomfile:0?frame=2"],
+      dataSet: { NumberOfFrames: 2 },
+    });
+    expect(mocks.viewport.render).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("loadObject: one more slice of the series (TASK-243; SR-017 AC 3, RISK-003)", () => {
+  it("decodes and checks every frame of the object under new ids, and draws nothing", async () => {
+    const { showStudy, loadObject } = await adapter();
+    await showStudy(element(), BYTES);
+    mocks.viewport.setStack.mockClear();
+    mocks.viewport.render.mockClear();
+    mocks.loader.frames = 2;
+
+    expect(await loadObject(OTHER)).toEqual({
+      imageIds: ["dicomfile:1", "dicomfile:1?frame=2"],
+      dataSet: { NumberOfFrames: 2 },
+    });
+    expect(mocks.viewport.setStack).not.toHaveBeenCalled();
+    expect(mocks.viewport.render).not.toHaveBeenCalled();
+    expect(await blobBytes(mocks.loader.files[1]!)).toEqual(Array.from(new Uint8Array(OTHER)));
+  });
+
+  it("rejects with DecodeError when a frame is incomplete, and with IdentityUnreadableError when the data set is unreadable", async () => {
+    const { showStudy, loadObject, DecodeError, IdentityUnreadableError } = await adapter();
+    await showStudy(element(), BYTES);
+    mocks.loader.shortIds.add("dicomfile:1");
+    await expect(loadObject(OTHER)).rejects.toBeInstanceOf(DecodeError);
+
+    mocks.metaGet
+      .mockReturnValueOnce({ NumberOfFrames: 1 })
+      .mockReturnValueOnce(undefined as never);
+    await expect(loadObject(OTHER)).rejects.toBeInstanceOf(IdentityUnreadableError);
+  });
+
+  it("gives nothing, and keeps nothing, when the study is purged while the object loads", async () => {
+    const { showStudy, loadObject, purge } = await adapter();
+    await showStudy(element(), BYTES);
+    const open = gate();
+    const pending = loadObject(OTHER);
+    purge();
+    open();
+    expect(await pending).toBeUndefined();
+    expect(mocks.loader.images.size).toBe(0);
+    expect(mocks.loader.dataSets.size).toBe(0);
+  });
+});
+
+describe("showSlices: progressive stack (SR-026 AC 3, RISK-003)", () => {
+  async function stackOf(...ids: string[]) {
+    const cs = await adapter();
+    await cs.showStudy(element(), BYTES);
+    mocks.viewport.setStack.mockClear();
+    mocks.viewport.render.mockClear();
+    mocks.view.imageIds = ["dicomfile:0"];
+    mocks.viewport.setStack.mockImplementation(async (imageIds: string[]) => {
+      mocks.view.imageIds = imageIds;
+      return imageIds[0];
+    });
+    return { ...cs, ids };
+  }
+
+  it("keeps the image on screen: the new stack opens at that image's id, at whatever index it now has", async () => {
+    const { showSlices } = await stackOf();
+    mocks.view.imageId = "dicomfile:0";
+    await showSlices(["dicomfile:1", "dicomfile:0", "dicomfile:2"]);
+    expect(mocks.viewport.setStack).toHaveBeenCalledWith(
+      ["dicomfile:1", "dicomfile:0", "dicomfile:2"],
+      1
+    );
+    expect(mocks.viewport.render).toHaveBeenCalled();
+  });
+
+  it("keeps the window, the zoom and the pan the user set", async () => {
+    const { showSlices } = await stackOf();
+    mocks.view.computedVoi = false;
+    mocks.view.range = { lower: -100, upper: 300 };
+    mocks.view.zoom = 2.5;
+    mocks.view.pan = [12, -7];
+    await showSlices(["dicomfile:0", "dicomfile:1"]);
+    expect(mocks.viewport.setProperties).toHaveBeenCalledWith({
+      voiRange: { lower: -100, upper: 300 },
+    });
+    expect(mocks.viewport.setZoom).toHaveBeenCalledWith(2.5);
+    expect(mocks.viewport.setPan).toHaveBeenCalledWith([12, -7]);
+  });
+
+  it("does not force the opened slice's default window on the other slices when the user set none (QA-R1-2)", async () => {
+    const { showSlices } = await stackOf();
+    mocks.view.computedVoi = true;
+    mocks.view.range = { lower: -100, upper: 300 };
+    await showSlices(["dicomfile:0", "dicomfile:1"]);
+    expect(mocks.viewport.setProperties).not.toHaveBeenCalled();
+    expect(mocks.viewport.setStack).toHaveBeenCalled();
+  });
+
+  it("draws nothing more when the study is purged while the stack is being set (S8)", async () => {
+    const { showSlices, purge } = await stackOf();
+    let finish!: () => void;
+    mocks.viewport.setStack.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (finish = () => resolve("")))
+    );
+    mocks.view.computedVoi = false;
+    const pending = showSlices(["dicomfile:0", "dicomfile:1"]);
+    await vi.waitFor(() => expect(mocks.viewport.setStack).toHaveBeenCalled());
+    purge();
+    finish();
+    await pending;
+    expect(mocks.viewport.setProperties).not.toHaveBeenCalled();
+    expect(mocks.viewport.setZoom).not.toHaveBeenCalled();
+    expect(mocks.viewport.render).not.toHaveBeenCalled();
+  });
+
+  it("keeps working after one change failed, in the same study and in the next one (QA-R1-1)", async () => {
+    const { showSlices, showStudy, purge } = await stackOf();
+    await expect(showSlices(["dicomfile:1", "dicomfile:2"])).rejects.toThrow(); // image not in stack
+    mocks.viewport.setStack.mockClear();
+    await showSlices(["dicomfile:0", "dicomfile:1"]);
+    expect(mocks.viewport.setStack).toHaveBeenCalledTimes(1);
+
+    await expect(showSlices(["dicomfile:9"])).rejects.toThrow();
+    purge();
+    mocks.view.imageId = "dicomfile:1";
+    mocks.view.imageIds = ["dicomfile:1"];
+    await showStudy(element(), OTHER);
+    mocks.viewport.setStack.mockClear();
+    await showSlices(["dicomfile:1", "dicomfile:2"]);
+    expect(mocks.viewport.setStack).toHaveBeenCalledWith(["dicomfile:1", "dicomfile:2"], 0);
+  });
+
+  it("does not make the next study wait for a change of the previous one that never settles (QA-R1-1)", async () => {
+    const { showSlices, showStudy, purge } = await stackOf();
+    mocks.viewport.setStack.mockImplementationOnce(() => new Promise<string>(() => undefined));
+    void showSlices(["dicomfile:0", "dicomfile:1"]);
+    await vi.waitFor(() => expect(mocks.viewport.setStack).toHaveBeenCalled());
+    purge();
+    mocks.view.imageId = "dicomfile:1";
+    mocks.view.imageIds = ["dicomfile:1"];
+    await showStudy(element(), OTHER);
+    mocks.viewport.setStack.mockClear();
+    await showSlices(["dicomfile:1", "dicomfile:2"]);
+    expect(mocks.viewport.setStack).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs one change after the other, in the order asked", async () => {
+    const { showSlices } = await stackOf();
+    const order: string[] = [];
+    let release!: () => void;
+    mocks.viewport.setStack.mockImplementationOnce(async (imageIds: string[]) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      order.push(`first ${imageIds.length}`);
+      return "";
+    });
+    mocks.viewport.setStack.mockImplementationOnce(async (imageIds: string[]) => {
+      order.push(`second ${imageIds.length}`);
+      return "";
+    });
+    const first = showSlices(["dicomfile:0", "dicomfile:1"]);
+    const second = showSlices(["dicomfile:0", "dicomfile:1", "dicomfile:2"]);
+    await vi.waitFor(() => expect(mocks.viewport.setStack).toHaveBeenCalledTimes(1));
+    expect(order).toEqual([]);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(["first 2", "second 3"]);
+  });
+
+  it("rejects, and sets no stack, when the image on screen is not in the new stack", async () => {
+    const { showSlices, DecodeError } = await stackOf();
+    await expect(showSlices(["dicomfile:1", "dicomfile:2"])).rejects.toBeInstanceOf(DecodeError);
+    expect(mocks.viewport.setStack).not.toHaveBeenCalled();
+  });
+
+  it("does nothing once the study is purged", async () => {
+    const { showSlices, purge } = await stackOf();
+    purge();
+    await showSlices(["dicomfile:0", "dicomfile:1"]);
+    expect(mocks.viewport.setStack).not.toHaveBeenCalled();
   });
 });

@@ -30,7 +30,11 @@ export class AuthError extends Error {
 }
 
 export class ApiError extends Error {
-  constructor(public readonly problem: ProblemError) {
+  /** `status` is the HTTP status of the response, which a problem body may leave out or get wrong. */
+  constructor(
+    public readonly problem: ProblemError,
+    public readonly status?: number
+  ) {
     super(problem.title);
     this.name = "ApiError";
   }
@@ -73,7 +77,7 @@ export class ApiClient {
         ) {
           throw new AuthError(problem);
         }
-        throw new ApiError(problem);
+        throw new ApiError(problem, response.status);
       }
       throw new ApiError({
         type: "/errors/unknown",

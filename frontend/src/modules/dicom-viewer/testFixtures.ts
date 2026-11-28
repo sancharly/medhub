@@ -184,6 +184,16 @@ export function planeOrientationGroup(cosines: number[] | null): number[] {
 }
 
 /**
+ * The content of one functional group item of an enhanced object: a Plane Position Sequence
+ * (0020,9113) holding Image Position (Patient) (0020,0032), or nothing for `null`.
+ */
+export function planePositionGroup(position: number[] | null): number[] {
+  if (!position) return [];
+  const value = element(0x0020, 0x0032, "DS", textValue(position.join("\\")));
+  return sequence(0x0020, 0x9113, [value]);
+}
+
+/**
  * The content of one functional group item holding a Frame Anatomy Sequence (0020,9071) with Frame
  * Laterality (0020,9072), or nothing for `null`. Concatenate it before `planeOrientationGroup` (tag order).
  */

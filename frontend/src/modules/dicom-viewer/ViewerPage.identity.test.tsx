@@ -167,16 +167,45 @@ function valueOf(label: string): string | null {
   return term.nextElementSibling?.textContent ?? null;
 }
 
+/** The listener of the viewport's current subscription, as the real adapter would call it. */
+let report: ((state: ViewState) => void) | undefined;
+
+/** What the adapter does once an object is on screen: it reports the state of the image it drew. */
+const onScreen = () => report?.(viewState({ imageId: "dicomfile:1", sliceCount: 1 }));
+
+/** A `showStudy` that settles when `settle` is called, and then has drawn the object. */
+function pendingStudy() {
+  let settle!: () => void;
+  const promise = new Promise<undefined>((resolve) => {
+    settle = () => {
+      onScreen();
+      resolve(undefined);
+    };
+  });
+  return { promise, settle };
+}
+
 beforeEach(() => {
   serve();
   serveStudy("a1");
   serveStudy("a2");
   vi.mocked(readDataSet).mockReset().mockReturnValue(STUDY_A);
-  vi.mocked(showStudy).mockReset().mockResolvedValue(undefined);
+  vi.mocked(showStudy)
+    .mockReset()
+    .mockImplementation(async () => {
+      onScreen();
+      return undefined;
+    });
   vi.mocked(purge).mockReset();
+  report = undefined;
   vi.mocked(subscribe)
     .mockReset()
-    .mockImplementation(() => () => undefined);
+    .mockImplementation((listener) => {
+      report = listener;
+      return () => {
+        if (report === listener) report = undefined;
+      };
+    });
 });
 
 describe("the identity panel (TC-020.7, SR-017 AC 12)", () => {
@@ -201,7 +230,7 @@ describe("the identity panel (TC-020.7, SR-017 AC 12)", () => {
   });
 
   it("has the panel's column beside the image from the first render, before the identity is read (the browser run squeezed the picture when it appeared later)", async () => {
-    vi.mocked(showStudy).mockReturnValue(new Promise<void>(() => undefined));
+    vi.mocked(showStudy).mockReturnValue(new Promise<undefined>(() => undefined));
     renderPage();
     const image = await screen.findByRole("img", { name: "DICOM image" });
     const slot = screen.getByTestId("identity-slot");
@@ -271,14 +300,14 @@ describe("the identity panel (TC-020.7, SR-017 AC 12)", () => {
   });
 
   it("shows the panel only once the object is on screen, and reads the data set after that", async () => {
-    let finish!: () => void;
-    vi.mocked(showStudy).mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const study = pendingStudy();
+    vi.mocked(showStudy).mockReturnValue(study.promise);
     renderPage();
     await waitFor(() => expect(showStudy).toHaveBeenCalled());
     expect(screen.queryByRole("region", { name: "Study identity" })).not.toBeInTheDocument();
     expect(readDataSet).not.toHaveBeenCalled();
 
-    await act(async () => finish());
+    await act(async () => study.settle());
     expect(await screen.findByRole("region", { name: "Study identity" })).toBeInTheDocument();
   });
 });
@@ -461,6 +490,44 @@ describe("the MedHub patient (TC-020.7, SR-017 AC 12; RISK-002)", () => {
     }
   );
 
+  it.each([[403], [404]])(
+    "refuses the study when the list answers %s with a problem body that has no status of its own (QA-R2-4)",
+    async (status) => {
+      server.use(
+        http.get(LIST_URL, () =>
+          HttpResponse.json(
+            { type: "/errors/denied", title: "denied" },
+            { status, headers: { "Content-Type": "application/problem+json" } }
+          )
+        )
+      );
+      renderPage();
+      expect(await screen.findByText("This study was not found in this entry")).toBeInTheDocument();
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+      expect(showStudy).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([[400], [410], [422]])(
+    "treats a %s of the list as a temporary failure: the image is shown, the MedHub patient is 'unknown (could not be checked)' (QA-R2-3, N25; SR-017 AC 12)",
+    async (status) => {
+      server.use(
+        http.get(LIST_URL, () =>
+          HttpResponse.json(
+            { type: "/errors/other", title: "other", status },
+            { status, headers: { "Content-Type": "application/problem+json" } }
+          )
+        )
+      );
+      renderPage();
+      await screen.findByRole("region", { name: "Study identity" });
+      expect(screen.getByText("MedHub patient").nextElementSibling).toHaveTextContent(
+        "unknown (could not be checked)"
+      );
+      expect(screen.getByRole("img", { name: "DICOM image" })).toBeInTheDocument();
+    }
+  );
+
   it("says plain 'unknown', not 'could not be checked', when the list answered but no name resolves", async () => {
     serve({ me: patientUser(P2) });
     renderPage();
@@ -525,15 +592,15 @@ describe("a study change shows nothing of the previous study (TC-020.7, SR-017 A
     await screen.findByRole("region", { name: "Study identity" });
     expect(screen.getByTestId("marker-right")).toHaveTextContent("L");
 
-    let finish!: () => void;
-    vi.mocked(showStudy).mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    const study = pendingStudy();
+    vi.mocked(showStudy).mockReturnValueOnce(study.promise);
     await userEvent.setup().click(screen.getByRole("button", { name: "next study" }));
     await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("region", { name: "Study identity" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("marker-right")).not.toBeInTheDocument();
     expect(readDataSet).toHaveBeenCalledTimes(1); // B's data set is not read before B is shown
 
-    await act(async () => finish());
+    await act(async () => study.settle());
     expect(await screen.findByTestId("marker-right")).toHaveTextContent("R");
     expect(valueOf("Patient ID")).toBe("B-ID-2");
   });
@@ -542,19 +609,29 @@ describe("a study change shows nothing of the previous study (TC-020.7, SR-017 A
     vi.mocked(readDataSet).mockReset().mockReturnValueOnce(STUDY_A).mockReturnValueOnce(STUDY_B);
     const name = { name: null, loading: false, unchecked: false };
     const view = render(
-      <Viewport bytes={dicomBytes(EXPLICIT_LE)} medhub={name} onError={() => undefined} />
+      <Viewport
+        bytes={dicomBytes(EXPLICIT_LE)}
+        medhub={name}
+        siblings={[]}
+        onError={() => undefined}
+      />
     );
     await screen.findByRole("region", { name: "Study identity" });
     expect(valueOf("Patient ID")).toBe("A-ID-1");
 
-    let finish!: () => void;
-    vi.mocked(showStudy).mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    const study = pendingStudy();
+    vi.mocked(showStudy).mockReturnValueOnce(study.promise);
     view.rerender(
-      <Viewport bytes={dicomBytes("1.2.840.10008.1.2")} medhub={name} onError={() => undefined} />
+      <Viewport
+        bytes={dicomBytes("1.2.840.10008.1.2")}
+        medhub={name}
+        siblings={[]}
+        onError={() => undefined}
+      />
     );
     await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("region", { name: "Study identity" })).not.toBeInTheDocument();
-    await act(async () => finish());
+    await act(async () => study.settle());
     await waitFor(() => expect(valueOf("Patient ID")).toBe("B-ID-2"));
   });
 });
@@ -672,11 +749,6 @@ describe("enhanced objects: markers follow the slice (QA-R1-1)", () => {
   });
 
   it("shows the markers of the frame on screen, from the Per-frame Functional Groups", async () => {
-    let report!: (state: ViewState) => void;
-    vi.mocked(subscribe).mockImplementation((listener) => {
-      report = listener;
-      return () => undefined;
-    });
     vi.mocked(readDataSet).mockReturnValue({
       PerFrameFunctionalGroupsSequence: [group([1, 0, 0, 0, 1, 0]), group([0, 1, 0, 0, 0, -1])],
     });
@@ -685,18 +757,13 @@ describe("enhanced objects: markers follow the slice (QA-R1-1)", () => {
     expect(screen.getByTestId("marker-right")).toHaveTextContent("L");
     expect(valueOf("Orientation")).toBe("top A, bottom P, left R, right L");
 
-    act(() => report(viewState({ sliceIndex: 1, sliceCount: 2 })));
+    act(() => report!(viewState({ sliceIndex: 1, frameIndex: 1, sliceCount: 2 })));
     expect(screen.getByTestId("marker-right")).toHaveTextContent("P");
     expect(screen.getByTestId("marker-top")).toHaveTextContent("H");
     expect(valueOf("Orientation")).toBe("top H, bottom F, left A, right P");
   });
 
   it("shows the Frame Laterality of the frame on screen when the object has no other laterality", async () => {
-    let report!: (state: ViewState) => void;
-    vi.mocked(subscribe).mockImplementation((listener) => {
-      report = listener;
-      return () => undefined;
-    });
     const anatomy = (laterality: string) => ({
       FrameAnatomySequence: [{ FrameLaterality: laterality }],
     });
@@ -706,7 +773,7 @@ describe("enhanced objects: markers follow the slice (QA-R1-1)", () => {
     renderPage();
     await screen.findByRole("region", { name: "Study identity" });
     expect(valueOf("Laterality")).toBe("L");
-    act(() => report(viewState({ sliceIndex: 1, sliceCount: 2 })));
+    act(() => report!(viewState({ sliceIndex: 1, frameIndex: 1, sliceCount: 2 })));
     expect(valueOf("Laterality")).toBe("R");
   });
 
@@ -832,14 +899,24 @@ describe("the MedHub patient is never from the URL, and loads before it is unkno
     const name = { name: null, loading: false, unchecked: false };
     let finishFirst!: () => void;
     vi.mocked(showStudy).mockReturnValueOnce(
-      new Promise<void>((resolve) => (finishFirst = resolve))
+      new Promise<undefined>((resolve) => (finishFirst = () => resolve(undefined)))
     );
     const view = render(
-      <Viewport bytes={dicomBytes(EXPLICIT_LE)} medhub={name} onError={() => undefined} />
+      <Viewport
+        bytes={dicomBytes(EXPLICIT_LE)}
+        medhub={name}
+        siblings={[]}
+        onError={() => undefined}
+      />
     );
     await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(1));
     view.rerender(
-      <Viewport bytes={dicomBytes("1.2.840.10008.1.2")} medhub={name} onError={() => undefined} />
+      <Viewport
+        bytes={dicomBytes("1.2.840.10008.1.2")}
+        medhub={name}
+        siblings={[]}
+        onError={() => undefined}
+      />
     );
     await screen.findByRole("region", { name: "Study identity" }); // the second object is on screen
     expect(readDataSet).toHaveBeenCalledTimes(1);

@@ -22,7 +22,7 @@ import {
   init as initTools,
   Enums as ToolsEnums,
 } from "@cornerstonejs/tools";
-import { DecodeError, NoWebGlError } from "./errors";
+import { DecodeError, IdentityUnreadableError, NoWebGlError } from "./errors";
 import {
   DEFAULT_PRIMARY_TOOL,
   PAN_STEP,
@@ -53,6 +53,9 @@ export interface ViewState {
   /** Zero-based index of the image that is drawn, not of the one that was asked for. */
   sliceIndex: number;
   sliceCount: number;
+  /** The id of the image that is drawn, and its zero-based frame within its own object. */
+  imageId: string;
+  frameIndex: number;
   primaryTool: PrimaryTool;
 }
 
@@ -66,8 +69,6 @@ const TOOL_CLASSES = {
 let initialized = false;
 let engine: RenderingEngine | undefined;
 let stackViewport: Types.IStackViewport | undefined;
-/** The image id of the object on screen (its first frame), which keys the metadata read for identity. */
-let displayedImageId: string | undefined;
 let primaryTool: PrimaryTool = DEFAULT_PRIMARY_TOOL;
 let latest: ViewState | undefined;
 const listeners = new Set<(state: ViewState) => void>();
@@ -78,6 +79,8 @@ const addedImageIds = new Set<string>();
 /** Bumped by `purge`: a `showStudy` that finds it changed was superseded and stops quietly. */
 let generation = 0;
 let webGlAvailable: boolean | undefined;
+/** The last `showSlices` call: stack changes run one after the other. */
+let stackChange: Promise<void> = Promise.resolve();
 
 /** Probes WebGL 2 once and releases the probe context (browsers cap the number of live contexts). */
 function hasWebGl(): boolean {
@@ -153,6 +156,12 @@ function windowOf(range: { lower: number; upper: number }, fn?: Enums.VOILUTFunc
   return utilities.windowLevel.toWindowLevel(range.lower, range.upper);
 }
 
+/** The zero-based frame an image id names: `<object>?frame=<n>` is the n-th (1-based), the plain id the first. */
+function frameOf(imageId: string): number {
+  const match = /\?frame=(\d+)$/.exec(imageId);
+  return match ? Number(match[1]) - 1 : 0;
+}
+
 /**
  * Reads what is drawn: the slice is the index of the image the viewport holds (`getCurrentImageIdIndex`
  * is set when a slice is requested, before it is loaded, so it can name a slice that is not on screen).
@@ -170,6 +179,8 @@ function readState(viewport: Types.IStackViewport): ViewState | undefined {
     zoom: viewport.getZoom(),
     sliceIndex,
     sliceCount: imageIds.length,
+    imageId: image.imageId,
+    frameIndex: frameOf(image.imageId),
     primaryTool,
   };
 }
@@ -222,18 +233,57 @@ function discard(imageId: string): void {
   addedImageIds.delete(imageId);
 }
 
+/** One DICOM object the loader holds: the ids of its frames, in frame order, and its data set. */
+export interface LoadedObject {
+  imageIds: string[];
+  dataSet: Record<string, unknown>;
+}
+
+/**
+ * Hands one object to the loader and decodes every frame completely, so a slice reached later by
+ * scrolling is one that has been checked (`ownIds` collects the ids as they are added, so the caller
+ * can discard them). Returns false when the study was purged meanwhile.
+ */
+async function loadFrames(bytes: ArrayBuffer, mine: number, ownIds: string[]): Promise<boolean> {
+  const imageId = wadouri.fileManager.add(new Blob([bytes]));
+  addedImageIds.add(imageId);
+  ownIds.push(imageId);
+  assertComplete(await imageLoader.loadAndCacheImage(imageId));
+  const frames = numberOfFrames(imageId);
+  for (let frame = 2; frame <= frames; frame += 1) {
+    if (mine !== generation) return false;
+    const frameId = `${imageId}?frame=${frame}`;
+    ownIds.push(frameId);
+    addedImageIds.add(frameId);
+    assertComplete(await imageLoader.loadAndCacheImage(frameId));
+  }
+  return mine === generation;
+}
+
+/** The loaded object with its data set; an object whose data set cannot be read is refused (SR-017 AC 12). */
+function loadedObject(ownIds: string[]): LoadedObject {
+  const dataSet = naturalized(ownIds[0]);
+  if (!dataSet) throw new IdentityUnreadableError();
+  return { imageIds: [...ownIds], dataSet };
+}
+
 /**
  * Shows one DICOM object in a new stack viewport on `element`: the bytes are handed to the loader
  * unchanged (RISK-003), and Cornerstone applies the object's modality LUT and its default window
  * (no VOI is set here; ADR-0025 decision 3). The frames of a multi-frame object are the slices of the
- * stack, shown from the first; each is decoded and checked before anything is drawn. Rejects with
- * `NoWebGlError` or `DecodeError`; never leaves a partly decoded image on screen.
+ * stack, shown from the first; each is decoded and checked before anything is drawn, and so is the
+ * readability of its data set, which the identity panel needs (SR-017 AC 12). Rejects with
+ * `NoWebGlError`, `DecodeError` or `IdentityUnreadableError`; never leaves a partly decoded image on
+ * screen. Resolves with nothing when the study was purged meanwhile.
  *
  * Every study gets a new `dicomfile:<n>` id: the loader's file list is never reset while the
  * viewer runs, so a load still in flight when the user leaves can only write under its own id,
  * never into the next study's (SR-017 AC 12, RISK-001).
  */
-export async function showStudy(element: HTMLElement, bytes: ArrayBuffer): Promise<void> {
+export async function showStudy(
+  element: HTMLElement,
+  bytes: ArrayBuffer
+): Promise<LoadedObject | undefined> {
   if (!hasWebGl()) throw new NoWebGlError();
   ensureInitialized();
   const mine = generation;
@@ -245,37 +295,78 @@ export async function showStudy(element: HTMLElement, bytes: ArrayBuffer): Promi
     element: element as HTMLDivElement,
   });
   const viewport = engine.getViewport(VIEWPORT_ID) as Types.IStackViewport;
-  const imageId = wadouri.fileManager.add(new Blob([bytes]));
-  addedImageIds.add(imageId);
   // Only this call's ids are discarded when it is superseded: a later study owns the others.
-  const ownIds = [imageId];
+  const ownIds: string[] = [];
+  let loaded: LoadedObject;
   try {
     // `setStack` resolves even when the image fails to load (it reports an event instead), so every
-    // frame is loaded and checked first: a parse or decode failure rejects here and nothing is drawn,
-    // and a slice reached later by scrolling is one that has already been decoded completely.
-    assertComplete(await imageLoader.loadAndCacheImage(imageId));
-    const frames = numberOfFrames(imageId);
-    for (let frame = 2; frame <= frames; frame += 1) {
-      if (mine !== generation) return discardAll(ownIds);
-      const frameId = `${imageId}?frame=${frame}`;
-      ownIds.push(frameId);
-      addedImageIds.add(frameId);
-      assertComplete(await imageLoader.loadAndCacheImage(frameId));
-    }
-    if (mine !== generation) return discardAll(ownIds);
+    // frame is loaded and checked first: a parse or decode failure rejects here and nothing is drawn.
+    if (!(await loadFrames(bytes, mine, ownIds))) return superseded(ownIds);
+    loaded = loadedObject(ownIds);
     await viewport.setStack(ownIds, 0);
   } catch (error) {
-    if (mine !== generation) return discardAll(ownIds);
-    throw new DecodeError(error);
+    if (mine !== generation) return superseded(ownIds);
+    throw error instanceof IdentityUnreadableError ? error : new DecodeError(error);
   }
-  if (mine !== generation) return discardAll(ownIds);
+  if (mine !== generation) return superseded(ownIds);
   stackViewport = viewport;
-  displayedImageId = imageId;
   bindTools(DEFAULT_PRIMARY_TOOL);
   const handler = () => publish();
   element.addEventListener(Enums.Events.IMAGE_RENDERED, handler);
   rendered = { element, handler };
   viewport.render();
+  return loaded;
+}
+
+/** The study was purged while this call was working: its ids are discarded and nothing is returned. */
+function superseded(ownIds: string[]): undefined {
+  discardAll(ownIds);
+  return undefined;
+}
+
+/**
+ * Loads one more object of the series that is shown (a slice, or an enhanced object) without
+ * displaying it: every frame is decoded and checked, and its data set must be readable. It is
+ * shown by `showSlices`. Rejects with `DecodeError` or `IdentityUnreadableError`; resolves with
+ * nothing when the study was purged meanwhile.
+ */
+export async function loadObject(bytes: ArrayBuffer): Promise<LoadedObject | undefined> {
+  const mine = generation;
+  const ownIds: string[] = [];
+  try {
+    if (!(await loadFrames(bytes, mine, ownIds))) return superseded(ownIds);
+    return loadedObject(ownIds);
+  } catch (error) {
+    if (mine !== generation) return superseded(ownIds);
+    throw error instanceof IdentityUnreadableError ? error : new DecodeError(error);
+  }
+}
+
+/**
+ * Replaces the stack by `imageIds` (the loaded slices, in the order to show) and keeps the image that
+ * is on screen: the same image id stays drawn, whatever index it now has, and the window, zoom and pan
+ * the user set stay. Calls run one after the other (SR-026 AC 3; RISK-003).
+ */
+export function showSlices(imageIds: string[]): Promise<void> {
+  const mine = generation;
+  const run = stackChange.then(async () => {
+    const viewport = stackViewport;
+    if (!viewport || mine !== generation) return;
+    const index = imageIds.indexOf(viewport.getCornerstoneImage()?.imageId ?? "");
+    if (index < 0) throw new DecodeError(new Error("The image on screen is not in the new stack"));
+    const { voiRange, isComputedVOI } = viewport.getProperties();
+    const [zoom, pan] = [viewport.getZoom(), viewport.getPan()];
+    await viewport.setStack(imageIds, index);
+    if (mine !== generation) return;
+    // A window the user set stays; the default window of the image is not forced on the other slices.
+    if (voiRange && !isComputedVOI) viewport.setProperties({ voiRange });
+    viewport.setZoom(zoom);
+    viewport.setPan(pan);
+    viewport.render();
+  });
+  // A failed change refuses the series, but must not refuse the next change or the next study.
+  stackChange = run.catch(() => undefined);
+  return run;
 }
 
 /**
@@ -290,16 +381,22 @@ function numberOfFrames(imageId: string): number {
   return Number.isInteger(frames) && frames > 1 ? frames : 1;
 }
 
+/** The naturalized data set of the object whose first frame is `imageId`, or `undefined` when the provider holds none. */
+function naturalized(imageId: string): Record<string, unknown> | undefined {
+  const natural = metaData.get(MetadataEnums.MetadataModules.NATURALIZED, imageId);
+  return natural && typeof natural === "object" ? (natural as Record<string, unknown>) : undefined;
+}
+
 /**
  * The naturalized data set (attribute name to value, as the loader's metadata provider holds it) of
- * the object on screen, or `undefined` when nothing is displayed or the provider holds none. It is read
- * by the id of the displayed image, which is never reused, so it can only be this object's own data
- * (SR-017 AC 12, RISK-003); the viewer takes the identity values from it and from nowhere else.
+ * the object that holds the image `imageId` (a frame id or the object's own), or `undefined` when
+ * that image is not one this study loaded or the provider holds none. It is read by the id of the
+ * image on screen, which is never reused, so it can only be that object's own data (SR-017 AC 12,
+ * RISK-003); the viewer takes the identity values from it and from nowhere else.
  */
-export function readDataSet(): Record<string, unknown> | undefined {
-  if (!displayedImageId) return undefined;
-  const natural = metaData.get(MetadataEnums.MetadataModules.NATURALIZED, displayedImageId);
-  return natural && typeof natural === "object" ? (natural as Record<string, unknown>) : undefined;
+export function readDataSet(imageId: string): Record<string, unknown> | undefined {
+  const object = imageId.split("?")[0];
+  return addedImageIds.has(object) ? naturalized(object) : undefined;
 }
 
 function discardAll(imageIds: string[]): void {
@@ -314,10 +411,10 @@ function discardAll(imageIds: string[]): void {
  */
 export function purge(): void {
   generation += 1;
+  stackChange = Promise.resolve();
   rendered?.element.removeEventListener(Enums.Events.IMAGE_RENDERED, rendered.handler);
   rendered = undefined;
   stackViewport = undefined;
-  displayedImageId = undefined;
   latest = undefined;
   primaryTool = DEFAULT_PRIMARY_TOOL;
   ToolGroupManager.destroyToolGroup(TOOL_GROUP_ID);

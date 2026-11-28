@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, apiClient } from "../../api";
 import { useMe } from "../../auth/useMe";
@@ -11,6 +12,11 @@ export interface MedHubPatient {
   verification: "pending" | "failed" | "missing" | "verified";
   /** The server-derived patient of the attachment; only when `verified`, never from the route. */
   patientId: string | null;
+  /**
+   * The other DICOM attachments of the entry that belong to the same patient: the candidates for the
+   * slices of the opened object's series (TASK-243). Empty unless `verified`.
+   */
+  siblings: { id: string; filename: string }[];
   /** The patient's name, or `null` when it cannot be resolved ("unknown"). */
   name: string | null;
   /** The name is still being resolved. */
@@ -39,6 +45,21 @@ export function useMedHubPatient(entryId: string, attachmentId: string): MedHubP
   const me = useMe();
 
   const patientId = attachments.data?.find((one) => one.id === attachmentId)?.patientId ?? null;
+  // A stable list, so that the series of the opened object is not restarted by every render.
+  const siblings = useMemo(
+    () =>
+      patientId
+        ? (attachments.data ?? [])
+            .filter(
+              (one) =>
+                one.id !== attachmentId &&
+                one.contentType === "application/dicom" &&
+                one.patientId === patientId
+            )
+            .map((one) => ({ id: one.id, filename: one.filename }))
+        : [],
+    [attachments.data, attachmentId, patientId]
+  );
   const isDoctor = me.data?.userType === "DOCTOR";
   const patients = useQuery({
     queryKey: ["dicomViewerPatients"],
@@ -51,7 +72,9 @@ export function useMedHubPatient(entryId: string, attachmentId: string): MedHubP
 
   let verification: MedHubPatient["verification"] = "pending";
   if (attachments.isError) {
-    const status = attachments.error instanceof ApiError ? attachments.error.problem.status : 0;
+    const error = attachments.error;
+    // The HTTP status decides; a problem body may leave its own `status` out (QA-R2-4 of TASK-242).
+    const status = error instanceof ApiError ? (error.status ?? error.problem.status) : 0;
     verification = status === 403 || status === 404 ? "missing" : "failed";
   } else if (attachments.data) verification = patientId ? "verified" : "missing";
 
@@ -63,5 +86,5 @@ export function useMedHubPatient(entryId: string, attachmentId: string): MedHubP
     name = patient ? fullName(patient.firstName, patient.surname) : null;
   }
   const nameLoading = patientId !== null && (me.isPending || (isDoctor && patients.isPending));
-  return { verification, patientId, name, nameLoading };
+  return { verification, patientId, siblings, name, nameLoading };
 }

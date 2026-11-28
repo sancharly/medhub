@@ -139,6 +139,29 @@ describe("orientationMarkers of enhanced objects (functional groups)", () => {
     ).toBe("L");
   });
 
+  it("reads a single-item Per-frame sequence given as an object, for frame 0 only (QA-R2-3, N6)", () => {
+    const dataSet = {
+      PerFrameFunctionalGroupsSequence: {
+        PlaneOrientationSequence: { ImageOrientationPatient: SAGITTAL },
+      },
+    };
+    expect(orientationMarkers(dataSet, 0)?.right).toBe("P");
+    expect(orientationMarkers(dataSet, 1)).toBeNull();
+  });
+
+  it("takes the valid orientation of the frame's group when the Shared group's is malformed (QA-R2-3, N10)", () => {
+    const dataSet = {
+      SharedFunctionalGroupsSequence: [group([1, 0, 0])],
+      PerFrameFunctionalGroupsSequence: [group(SAGITTAL)],
+    };
+    expect(orientationMarkers(dataSet, 0)).toEqual({
+      right: "P",
+      left: "A",
+      bottom: "F",
+      top: "H",
+    });
+  });
+
   it("reads the Per-frame Functional Groups of the displayed frame, so the markers follow the slice", () => {
     const dataSet = {
       PerFrameFunctionalGroupsSequence: [group(AXIAL), group(SAGITTAL), group(MIRRORED)],

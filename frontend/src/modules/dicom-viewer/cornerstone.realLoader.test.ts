@@ -104,7 +104,8 @@ describe.skipIf(nodeMajor < 24)("adapter against the real loader caches", () => 
     const b = showStudy(document.createElement("div"), dicomBytes(IMPLICIT_LE));
     open();
     await gateA;
-    await Promise.all([a, b]);
+    // B's object has no pixel data and no metadata in this harness, so its identity cannot be read.
+    await Promise.allSettled([a, b]);
 
     // The ids differ, study B has its own data set, and A's late write is gone.
     expect(wadouri.dataSetCacheManager.getInfo().numberOfDataSetsCached).toBe(1);

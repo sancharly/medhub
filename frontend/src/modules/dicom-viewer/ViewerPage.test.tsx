@@ -259,6 +259,19 @@ describe("ViewerPage", () => {
     expect(await screen.findByText("The study could not be loaded")).toBeInTheDocument();
   });
 
+  it("words a 403 by the HTTP status when the problem body has no status of its own", async () => {
+    server.use(
+      http.get(STUDY_URL("a1"), () =>
+        HttpResponse.json(
+          { type: "/errors/denied", title: "denied" },
+          { status: 403, headers: { "Content-Type": "application/problem+json" } }
+        )
+      )
+    );
+    renderPage();
+    expect(await screen.findByText("You do not have access to this study")).toBeInTheDocument();
+  });
+
   it("shows no image when the loader rejects, and purges", async () => {
     vi.mocked(showStudy).mockRejectedValue(new DecodeError());
     serveStudy("a1", dicomBytes(EXPLICIT_LE));
@@ -447,7 +460,12 @@ describe("ViewerPage", () => {
 
   it("shows no status of the previous bytes when the same viewport gets new bytes (QA-R1-3)", async () => {
     const view = render(
-      <Viewport bytes={dicomBytes(EXPLICIT_LE)} medhub={NO_NAME} onError={() => undefined} />
+      <Viewport
+        bytes={dicomBytes(EXPLICIT_LE)}
+        medhub={NO_NAME}
+        siblings={[]}
+        onError={() => undefined}
+      />
     );
     await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(1));
     act(() => report!(viewState({ zoom: 3 })));
@@ -457,6 +475,7 @@ describe("ViewerPage", () => {
       <Viewport
         bytes={dicomBytes("1.2.840.10008.1.2")}
         medhub={NO_NAME}
+        siblings={[]}
         onError={() => undefined}
       />
     );

@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { frameAnatomyGroup, identityDicomBytes, planeOrientationGroup } from "./testFixtures";
+import {
+  frameAnatomyGroup,
+  identityDicomBytes,
+  planeOrientationGroup,
+  planePositionGroup,
+} from "./testFixtures";
 
 // TC-020.7 (SR-017 AC 12, RISK-003), against the REAL metadata provider of `@cornerstonejs/*` 5.17.2:
 // the objects below are parsed by the same code that serves the viewer in the browser (dcmjs, via
@@ -95,12 +100,19 @@ async function adapter() {
   state.wadouri = wadouri;
   const cs = await import("./cornerstone");
   const { identityOf } = await import("./identity");
+  /** The image id of the object shown last, which is what the viewport reads the identity by. */
+  let shownId = "dicomfile:0";
+  const showStudy: typeof cs.showStudy = async (element, bytes) => {
+    const loaded = await cs.showStudy(element, bytes);
+    if (loaded) shownId = loaded.imageIds[0];
+    return loaded;
+  };
   /** The identity of the displayed object, as the viewport derives it. */
   const readIdentity = (frameIndex = 0) => {
-    const dataSet = cs.readDataSet();
+    const dataSet = cs.readDataSet(shownId);
     return dataSet && identityOf(dataSet, frameIndex);
   };
-  return { ...cs, readIdentity };
+  return { ...cs, showStudy, readIdentity };
 }
 
 describe.skipIf(nodeMajor < 24)("identity read from the real metadata provider", () => {
@@ -287,4 +299,103 @@ describe.skipIf(nodeMajor < 24)("identity read from the real metadata provider",
       purge();
     }
   );
+});
+
+// TC-020.8, TC-020.9 (SR-017 AC 3; RISK-003): the slices of a series read from the REAL metadata
+// provider, to show that the geometry attributes reach `series.ts` in the form it reads (numbers for
+// DS and IS, sequences as arrays or objects) and that the order comes out right on real data.
+describe.skipIf(nodeMajor < 24)("series geometry read from the real metadata provider", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
+  });
+
+  const SERIES = "1.2.840.99.7";
+
+  /** One single-frame slice: its Instance Number, and Image Position (Patient) and Orientation as text. */
+  const sliceFile = (
+    n: number,
+    position: string | null,
+    orientation: string | null,
+    series = SERIES
+  ) =>
+    identityDicomBytes([
+      [0x0020, 0x000e, "UI", series],
+      [0x0020, 0x0013, "IS", String(n)],
+      ...(position ? ([[0x0020, 0x0032, "DS", position]] as Attributes) : []),
+      ...(orientation ? ([[0x0020, 0x0037, "DS", orientation]] as Attributes) : []),
+    ]);
+
+  /** Shows the first file, loads the others, and orders what the loader holds with `series.ts`. */
+  async function orderedImageIds(files: ArrayBuffer[]) {
+    const cs = await adapter();
+    const { orderSlices, slicesOf } = await import("./series");
+    const first = await cs.showStudy(document.createElement("div"), files[0]);
+    const loaded = [first!];
+    for (const file of files.slice(1)) loaded.push((await cs.loadObject(file))!);
+    const result = orderSlices(
+      loaded.flatMap((object, index) => slicesOf(object.dataSet, object.imageIds, index))
+    );
+    cs.purge();
+    return {
+      order: result.slices.map((slice) =>
+        loaded.findIndex((o) => o.imageIds.includes(slice.imageId))
+      ),
+      notice: result.notice,
+    };
+  }
+
+  it("orders shuffled axial slices by position, whatever their Instance Numbers", async () => {
+    const z = [20, 0, 40, 10, 30];
+    const files = z.map((value, i) =>
+      sliceFile(5 - i, `-120.5\\-120.5\\${value}`, "1\\0\\0\\0\\1\\0")
+    );
+    const { order, notice } = await orderedImageIds(files);
+    expect(order.map((index) => z[index])).toEqual([0, 10, 20, 30, 40]);
+    expect(notice).toBeNull();
+  });
+
+  it("orders sagittal slices by the normal of their own orientation", async () => {
+    const x = [4, -8, 12];
+    const files = x.map((value, i) => sliceFile(i + 1, `${value}\\0\\0`, "0\\1\\0\\0\\0\\-1"));
+    const { order } = await orderedImageIds(files);
+    expect(order.map((index) => x[index])).toEqual([12, 4, -8]); // the normal points to -x
+  });
+
+  it("falls back to the Instance Number, with the notice, when a slice has no position", async () => {
+    const files = [
+      sliceFile(2, "0\\0\\10", "1\\0\\0\\0\\1\\0"),
+      sliceFile(3, "0\\0\\0", "1\\0\\0\\0\\1\\0"),
+      sliceFile(1, null, "1\\0\\0\\0\\1\\0"),
+    ];
+    const { order, notice } = await orderedImageIds(files);
+    expect(order).toEqual([2, 0, 1]);
+    expect(notice?.headline).toBe("Slice order taken from instance numbers");
+    expect(notice?.details).toEqual(["no image position: instance 1"]);
+  });
+
+  it("checks the frame order of an enhanced object against the per-frame positions", async () => {
+    const enhanced = (z: number[]) =>
+      identityDicomBytes([[0x0020, 0x000e, "UI", SERIES]], {
+        frames: z.length,
+        sequences: [
+          [0x5200, 0x9229, [planeOrientationGroup([1, 0, 0, 0, 1, 0])]],
+          [0x5200, 0x9230, z.map((value) => planePositionGroup([0, 0, value]))],
+        ],
+      });
+    expect((await orderedImageIds([enhanced([0, 5, 10])])).notice).toBeNull();
+    const shuffled = await orderedImageIds([enhanced([0, 10, 5])]);
+    expect(shuffled.notice?.headline).toMatch(/order of the frames in the file/);
+    expect(shuffled.order).toEqual([0, 0, 0]); // all three frames are the one object, in frame order
+  });
+
+  it("reads the Series Instance UID of a loaded object as the one its header names", async () => {
+    const cs = await adapter();
+    const { seriesInstanceUidOf } = await import("./series");
+    const { readSeriesInstanceUid } = await import("./objectCheck");
+    const bytes = sliceFile(1, "0\\0\\0", "1\\0\\0\\0\\1\\0");
+    const object = await cs.showStudy(document.createElement("div"), bytes);
+    expect(seriesInstanceUidOf(object!.dataSet)).toBe(SERIES);
+    expect(readSeriesInstanceUid(bytes)).toBe(SERIES);
+    cs.purge();
+  });
 });

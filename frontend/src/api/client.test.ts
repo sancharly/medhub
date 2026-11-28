@@ -78,6 +78,21 @@ describe("ApiClient error handling", () => {
     ).rejects.toBeInstanceOf(ApiError);
   });
 
+  it("carries the HTTP status of the response, whatever the problem body says (QA-R2-4 of TASK-242)", async () => {
+    server.use(
+      http.post(`${BASE}/auth/login`, () =>
+        HttpResponse.json(
+          { type: "/errors/denied", title: "denied" },
+          { status: 403, headers: { "Content-Type": "application/problem+json" } }
+        )
+      )
+    );
+    const error = await makeClient()
+      .login({ email: "", password: "" })
+      .catch((e: unknown) => e);
+    expect((error as ApiError).status).toBe(403);
+  });
+
   it("parses application/problem+json 5xx into ApiError", async () => {
     const problem: ProblemError = {
       type: "/errors/internal",

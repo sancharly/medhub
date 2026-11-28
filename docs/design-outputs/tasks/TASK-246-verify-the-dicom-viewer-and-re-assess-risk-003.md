@@ -3,7 +3,7 @@ id: "TASK-246"
 type: task
 title: "Verify the DICOM viewer on a started stack and re-assess RISK-003"
 status: draft
-version: "1.2"
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
 updated: "2026-11-28"
@@ -85,7 +85,20 @@ tags: ["phase:8-frontend-module-system-dicom", "issue:29", "verification", "cont
    The test-only hook is absent from the production build (asserted on `dist/`).
 3. **SR-026 AC 3:** time from clicking "Open in viewer" to the first rendered frame for a typical study
    (a 150-slice 512 x 512 16-bit CT as one object per slice, and one 150-frame object), five runs each,
-   through the proxy; pass at p95 < 10 s.
+   through the proxy; pass at p95 < 10 s. **Order check (TASK-243 QA-R1-7):** the 150-slice CT is uploaded
+   shuffled (one object per slice, a random upload order, Instance Numbers not in position order) on the
+   started stack, and on a started stack (production build, proxy, CSP) the run checks, besides its timing,
+   that the slices are in position order: the slice index "slice i of n" runs 1 to 150 with i-th position
+   along the normal ascending, and the per-slice marker (the distinct digit per slice of step 1) read from
+   the rendered canvas equals the expected digit for every i, with the identity panel following the slice
+   drawn. Record any notice shown (none is expected for this set) and that 150 of 150 slices load. The
+   timing runs and the order check use the same upload. This closes the Verification item of TASK-243 that
+   its QA round 1 found not run (the 20-slice series of step 1 and TC-020.11 alone do not check the order
+   of the 150-slice series). Context, not evidence: QA's headless Firefox 161 run of TASK-243 (software
+   WebGL, Vite dev server, local stub API, 40-slice oblique series, 6 full page loads) showed the first
+   image state 291 to 882 ms after navigation start, 87 to 254 ms after the opened object's response ended,
+   and all 40 slices in 615 to 1,451 ms. It is not a measurement of SR-026 AC 3 (dev server, stub, 40
+   slices, software WebGL, one browser); only the five runs per shape through the proxy are.
 4. **Purge:** open study A, navigate to study B, then let the session time out; heap snapshot shows no
    Cornerstone cache entry or `fileManager` entry for A after B opens, and none for either after the
    timeout (RISK-001).
@@ -137,3 +150,6 @@ tags: ["phase:8-frontend-module-system-dicom", "issue:29", "verification", "cont
   (QA-R2-5) and the SOUP and PRB follow-up. Stays `draft`.
 - 1.2 (2026-11-28) — TASK-248 (PRB-100, CR-011) added to the dependencies, in phase order after TASK-103,
   and to the step 6 traceability scope with PRB-100 and CR-011 (Software Architect role). Stays `draft`.
+- 1.3 (2026-11-28) — TASK-243 QA round 1 (QA-R1-7, Software Architect role): step 3 gains an order check of
+  the timed 150-slice CT uploaded shuffled on a started stack (slice order and per-slice markers), and
+  notes QA's indicative headless-Firefox first-image timings as context, not evidence. Stays `draft`.

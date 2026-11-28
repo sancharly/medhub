@@ -8,6 +8,8 @@ export function viewState(overrides: Partial<ViewState> = {}): ViewState {
     zoom: 1,
     sliceIndex: 0,
     sliceCount: 10,
+    imageId: "dicomfile:0",
+    frameIndex: 0,
     primaryTool: "windowLevel",
     ...overrides,
   };

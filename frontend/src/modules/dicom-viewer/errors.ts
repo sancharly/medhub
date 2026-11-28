@@ -37,3 +37,14 @@ export class IdentityUnreadableError extends Error {
     this.name = "IdentityUnreadableError";
   }
 }
+
+/**
+ * The slices of the series cannot be shown in an order the viewer can state, or one of them cannot
+ * be assigned to a series: no image is shown rather than a guessed order (ADR-0025 decision 5).
+ */
+export class SeriesRefusedError extends Error {
+  constructor(readonly reason: string) {
+    super(`The series cannot be shown: ${reason}`);
+    this.name = "SeriesRefusedError";
+  }
+}

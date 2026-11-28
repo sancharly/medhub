@@ -12,18 +12,19 @@ import {
   DecodeError,
   IdentityUnreadableError,
   NoWebGlError,
+  SeriesRefusedError,
   StudyNotInEntryError,
   UnsupportedTransferSyntaxError,
 } from "./errors";
-import { everyFrameIsComplete } from "./everyFrameComplete";
-import { readTransferSyntax } from "./readTransferSyntax";
-import { isAllowedTransferSyntax } from "./transferSyntaxes";
+import { refusalOf } from "./objectCheck";
 import { useMedHubPatient } from "./useMedHubPatient";
 import { useStudy } from "./useStudy";
 import { Viewport } from "./Viewport";
 
 function problemStatus(error: unknown): number | undefined {
-  if (error instanceof ApiError || error instanceof AuthError) return error.problem.status;
+  // The HTTP status decides; a problem body may leave its own `status` out.
+  if (error instanceof ApiError) return error.status ?? error.problem.status;
+  if (error instanceof AuthError) return error.problem.status;
   return undefined;
 }
 
@@ -36,6 +37,7 @@ function messageFor(error: unknown): string {
   if (error instanceof DecodeError) return "The image could not be decoded";
   if (error instanceof IdentityUnreadableError)
     return "The identity of this study could not be read";
+  if (error instanceof SeriesRefusedError) return error.message;
   if (error instanceof StudyNotInEntryError) return "This study was not found in this entry";
   switch (problemStatus(error)) {
     case 401:
@@ -100,14 +102,7 @@ function Study({ entryId, attachmentId }: { entryId: string; attachmentId: strin
   }, [unauthenticated, queryClient]);
 
   // The allow-list is checked before the object reaches the loader (RISK-003).
-  const refusal = useMemo(() => {
-    if (!study.data) return null;
-    const uid = readTransferSyntax(study.data);
-    if (uid === null || !isAllowedTransferSyntax(uid))
-      return new UnsupportedTransferSyntaxError(uid);
-    // A truncated codestream would decode to a partly black image without an error.
-    return everyFrameIsComplete(study.data, uid) ? null : new DecodeError();
-  }, [study.data]);
+  const refusal = useMemo(() => (study.data ? refusalOf(study.data) : null), [study.data]);
 
   const { patientId } = medhub;
   if (study.error) return <Refusal error={study.error} patientId={patientId} />;
@@ -136,6 +131,7 @@ function Study({ entryId, attachmentId }: { entryId: string; attachmentId: strin
           loading: medhub.nameLoading,
           unchecked: medhub.verification === "failed",
         }}
+        siblings={medhub.siblings}
         onError={setRenderError}
       />
     </Box>

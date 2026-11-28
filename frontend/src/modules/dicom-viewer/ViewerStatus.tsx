@@ -5,11 +5,18 @@ import type { ViewState } from "./cornerstone";
 /** Rounds to one decimal, without a trailing ".0". */
 const show = (value: number) => String(Math.round(value * 10) / 10);
 
+/** The files of the series fetched so far, of all that were asked for (the opened one included). */
+export interface SeriesProgress {
+  loaded: number;
+  total: number;
+}
+
 /**
  * Always-visible values of what the viewport has drawn (RISK-003): the window, the zoom and
  * "slice i of n", all read from the viewport after it rendered, never from a control's own value.
+ * While the rest of a series loads, "Loading k of n" says that the slice count is not final.
  */
-export function ViewerStatus({ state }: { state: ViewState }) {
+export function ViewerStatus({ state, loading }: { state: ViewState; loading?: SeriesProgress }) {
   return (
     <Box
       component="dl"
@@ -21,6 +28,7 @@ export function ViewerStatus({ state }: { state: ViewState }) {
         ["Window center", show(state.windowCenter)],
         ["Zoom", `${state.zoom.toFixed(2)}×`],
         ["Slice", `${state.sliceIndex + 1} of ${state.sliceCount}`],
+        ...(loading ? [["Loading", `${loading.loaded} of ${loading.total}`]] : []),
       ].map(([label, value]) => (
         <Box key={label} sx={{ display: "flex", gap: 1 }}>
           <Typography component="dt" variant="body2" color="text.secondary">
