@@ -2,8 +2,8 @@
 id: "CR-011"
 type: change-request
 title: "Pre-bundle the DICOM loader's CommonJS codecs for the Vite dev server"
-status: open
-version: "1.0"
+status: in_progress
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-11-28"
 updated: "2026-11-28"
@@ -69,3 +69,4 @@ server again, which the new test detects.
 
 - 1.0 (2026-11-28) — Created (Software Architect role) for the human's decision of 2026-11-28. `open`.
   The human closes it in MedTrace after the merge.
+- 1.1 (2026-11-28) — `in_progress`: TASK-248 implemented and handed to QA. The human closes it in MedTrace after the merge.

@@ -2,8 +2,8 @@
 id: "PRB-100"
 type: problem-report
 title: "The DICOM viewer module fails to load under the Vite dev server"
-status: open
-version: "1.1"
+status: resolved
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
 updated: "2026-11-28"
@@ -58,17 +58,30 @@ round 1.
 
 ## Resolution
 
-Not resolved. Scheduled on 2026-11-28 (decision of the human): resolved by CR-011 through TASK-248, after
-TASK-103 and before TASK-242 in phase 8. TASK-248 pre-bundles every CommonJS/UMD entry the excluded loader
-imports, not only libjpeg-turbo (on 2026-11-28 the CharLS, OpenJPEG and OpenJPH entries are UMD too; the
-libjxl one is ESM), and adds a test that fails when one is missing. The planned fix is a dev-only pre-bundle of the codec entries the
-excluded loader imports (for example `optimizeDeps.include` with
-`@cornerstonejs/dicom-image-loader > @cornerstonejs/codec-libjpeg-turbo-8bit/decodewasmjs` and the other
-codec entries), verified by loading a `.4.70`, `.4.80` and `.4.90` study under `npm run dev` and by an
-unchanged production build and bundle budget. This section is replaced with what changed and how it was verified when TASK-248 is done.
+Resolved on 2026-11-28 by CR-011 through TASK-248 (`resolved`, not `closed`: the human closes it).
+
+- **Cause confirmed.** The excluded `@cornerstonejs/dicom-image-loader` 5.17.2 (ADR-0025 decision 6) imports
+  four CommonJS/UMD codec entries that the dev server does not pre-bundle: `codec-libjpeg-turbo-8bit/decodewasmjs`
+  (the one named above), `codec-charls/decodewasmjs`, `codec-openjpeg/decodewasmjs` and `codec-openjph/wasmjs`.
+  `codec-libjxl/decodewasmjs`, `pako`, `comlink`, `@cornerstonejs/core`, `@cornerstonejs/metadata` and
+  `@cornerstonejs/jpeg-lossless-decoder-js` are ESM; `dicom-parser` is UMD and was already pre-bundled.
+  Without the fix the viewer route shows "This page could not be loaded" (reproduced again on 2026-11-28).
+- **Change.** `frontend/vite.config.ts`: the four entries are added to `optimizeDeps.include` in Vite's nested
+  form (`@cornerstonejs/dicom-image-loader > <specifier>`). The loader's `exclude`, `build` and the
+  dependencies are unchanged.
+- **Check.** `frontend/src/modules/dicom-viewer/devPrebundle.test.ts` (TS-010 TC-010.13) fails, naming the
+  specifier, when a CommonJS/UMD import of the loader is not pre-bundled. Negative controls: removing the
+  libjpeg-turbo entry, and the CharLS entry, each fail it.
+- **Verification.** Production build byte-identical (sha256 of all 37 `dist` files before and after; budget
+  162.44 kB gzip of 165.00). `npm run dev` with a clean `node_modules/.vite`: Explicit VR Little Endian,
+  JPEG Lossless (`.4.70`), JPEG-LS Lossless (`.4.80`) and JPEG 2000 Lossless (`.4.90`) studies render with no
+  module-load error. The HTJ2K and JPEG XL codecs are not on the client allow-list and were not exercised
+  (their entries load: OpenJPH is pre-bundled, libjxl is ESM).
+- **Residual.** None known for the development server.
 
 ## Version history
 
 - 1.0 (2026-11-27) — Created from TASK-103 open item 2 (Software Architect role). `open`, `minor`, no CR.
 - 1.1 (2026-11-28) — CR-011 opened and TASK-248 planned (Software Architect role); Resolution records the
   plan only. Still `open`.
+- 1.2 (2026-11-28) — Resolution filled by TASK-248 (CR-011): `resolved`. The human closes it.

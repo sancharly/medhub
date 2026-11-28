@@ -39,12 +39,22 @@ export default defineConfig({
       xmlbuilder2: fileURLToPath(new URL("./src/shims/xmlbuilder2.ts", import.meta.url)),
     },
   },
-  // The Cornerstone decode worker is an ES module worker, and the loader and its codecs stay out of
-  // dependency pre-bundling, as Cornerstone documents for Vite (ADR-0025 decision 6).
+  // The Cornerstone decode worker is an ES module worker. The loader itself stays out of dependency
+  // pre-bundling, as Cornerstone documents for Vite (ADR-0025 decision 6), so the dev server serves its ESM
+  // as it is. The CommonJS/UMD codec entries it imports have no default export in the browser, so they are
+  // pre-bundled through `include`, in Vite's nested form (PRB-100, CR-011); `optimizeDeps` does not apply to
+  // the build. src/modules/dicom-viewer/devPrebundle.test.ts fails when the loader imports one that is not
+  // listed.
   worker: { format: "es" },
   optimizeDeps: {
     exclude: ["@cornerstonejs/dicom-image-loader"],
-    include: ["dicom-parser"],
+    include: [
+      "dicom-parser",
+      "@cornerstonejs/dicom-image-loader > @cornerstonejs/codec-libjpeg-turbo-8bit/decodewasmjs",
+      "@cornerstonejs/dicom-image-loader > @cornerstonejs/codec-charls/decodewasmjs",
+      "@cornerstonejs/dicom-image-loader > @cornerstonejs/codec-openjpeg/decodewasmjs",
+      "@cornerstonejs/dicom-image-loader > @cornerstonejs/codec-openjph/wasmjs",
+    ],
   },
   // The manifest lets scripts/check-bundle-budget.mjs find the initial chunks (SR-026 AC 7).
   build: { manifest: true },
