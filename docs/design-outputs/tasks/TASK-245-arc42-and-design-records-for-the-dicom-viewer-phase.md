@@ -3,10 +3,10 @@ id: "TASK-245"
 type: task
 title: "arc42 and design records for the DICOM viewer phase"
 status: draft
-version: "1.1"
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-11-28"
 links:
   - target: "SR-016"
     relation: implements
@@ -23,14 +23,14 @@ tags: ["phase:8-frontend-module-system-dicom", "issue:29", "records", "document-
 
 # TASK-245 — arc42 and design records for the DICOM viewer phase
 
-- **Role:** Document Writer (`arc42` skill), after TASK-100 to TASK-103, TASK-242, TASK-243 and TASK-247
-  are implemented, before TASK-246.
+- **Role:** Document Writer (`arc42` skill), after TASK-100 to TASK-103, TASK-248, TASK-242, TASK-243 and
+  TASK-247 are implemented, before TASK-246.
 - **Implements:** SR-016, SR-017, SR-018 (documentation of the built design; class B §5.3, §5.4.1).
 - **Why a separate task:** ADD-021 and ADD-022 describe the registry and the viewer units as not built
   (PRB-091, CR-008), and §12.2 plans a contract that ADR-0026 changes; they must describe what exists, as
   TASK-201, TASK-225 and TASK-238 did for earlier changes. Doing it once after the code avoids four
   approval cycles on the same records.
-- **Depends on:** TASK-100, TASK-101, TASK-102, TASK-103, TASK-242, TASK-243, TASK-247.
+- **Depends on:** TASK-100, TASK-101, TASK-102, TASK-103, TASK-248, TASK-242, TASK-243, TASK-247.
 - **Size:** S (records only).
 
 ## Steps
@@ -71,3 +71,5 @@ tags: ["phase:8-frontend-module-system-dicom", "issue:29", "records", "document-
 - 1.0 (2026-11-27) — Draft (viewer phase Plan stage, Software Architect role).
 - 1.1 (2026-11-27) — Plan-stage decisions: SOUP-045 to SOUP-047 definite (H-2 (b)); TASK-247 (SPA CSP,
   H-4) a dependency and an §8 topic; DEPLOY.md lists the nine in-app syntaxes. Stays `draft`.
+- 1.2 (2026-11-28) — TASK-248 (PRB-100, CR-011: the viewer under the dev server) added to the
+  dependencies, in phase order after TASK-103 (Software Architect role). Stays `draft`.

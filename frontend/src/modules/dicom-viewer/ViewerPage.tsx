@@ -9,7 +9,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { ApiError, AuthError } from "../../api";
 import { queryKeys } from "../../api/queryKeys";
 import { DecodeError, NoWebGlError, UnsupportedTransferSyntaxError } from "./errors";
-import { firstFrameIsComplete } from "./firstFrameComplete";
+import { everyFrameIsComplete } from "./everyFrameComplete";
 import { readTransferSyntax } from "./readTransferSyntax";
 import { isAllowedTransferSyntax } from "./transferSyntaxes";
 import { useStudy } from "./useStudy";
@@ -78,7 +78,7 @@ function Study({ attachmentId }: { attachmentId: string }) {
     if (uid === null || !isAllowedTransferSyntax(uid))
       return new UnsupportedTransferSyntaxError(uid);
     // A truncated codestream would decode to a partly black image without an error.
-    return firstFrameIsComplete(study.data, uid) ? null : new DecodeError();
+    return everyFrameIsComplete(study.data, uid) ? null : new DecodeError();
   }, [study.data]);
 
   if (study.error) return <Refusal error={study.error} />;

@@ -19,17 +19,76 @@ const mocks = vi.hoisted(() => {
     failLoad: false,
     /** Samples the decoded image holds, against 4 x 4 pixels; fewer means a silent decode failure. */
     samples: 16,
+    /** NumberOfFrames of the object, read from its data set. */
+    frames: 1,
+    /** The image ids whose decode returns an incomplete image. */
+    shortIds: new Set<string>(),
   };
-  const viewport = { setStack: vi.fn(), render: vi.fn(), setProperties: vi.fn() };
+  /** What the viewport reports; `viewport.getCornerstoneImage` and friends read it. */
+  const view = {
+    imageId: "dicomfile:0" as string | undefined,
+    imageIds: ["dicomfile:0"],
+    // Window 400 / center 40 as Cornerstone holds it for a LINEAR window (DICOM C.11.2.1.2).
+    range: { lower: -160, upper: 239 } as { lower: number; upper: number } | undefined,
+    voiLutFunction: "LINEAR" as string,
+    zoom: 1,
+    pan: [0, 0] as [number, number],
+    /** What `getCurrentImageIdIndex` says: the requested slice, which is not necessarily drawn. */
+    requestedIndex: 0,
+  };
+  const viewport = {
+    element: undefined as HTMLElement | undefined,
+    setStack: vi.fn(),
+    render: vi.fn(),
+    setProperties: vi.fn(),
+    resetProperties: vi.fn(),
+    resetCamera: vi.fn(),
+    setZoom: vi.fn(),
+    setPan: vi.fn(),
+    setImageIdIndex: vi.fn(async () => ""),
+    getZoom: vi.fn(() => view.zoom),
+    getPan: vi.fn(() => view.pan),
+    getImageIds: vi.fn(() => view.imageIds),
+    getCornerstoneImage: vi.fn(() => (view.imageId ? { imageId: view.imageId } : undefined)),
+    getProperties: vi.fn(() => ({ voiRange: view.range, VOILUTFunction: view.voiLutFunction })),
+    getCurrentImageIdIndex: vi.fn(() => view.requestedIndex),
+  };
+  const toolGroup = {
+    addTool: vi.fn(),
+    addViewport: vi.fn(),
+    setToolActive: vi.fn(),
+    setToolPassive: vi.fn(),
+  };
   const engine = {
-    enableElement: vi.fn(),
+    enableElement: vi.fn(({ element }: { element: HTMLElement }) => {
+      viewport.element = element;
+    }),
     getViewport: vi.fn(() => viewport),
     destroy: vi.fn(),
   };
-  const urlOf = (imageId: string) => imageId.slice(imageId.indexOf(":") + 1);
+  const urlOf = (imageId: string) => imageId.slice(imageId.indexOf(":") + 1).split("?")[0];
+  const toolsInit = vi.fn();
+  const toolsAdd = vi.fn();
+  const tool = (toolName: string) =>
+    class {
+      static toolName = toolName;
+    };
   return {
     loader,
+    view,
     viewport,
+    toolGroup,
+    toolsInit,
+    toolsAdd,
+    createToolGroup: vi.fn(() => toolGroup),
+    destroyToolGroup: vi.fn(),
+    scroll: vi.fn(),
+    tools: {
+      WindowLevelTool: tool("WindowLevel"),
+      PanTool: tool("Pan"),
+      ZoomTool: tool("Zoom"),
+      StackScrollTool: tool("StackScroll"),
+    },
     engine,
     urlOf,
     RenderingEngine: vi.fn(() => engine),
@@ -45,7 +104,8 @@ const mocks = vi.hoisted(() => {
       loader.dataSets.set(urlOf(imageId), `data set of ${imageId}`);
       loader.images.add(imageId);
       loader.metadata.add(imageId);
-      return { rows: 4, columns: 4, getPixelData: () => new Uint16Array(loader.samples) };
+      const samples = loader.shortIds.has(imageId) ? 0 : loader.samples;
+      return { rows: 4, columns: 4, getPixelData: () => new Uint16Array(samples) };
     }),
     fileAdd: vi.fn((blob: Blob) => `dicomfile:${loader.files.push(blob) - 1}`),
     fileRemove: vi.fn((index: number) => {
@@ -67,7 +127,40 @@ vi.mock("@cornerstonejs/core", () => ({
   init: mocks.initCore,
   cache: { purgeCache: mocks.purgeCache, removeImageLoadObject: mocks.removeImageLoadObject },
   imageLoader: { loadAndCacheImage: mocks.loadAndCacheImage },
-  Enums: { ViewportType: { STACK: "stack" } },
+  utilities: {
+    scroll: mocks.scroll,
+    // The formulas of `utilities/windowLevel.js` of core 5.17.2 (checked against the real package in
+    // `cornerstone.realTools.test.ts`).
+    windowLevel: {
+      toWindowLevel: (low: number, high: number) => ({
+        windowWidth: Math.abs(high - low) + 1,
+        windowCenter: (low + high + 1) / 2,
+      }),
+      toLowHighRange: (width: number, center: number, fn = "LINEAR") =>
+        fn === "LINEAR_EXACT"
+          ? { lower: center - width / 2, upper: center + width / 2 }
+          : { lower: center - 0.5 - (width - 1) / 2, upper: center - 0.5 + (width - 1) / 2 },
+    },
+  },
+  metaData: { get: () => ({ NumberOfFrames: mocks.loader.frames }) },
+  Enums: {
+    ViewportType: { STACK: "stack" },
+    Events: { IMAGE_RENDERED: "IMAGE_RENDERED" },
+    VOILUTFunctionType: { LINEAR: "LINEAR", LINEAR_EXACT: "LINEAR_EXACT" },
+  },
+}));
+vi.mock("@cornerstonejs/tools", () => ({
+  ...mocks.tools,
+  init: mocks.toolsInit,
+  addTool: mocks.toolsAdd,
+  ToolGroupManager: {
+    createToolGroup: mocks.createToolGroup,
+    destroyToolGroup: mocks.destroyToolGroup,
+  },
+  Enums: {
+    MouseBindings: { Primary: 1, Secondary: 2, Auxiliary: 4, Wheel: 524288 },
+    KeyboardBindings: { Ctrl: 17 },
+  },
 }));
 vi.mock("@cornerstonejs/dicom-image-loader", () => ({
   init: mocks.initLoader,
@@ -136,7 +229,19 @@ beforeEach(() => {
     gate: undefined,
     failLoad: false,
     samples: 16,
+    frames: 1,
+    shortIds: new Set(),
   });
+  Object.assign(mocks.view, {
+    imageId: "dicomfile:0",
+    imageIds: ["dicomfile:0"],
+    range: { lower: -160, upper: 239 },
+    voiLutFunction: "LINEAR",
+    zoom: 1,
+    pan: [0, 0],
+    requestedIndex: 0,
+  });
+  mocks.createToolGroup.mockReturnValue(mocks.toolGroup);
   mocks.viewport.setStack.mockResolvedValue("dicomfile:0");
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
 });
@@ -318,5 +423,310 @@ describe("study change and purge (RISK-001, SR-017 AC 12)", () => {
     open();
     await expect(shown).resolves.toBeUndefined();
     expect(mocks.loader.files[0]).toBeUndefined();
+  });
+});
+
+// TC-021.1 to TC-021.4 (SR-018 AC 1 to AC 4, SR-017 AC 12, RISK-003), the adapter half: the controls
+// reach the viewport (.1), the state is read from the drawn image (.2), multi-frame slices (.2), Reset
+// (.3) and the purge forgets the state (.4). The real tools are exercised in
+// `cornerstone.realTools.test.ts`; here the viewport reports what it likes.
+
+async function shown(frames = 1) {
+  mocks.loader.frames = frames;
+  mocks.view.imageIds = [
+    "dicomfile:0",
+    ...Array.from({ length: frames - 1 }, (_, i) => `dicomfile:0?frame=${i + 2}`),
+  ];
+  const cs = await adapter();
+  const target = element();
+  await cs.showStudy(target, BYTES);
+  const states: import("./cornerstone").ViewState[] = [];
+  cs.subscribe((state) => states.push(state));
+  const render = () => target.dispatchEvent(new Event("IMAGE_RENDERED"));
+  return { ...cs, target, states, render };
+}
+
+describe("tool group (SR-018 AC 1 to AC 3)", () => {
+  it("registers exactly window/level, pan, zoom and stack scroll: no rotate, flip, invert or measurement", async () => {
+    await shown();
+    const added = mocks.toolsAdd.mock.calls.map(([tool]) => tool.toolName);
+    expect(added.sort()).toEqual(["Pan", "StackScroll", "WindowLevel", "Zoom"]);
+    expect(mocks.toolGroup.addTool.mock.calls.map(([name]) => name).sort()).toEqual(added);
+    expect(mocks.toolGroup.addViewport).toHaveBeenCalledWith(
+      "medhub-dicom-viewer-stack",
+      "medhub-dicom-viewer"
+    );
+  });
+
+  it("binds window/level to the primary button and one finger, pan to the middle button, zoom to the right button, Ctrl+wheel and two fingers, scroll to the wheel", async () => {
+    await shown();
+    const active = Object.fromEntries(mocks.toolGroup.setToolActive.mock.calls);
+    expect(active.WindowLevel.bindings).toEqual([{ mouseButton: 1 }, { numTouchPoints: 1 }]);
+    expect(active.Pan.bindings).toEqual([{ mouseButton: 4 }]);
+    expect(active.Zoom.bindings).toEqual([
+      { mouseButton: 2 },
+      { mouseButton: 524288, modifierKey: 17 },
+      { numTouchPoints: 2 },
+    ]);
+    expect(active.StackScroll.bindings).toEqual([{ mouseButton: 524288 }]);
+  });
+
+  it("moves the primary button and one finger to the selected tool, rebuilding the group", async () => {
+    const { setPrimaryTool } = await shown();
+    mocks.toolGroup.setToolActive.mockClear();
+    mocks.toolGroup.setToolPassive.mockClear();
+    setPrimaryTool("pan");
+    expect(mocks.destroyToolGroup).toHaveBeenCalled();
+    const active = Object.fromEntries(mocks.toolGroup.setToolActive.mock.calls);
+    expect(active.Pan.bindings).toEqual([
+      { mouseButton: 4 },
+      { mouseButton: 1 },
+      { numTouchPoints: 1 },
+    ]);
+    expect(active.WindowLevel).toBeUndefined();
+    expect(mocks.toolGroup.setToolPassive).toHaveBeenCalledWith("WindowLevel");
+  });
+
+  it("publishes the selected primary tool, and a purge resets it to window/level (QA-R1-2)", async () => {
+    const { setPrimaryTool, subscribe, purge, showStudy } = await shown();
+    const seen: string[] = [];
+    subscribe((state) => seen.push(state.primaryTool));
+    setPrimaryTool("pan");
+    expect(seen[seen.length - 1]).toBe("pan");
+    setPrimaryTool("zoom");
+    expect(seen[seen.length - 1]).toBe("zoom");
+
+    purge();
+    const next = element();
+    mocks.view.imageIds = ["dicomfile:1"];
+    mocks.view.imageId = "dicomfile:1";
+    await showStudy(next, OTHER);
+    next.dispatchEvent(new Event("IMAGE_RENDERED"));
+    expect(seen[seen.length - 1]).toBe("windowLevel");
+  });
+
+  it("destroys the tool group on purge", async () => {
+    const { purge } = await shown();
+    mocks.destroyToolGroup.mockClear();
+    purge();
+    expect(mocks.destroyToolGroup).toHaveBeenCalledWith("medhub-dicom-viewer-tools");
+  });
+});
+
+describe("view state (SR-018 AC 4, RISK-003)", () => {
+  it("reports the window, zoom and slice of the image that was drawn after each render", async () => {
+    const { states, render } = await shown(3);
+    mocks.view.imageId = "dicomfile:0?frame=2";
+    mocks.view.zoom = 2;
+    render();
+    expect(states).toEqual([
+      {
+        windowWidth: 400,
+        windowCenter: 40,
+        zoom: 2,
+        sliceIndex: 1,
+        sliceCount: 3,
+        primaryTool: "windowLevel",
+      },
+    ]);
+  });
+
+  it("reads the window as DICOM defines it: 400 / 40 for a LINEAR window, plain limits for LINEAR_EXACT", async () => {
+    const { states, render } = await shown();
+    render();
+    expect([states[0].windowWidth, states[0].windowCenter]).toEqual([400, 40]);
+    mocks.view.voiLutFunction = "LINEAR_EXACT";
+    mocks.view.range = { lower: -200, upper: 200 };
+    render();
+    expect([states[1].windowWidth, states[1].windowCenter]).toEqual([400, 0]);
+  });
+
+  it("takes the slice from the drawn image, not from the slice that was requested", async () => {
+    const { states, render, scrollTo } = await shown(3);
+    scrollTo(2);
+    mocks.view.requestedIndex = 2; // the viewport records the request first; the image is not drawn yet
+    mocks.view.imageId = "dicomfile:0"; // still the first slice on screen
+    render();
+    expect(states[states.length - 1]?.sliceIndex).toBe(0);
+  });
+
+  it("reports nothing before an image is drawn", async () => {
+    const { states, render } = await shown();
+    mocks.view.imageId = undefined;
+    render();
+    mocks.view.imageId = "dicomfile:0";
+    mocks.view.range = undefined;
+    render();
+    expect(states).toEqual([]);
+  });
+
+  it("gives a late subscriber the latest state at once", async () => {
+    const { subscribe, render } = await shown();
+    render();
+    const seen: unknown[] = [];
+    subscribe((state) => seen.push(state));
+    expect(seen).toHaveLength(1);
+  });
+
+  it("forgets the state of a study at the purge, so the next study starts from its own (SR-017 AC 12)", async () => {
+    const { subscribe, purge, showStudy, render, target } = await shown();
+    mocks.view.zoom = 4;
+    render();
+    purge();
+
+    const seen: { zoom: number }[] = [];
+    subscribe((state) => seen.push(state));
+    expect(seen).toEqual([]); // nothing carried over to a new subscriber
+    target.dispatchEvent(new Event("IMAGE_RENDERED"));
+    expect(seen).toEqual([]); // the old element no longer drives the state
+
+    mocks.view.zoom = 1;
+    mocks.view.imageIds = ["dicomfile:1"];
+    mocks.view.imageId = "dicomfile:1";
+    const next = element();
+    await showStudy(next, OTHER);
+    next.dispatchEvent(new Event("IMAGE_RENDERED"));
+    expect(seen.map((state) => state.zoom)).toEqual([1]);
+  });
+});
+
+describe("controls reach the viewport (SR-018 AC 1 to AC 4)", () => {
+  it("zooms by one step in or out around the center, within the limits", async () => {
+    const { zoomBy } = await shown();
+    zoomBy(1);
+    expect(mocks.viewport.setZoom).toHaveBeenLastCalledWith(1.25);
+    zoomBy(-1);
+    expect(mocks.viewport.setZoom).toHaveBeenLastCalledWith(0.8);
+    mocks.view.zoom = 19;
+    zoomBy(1);
+    expect(mocks.viewport.setZoom).toHaveBeenLastCalledWith(20);
+    mocks.view.zoom = 0.11;
+    zoomBy(-1);
+    expect(mocks.viewport.setZoom).toHaveBeenLastCalledWith(0.1);
+    expect(mocks.viewport.render).toHaveBeenCalled();
+  });
+
+  it("moves the window width and center by a tenth of the width; the width stays at 1 or more", async () => {
+    const { adjustWindow } = await shown();
+    adjustWindow("width", 1); // 400 -> 440 around 40
+    expect(mocks.viewport.setProperties).toHaveBeenLastCalledWith({
+      voiRange: { lower: -180, upper: 259 },
+    });
+    adjustWindow("center", -1); // center 40 -> 0
+    expect(mocks.viewport.setProperties).toHaveBeenLastCalledWith({
+      voiRange: { lower: -200, upper: 199 },
+    });
+    mocks.view.range = { lower: 0, upper: 0 }; // width 1
+    adjustWindow("width", -1);
+    const { voiRange } = mocks.viewport.setProperties.mock.lastCall![0] as {
+      voiRange: { lower: number; upper: number };
+    };
+    expect(voiRange.upper - voiRange.lower + 1).toBe(1);
+  });
+
+  it("pans by a tenth of the viewport in the direction named", async () => {
+    const { panBy, target } = await shown();
+    Object.defineProperty(target, "clientWidth", { value: 500 });
+    Object.defineProperty(target, "clientHeight", { value: 300 });
+    mocks.view.pan = [10, 20];
+    panBy("left");
+    expect(mocks.viewport.setPan).toHaveBeenLastCalledWith([-40, 20]);
+    panBy("right");
+    expect(mocks.viewport.setPan).toHaveBeenLastCalledWith([60, 20]);
+    panBy("up");
+    expect(mocks.viewport.setPan).toHaveBeenLastCalledWith([10, -10]);
+    panBy("down");
+    expect(mocks.viewport.setPan).toHaveBeenLastCalledWith([10, 50]);
+  });
+
+  it("scrolls by one slice without wrapping, and goes to a slice limited to the stack", async () => {
+    const { scrollBy, scrollTo } = await shown(5);
+    scrollBy(1);
+    expect(mocks.scroll).toHaveBeenLastCalledWith(mocks.viewport, { delta: 1, loop: false });
+    scrollBy(-1);
+    expect(mocks.scroll).toHaveBeenLastCalledWith(mocks.viewport, { delta: -1, loop: false });
+    scrollTo(3);
+    expect(mocks.viewport.setImageIdIndex).toHaveBeenLastCalledWith(3);
+    scrollTo(-4);
+    expect(mocks.viewport.setImageIdIndex).toHaveBeenLastCalledWith(0);
+    scrollTo(99);
+    expect(mocks.viewport.setImageIdIndex).toHaveBeenLastCalledWith(4);
+  });
+
+  it("restores the default window, zoom and pan with Reset", async () => {
+    const { resetView } = await shown();
+    resetView();
+    expect(mocks.viewport.resetProperties).toHaveBeenCalledTimes(1);
+    expect(mocks.viewport.resetCamera).toHaveBeenCalledWith({ resetPan: true, resetZoom: true });
+  });
+
+  it("does nothing, and throws nothing, before a study is shown and after the purge", async () => {
+    const { zoomBy, panBy, adjustWindow, scrollBy, scrollTo, resetView, setPrimaryTool, purge } =
+      await adapter();
+    const all = () => {
+      zoomBy(1);
+      panBy("left");
+      adjustWindow("width", 1);
+      scrollBy(1);
+      scrollTo(1);
+      resetView();
+      setPrimaryTool("zoom");
+    };
+    expect(all).not.toThrow();
+    expect(mocks.viewport.setZoom).not.toHaveBeenCalled();
+    expect(mocks.scroll).not.toHaveBeenCalled();
+    expect(mocks.createToolGroup).not.toHaveBeenCalled();
+    purge();
+    expect(all).not.toThrow();
+  });
+});
+
+describe("multi-frame objects: every frame is a slice (SR-018 AC 4)", () => {
+  it("builds the stack from the frames, all decoded before anything is drawn", async () => {
+    await shown(3);
+    expect(mocks.loadAndCacheImage.mock.calls.map(([id]) => id)).toEqual([
+      "dicomfile:0",
+      "dicomfile:0?frame=2",
+      "dicomfile:0?frame=3",
+    ]);
+    expect(mocks.viewport.setStack).toHaveBeenCalledWith(
+      ["dicomfile:0", "dicomfile:0?frame=2", "dicomfile:0?frame=3"],
+      0
+    );
+    expect(Math.max(...mocks.loadAndCacheImage.mock.invocationCallOrder)).toBeLessThan(
+      mocks.viewport.setStack.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("refuses the whole object, drawing nothing, when a later frame is incomplete (RISK-003)", async () => {
+    mocks.loader.frames = 3;
+    mocks.loader.shortIds.add("dicomfile:0?frame=3");
+    const { showStudy, DecodeError } = await adapter();
+    await expect(showStudy(element(), BYTES)).rejects.toBeInstanceOf(DecodeError);
+    expect(mocks.viewport.setStack).not.toHaveBeenCalled();
+    expect(mocks.viewport.render).not.toHaveBeenCalled();
+  });
+
+  it("stops decoding frames, and keeps nothing, when the study is purged meanwhile", async () => {
+    mocks.loader.frames = 4;
+    const open = gate();
+    const { showStudy, purge } = await adapter();
+    const pending = showStudy(element(), BYTES);
+    purge();
+    open();
+    await pending;
+    expect(mocks.loadAndCacheImage.mock.calls.length).toBe(1);
+    expect(mocks.loader.images.size).toBe(0);
+    expect(mocks.loader.dataSets.size).toBe(0);
+    expect(mocks.viewport.setStack).not.toHaveBeenCalled();
+  });
+
+  it("removes the frames of a purged study from the cache and leaves a later study's alone", async () => {
+    mocks.loader.frames = 2;
+    const { showStudy, purge } = await adapter();
+    await showStudy(element(), BYTES);
+    expect([...mocks.loader.images]).toEqual(["dicomfile:0", "dicomfile:0?frame=2"]);
+    purge();
+    expect(mocks.loader.images.size).toBe(0);
   });
 });

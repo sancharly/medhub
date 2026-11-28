@@ -16,6 +16,16 @@ imports, is the scoped `@cornerstonejs/jpeg-lossless-decoder-js` 2.2.1 (the unsc
 is not installed). The two decisions now use the scoped name; the version, the pin rule and everything else are as
 accepted.
 
+**Editorial note (2026-11-27, TASK-102, QA-R2-5; no decision changed).** Decision 9 says Cornerstone is never
+imported under jsdom. That is no longer true of the test suite: `cornerstone.realLoader.test.ts` (TS-020 TC-020.6)
+imports the real `@cornerstonejs/core`, with its rendering engine and image load replaced, and the real
+`@cornerstonejs/dicom-image-loader` under Vitest's jsdom environment, to run the adapter against the loader's own
+file manager and data set cache; it runs on Node >= 22.13 only and skips itself on the Node 20 compatibility run.
+The decision stands: `cornerstone.ts` remains the only application file that imports `@cornerstonejs/*`, the
+component tests still mock it, and rendered pixels are still verified only in a browser (TASK-246). Read decision
+9's second sentence as "component tests never import Cornerstone"; TS-020's matching sentence is corrected in
+TASK-246.
+
 ## Context
 
 - The module endpoint `GET /api/v1/modules/dicom-viewer/studies/{attachment_id}` (ADD-015) serves two

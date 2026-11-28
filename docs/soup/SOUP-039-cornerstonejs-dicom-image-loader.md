@@ -26,8 +26,9 @@ tags:
 
 Used through `frontend/src/modules/dicom-viewer/cornerstone.ts`: `init({ maxWebWorkers: 2 })` (registers the
 loaders and the decode worker, at most two instances), `wadouri.fileManager.add(Blob)` (a `dicomfile:<n>` image id
-for the bytes the module endpoint served, never a URL), and `wadouri.fileManager.purge()` and
-`wadouri.dataSetCacheManager.purge()` on every unmount and study change. Relied on:
+for the bytes the module endpoint served, never a URL), and on every unmount and study change
+`wadouri.fileManager.remove` (only the files this adapter added), `wadouri.dataSetCacheManager.unload` and
+`wadouri.dataSetCacheManager.purge()`. `fileManager.purge()` is not used (see the behaviour found below). Relied on:
 
 - parsing the object, reading the modality LUT (Rescale Slope, Rescale Intercept), the VOI (Window Center and
   Width, first pair) and the pixel module (rows, columns, bits, pixel representation, photometric

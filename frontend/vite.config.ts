@@ -1,24 +1,11 @@
 import { relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [
     react(),
-    {
-      // `@kitware/vtk.js` (a dependency of Cornerstone core) bundles `xmlbuilder2`, whose callback builder
-      // extends Node's `EventEmitter` while its module is evaluated. Vite externalizes the Node builtin
-      // `events` to an empty module for the browser, so evaluating the viewer chunk threw "Class extends
-      // value undefined" and the route could not load (found in the TASK-102 smoke run). The viewer
-      // never builds XML; an empty class lets the module evaluate. No `events` package is added.
-      name: "events-stub",
-      enforce: "pre",
-      resolveId: (id) => (id === "events" ? "\0events-stub" : undefined),
-      load: (id) =>
-        id === "\0events-stub"
-          ? "class EventEmitter {}\nEventEmitter.EventEmitter = EventEmitter;\nexport { EventEmitter };\nexport default EventEmitter;\n"
-          : undefined,
-    },
     {
       // Lists the source modules inside each chunk, next to the manifest, so
       // scripts/check-bundle-budget.mjs can see page code that Rollup merged into the entry chunk
@@ -41,6 +28,17 @@ export default defineConfig({
       },
     },
   ],
+  // `@kitware/vtk.js` (a dependency of Cornerstone core) imports `xmlbuilder2`, which extends Node's
+  // `events` while it loads, and `events` is empty in the browser. An alias applies to the build and to
+  // the dev server's dependency pre-bundle (a Rollup plugin applied to the build only, as in TASK-102,
+  // left `npm run dev` broken); see src/shims/events.ts. `xmlbuilder2` itself is stubbed, because its
+  // circular CommonJS modules made the viewer chunk fail to load in some builds (src/shims/xmlbuilder2.ts).
+  resolve: {
+    alias: {
+      events: fileURLToPath(new URL("./src/shims/events.ts", import.meta.url)),
+      xmlbuilder2: fileURLToPath(new URL("./src/shims/xmlbuilder2.ts", import.meta.url)),
+    },
+  },
   // The Cornerstone decode worker is an ES module worker, and the loader and its codecs stay out of
   // dependency pre-bundling, as Cornerstone documents for Vite (ADR-0025 decision 6).
   worker: { format: "es" },

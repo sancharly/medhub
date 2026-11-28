@@ -17,6 +17,7 @@
     "@cornerstonejs/core": "5.17.2",
     "@cornerstonejs/dicom-image-loader": "5.17.2",
     "@cornerstonejs/metadata": "5.17.2",
+    "@cornerstonejs/tools": "5.17.2",
     "@cornerstonejs/utils": "5.17.2",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",

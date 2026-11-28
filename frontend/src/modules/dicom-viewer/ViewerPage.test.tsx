@@ -1,21 +1,37 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { server } from "../../tests/setup";
 import { queryKeys } from "../../api/queryKeys";
-import { purge, showStudy } from "./cornerstone";
+import { purge, scrollBy, scrollTo, showStudy, subscribe, type ViewState } from "./cornerstone";
 import { DecodeError, NoWebGlError } from "./errors";
 import { dicomBytes, encapsulatedDicomBytes } from "./testFixtures";
+import { viewState } from "./testViewState";
 import ViewerPage from "./ViewerPage";
+import { Viewport } from "./Viewport";
 
 // TC-020.1 (SR-017 AC 1, AC 2), TC-020.3 (SR-017 AC 5), TC-020.4 (SR-017 AC 11, SR-016 AC 3,
 // RISK-003), TC-020.5 (allow-list), TC-020.6 (SR-017 AC 12, RISK-001). The Cornerstone adapter is
 // mocked: it is never imported under jsdom (ADR-0025 decision 9).
 
-vi.mock("./cornerstone", () => ({ showStudy: vi.fn(), purge: vi.fn() }));
+vi.mock("./cornerstone", () => ({
+  showStudy: vi.fn(),
+  purge: vi.fn(),
+  subscribe: vi.fn(),
+  scrollBy: vi.fn(),
+  scrollTo: vi.fn(),
+  adjustWindow: vi.fn(),
+  panBy: vi.fn(),
+  resetView: vi.fn(),
+  setPrimaryTool: vi.fn(),
+  zoomBy: vi.fn(),
+}));
+
+/** The listener of the viewport's current subscription, as the real adapter would call it. */
+let report: ((state: ViewState) => void) | undefined;
 
 const STUDY_URL = (id: string) => `http://localhost/api/v1/modules/dicom-viewer/studies/${id}`;
 const EXPLICIT_LE = "1.2.840.10008.1.2.1";
@@ -73,6 +89,17 @@ function renderPage(attachmentId = "a1", initialEntries?: unknown[]) {
 beforeEach(() => {
   vi.mocked(showStudy).mockReset().mockResolvedValue(undefined);
   vi.mocked(purge).mockReset();
+  vi.mocked(scrollBy).mockReset();
+  vi.mocked(scrollTo).mockReset();
+  report = undefined;
+  vi.mocked(subscribe)
+    .mockReset()
+    .mockImplementation((listener) => {
+      report = listener;
+      return () => {
+        if (report === listener) report = undefined;
+      };
+    });
 });
 
 describe("ViewerPage", () => {
@@ -267,5 +294,97 @@ describe("ViewerPage", () => {
     renderPage();
     expect(await screen.findByRole("img", { name: "DICOM image" })).toBeInTheDocument();
     expect(showStudy).toHaveBeenCalledTimes(1);
+  });
+
+  // TC-021.4 (SR-017 AC 12, viewport-state part): the state of study A is never shown for B.
+  it("shows no window, zoom, pan tool or slice of study A once study B is opened, then B's own (SR-017 AC 12)", async () => {
+    serveStudy("a1", dicomBytes(EXPLICIT_LE));
+    serveStudy("a2", dicomBytes(EXPLICIT_LE));
+    renderPage("a1");
+    await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText("Image state")).not.toBeInTheDocument(); // nothing before a render
+
+    act(() =>
+      report!(
+        viewState({
+          windowWidth: 123,
+          windowCenter: -45,
+          zoom: 3,
+          sliceIndex: 6,
+          sliceCount: 9,
+          primaryTool: "pan",
+        })
+      )
+    );
+    const status = screen.getByLabelText("Image state");
+    expect(status).toHaveTextContent("123");
+    expect(status).toHaveTextContent("3.00×");
+    expect(status).toHaveTextContent("7 of 9");
+    expect(screen.getByRole("button", { name: "Pan" })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "next study" }));
+    await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(2));
+
+    // B is loaded and subscribed, but has rendered nothing yet: no value of A, and no controls of A.
+    expect(screen.queryByLabelText("Image state")).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+
+    act(() => report!(viewState({ sliceCount: 1 })));
+    const next = screen.getByLabelText("Image state");
+    expect(next).toHaveTextContent("400");
+    expect(next).toHaveTextContent("1.00×");
+    expect(next).toHaveTextContent("1 of 1");
+    expect(next).not.toHaveTextContent("123");
+    expect(screen.getByRole("button", { name: "Window/level" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Pan" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("moves between slices with the arrow, page, Home and End keys on the image (TC-021.2, SR-018 AC 4)", async () => {
+    serveStudy("a1", dicomBytes(EXPLICIT_LE));
+    renderPage();
+    await waitFor(() => expect(subscribe).toHaveBeenCalled());
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("img", { name: "DICOM image" }));
+    expect(screen.getByRole("img", { name: "DICOM image" })).toHaveFocus();
+
+    await user.keyboard("{ArrowRight}{ArrowDown}{PageDown}");
+    expect(scrollBy).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(scrollBy).mock.calls.every(([delta]) => delta === 1)).toBe(true);
+    vi.mocked(scrollBy).mockClear();
+    await user.keyboard("{ArrowLeft}{ArrowUp}{PageUp}");
+    expect(vi.mocked(scrollBy).mock.calls).toEqual([[-1], [-1], [-1]]);
+    await user.keyboard("{Home}");
+    expect(scrollTo).toHaveBeenLastCalledWith(0);
+    await user.keyboard("{End}");
+    expect(scrollTo).toHaveBeenLastCalledWith(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("ignores other keys, and unsubscribes and purges on unmount", async () => {
+    serveStudy("a1", dicomBytes(EXPLICIT_LE));
+    const { unmount } = renderPage();
+    await waitFor(() => expect(subscribe).toHaveBeenCalled());
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("img", { name: "DICOM image" }));
+    await user.keyboard("a{Enter}");
+    expect(scrollBy).not.toHaveBeenCalled();
+    vi.mocked(purge).mockClear();
+    unmount();
+    expect(report).toBeUndefined();
+    expect(purge).toHaveBeenCalled();
+  });
+
+  it("shows no status of the previous bytes when the same viewport gets new bytes (QA-R1-3)", async () => {
+    const view = render(<Viewport bytes={dicomBytes(EXPLICIT_LE)} onError={() => undefined} />);
+    await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(1));
+    act(() => report!(viewState({ zoom: 3 })));
+    expect(screen.getByLabelText("Image state")).toBeInTheDocument();
+
+    view.rerender(<Viewport bytes={dicomBytes("1.2.840.10008.1.2")} onError={() => undefined} />);
+    await waitFor(() => expect(showStudy).toHaveBeenCalledTimes(2));
+    expect(screen.queryByLabelText("Image state")).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
   });
 });

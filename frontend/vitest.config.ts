@@ -22,6 +22,7 @@ export default defineConfig({
           /react-transition-group/,
           /dicom-parser/,
           /@cornerstonejs\/dicom-image-loader/,
+          /@cornerstonejs\/tools/,
         ],
       },
     },

@@ -49,6 +49,25 @@ vi.mock("@cornerstonejs/dicom-image-loader", async (importOriginal) => {
   return { ...real, init: () => undefined };
 });
 
+// The tools are not under test here (`cornerstone.realTools.test.ts` runs the real ones).
+vi.mock("@cornerstonejs/tools", () => {
+  const tool = (toolName: string) =>
+    class {
+      static toolName = toolName;
+    };
+  const group = { addTool() {}, addViewport() {}, setToolActive() {}, setToolPassive() {} };
+  return {
+    init: () => undefined,
+    addTool: () => undefined,
+    WindowLevelTool: tool("WindowLevel"),
+    PanTool: tool("Pan"),
+    ZoomTool: tool("Zoom"),
+    StackScrollTool: tool("StackScroll"),
+    ToolGroupManager: { createToolGroup: () => group, destroyToolGroup: () => undefined },
+    Enums: { MouseBindings: {}, KeyboardBindings: {} },
+  };
+});
+
 const EXPLICIT_LE = "1.2.840.10008.1.2.1";
 const IMPLICIT_LE = "1.2.840.10008.1.2";
 

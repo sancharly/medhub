@@ -60,3 +60,96 @@ export function encapsulatedDicomBytes(transferSyntax: string, codestream: numbe
   ];
   return new Uint8Array(parts).buffer;
 }
+
+/** An explicit VR little endian element: short VRs carry a 16-bit length, OW a 32-bit one. */
+function element(group: number, tag: number, vr: string, value: number[]): number[] {
+  const head = [group & 255, group >> 8, tag & 255, tag >> 8, ...Buffer.from(vr, "ascii")];
+  if (vr === "OW") {
+    const n = value.length;
+    return [...head, 0, 0, n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24, ...value];
+  }
+  return [...head, value.length & 255, value.length >> 8, ...value];
+}
+
+/**
+ * A complete explicit VR little endian Part 10 object (file meta group length included, which the
+ * loader's own parser requires) of 16-bit grey frames of 2 x 2 pixels; the pixels of frame `n`
+ * (1-based) are all `n`, so a frame can be told from the others.
+ */
+export function multiFrameDicomBytes(frames: number): ArrayBuffer {
+  const us = (n: number) => [n & 255, n >> 8];
+  const text = (s: string) => Array.from(Buffer.from(s.length % 2 ? `${s} ` : s, "ascii"));
+  const transferSyntax = element(0x0002, 0x0010, "UI", text("1.2.840.10008.1.2.1"));
+  const groupLength = element(0x0002, 0x0000, "UL", [transferSyntax.length, 0, 0, 0]);
+  const pixels = Array.from({ length: frames }, (_, i) => [i + 1, 0, i + 1, 0, i + 1, 0, i + 1, 0]);
+  const parts = [
+    ...new Array<number>(128).fill(0),
+    ...Buffer.from("DICM", "ascii"),
+    ...groupLength,
+    ...transferSyntax,
+    ...element(0x0008, 0x0060, "CS", text("CT")),
+    ...element(0x0028, 0x0002, "US", us(1)),
+    ...element(0x0028, 0x0004, "CS", text("MONOCHROME2")),
+    ...element(0x0028, 0x0008, "IS", text(String(frames))),
+    ...element(0x0028, 0x0010, "US", us(2)),
+    ...element(0x0028, 0x0011, "US", us(2)),
+    ...element(0x0028, 0x0100, "US", us(16)),
+    ...element(0x0028, 0x0101, "US", us(16)),
+    ...element(0x0028, 0x0102, "US", us(15)),
+    ...element(0x0028, 0x0103, "US", us(0)),
+    ...element(0x7fe0, 0x0010, "OW", pixels.flat()),
+  ];
+  return new Uint8Array(parts).buffer;
+}
+
+/**
+ * An explicit VR little endian object with `NumberOfFrames` encapsulated frames; each frame is a list
+ * of fragments. The basic offset table is empty, or holds the offset of each frame's first fragment.
+ */
+export function encapsulatedFramesBytes(
+  transferSyntax: string,
+  frames: number[][][],
+  { offsetTable = false }: { offsetTable?: boolean } = {}
+): ArrayBuffer {
+  const head = Array.from(new Uint8Array(dicomBytes(transferSyntax)));
+  const u32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  const item = (data: number[]) => {
+    const padded = data.length % 2 ? [...data, 0] : data;
+    return [0xfe, 0xff, 0x00, 0xe0, ...u32(padded.length), ...padded];
+  };
+  const offsets: number[] = [];
+  const fragmentItems: number[] = [];
+  for (const fragments of frames) {
+    offsets.push(fragmentItems.length);
+    for (const fragment of fragments) fragmentItems.push(...item(fragment));
+  }
+  const table = offsetTable ? offsets.flatMap(u32) : [];
+  const text = String(frames.length).padEnd(2, " ");
+  return new Uint8Array([
+    ...head.slice(0, head.length - 10), // without the "(0008,0060) CS" element `dicomBytes` appends
+    ...element(0x0028, 0x0008, "IS", Array.from(Buffer.from(text, "ascii"))),
+    0xe0,
+    0x7f,
+    0x10,
+    0x00,
+    ...Buffer.from("OB", "ascii"),
+    0,
+    0,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xfe,
+    0xff,
+    0x00,
+    0xe0,
+    ...u32(table.length),
+    ...table, // the basic offset table item
+    ...fragmentItems,
+    0xfe,
+    0xff,
+    0xdd,
+    0xe0,
+    ...u32(0),
+  ]).buffer;
+}

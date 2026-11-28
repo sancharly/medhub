@@ -1,18 +1,76 @@
 // The only file of the application that imports `@cornerstonejs/*` (ADR-0025 decision 9). Component
 // tests mock this module; it is never imported under jsdom without its packages mocked.
-import { RenderingEngine, cache, imageLoader, init as initCore, Enums } from "@cornerstonejs/core";
+import {
+  RenderingEngine,
+  cache,
+  imageLoader,
+  init as initCore,
+  metaData,
+  utilities,
+  Enums,
+} from "@cornerstonejs/core";
 import type { Types } from "@cornerstonejs/core";
 import { init as initLoader, wadouri } from "@cornerstonejs/dicom-image-loader";
 import { Enums as MetadataEnums, utilities as metadataUtilities } from "@cornerstonejs/metadata";
+import {
+  PanTool,
+  StackScrollTool,
+  ToolGroupManager,
+  WindowLevelTool,
+  ZoomTool,
+  addTool,
+  init as initTools,
+  Enums as ToolsEnums,
+} from "@cornerstonejs/tools";
 import { DecodeError, NoWebGlError } from "./errors";
+import {
+  DEFAULT_PRIMARY_TOOL,
+  PAN_STEP,
+  TOOL_NAMES,
+  WINDOW_STEP,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  ZOOM_STEP,
+  bindingsFor,
+  type Binding,
+  type PrimaryTool,
+  type ToolName,
+} from "./tools";
 
 const ENGINE_ID = "medhub-dicom-viewer";
 const VIEWPORT_ID = "medhub-dicom-viewer-stack";
+const TOOL_GROUP_ID = "medhub-dicom-viewer-tools";
 /** Decode workers (ADR-0025 decision 6): at most two, so a study never starves the page. */
 const MAX_WEB_WORKERS = 2;
 
+/** What the viewport shows, read from the library after each render (SR-018, RISK-003). */
+export interface ViewState {
+  /** Window width and center in the units of the displayed image (after the modality LUT). */
+  windowWidth: number;
+  windowCenter: number;
+  /** 1 is the image fitted to the viewport. */
+  zoom: number;
+  /** Zero-based index of the image that is drawn, not of the one that was asked for. */
+  sliceIndex: number;
+  sliceCount: number;
+  primaryTool: PrimaryTool;
+}
+
+const TOOL_CLASSES = {
+  windowLevel: WindowLevelTool,
+  pan: PanTool,
+  zoom: ZoomTool,
+  stackScroll: StackScrollTool,
+} as const;
+
 let initialized = false;
 let engine: RenderingEngine | undefined;
+let stackViewport: Types.IStackViewport | undefined;
+let primaryTool: PrimaryTool = DEFAULT_PRIMARY_TOOL;
+let latest: ViewState | undefined;
+const listeners = new Set<(state: ViewState) => void>();
+/** The element whose render events feed the listeners, and its handler. */
+let rendered: { element: HTMLElement; handler: () => void } | undefined;
 /** The image ids this adapter added to the loader's file list and has not removed yet. */
 const addedImageIds = new Set<string>();
 /** Bumped by `purge`: a `showStudy` that finds it changed was superseded and stops quietly. */
@@ -39,7 +97,97 @@ function ensureInitialized(): void {
   // per study, exhausted the browser's contexts after a few study changes (TASK-102 smoke run).
   initCore({ rendering: { webGlContextCount: 1 } } as Parameters<typeof initCore>[0]);
   initLoader({ maxWebWorkers: MAX_WEB_WORKERS });
+  initTools();
+  for (const name of TOOL_NAMES) addTool(TOOL_CLASSES[name]);
   initialized = true;
+}
+
+function toCornerstoneBinding(binding: Binding) {
+  const { MouseBindings, KeyboardBindings } = ToolsEnums;
+  if ("touches" in binding) return { numTouchPoints: binding.touches };
+  const mouseButton = {
+    primary: MouseBindings.Primary,
+    secondary: MouseBindings.Secondary,
+    auxiliary: MouseBindings.Auxiliary,
+    wheel: MouseBindings.Wheel,
+  }[binding.button];
+  return binding.ctrl ? { mouseButton, modifierKey: KeyboardBindings.Ctrl } : { mouseButton };
+}
+
+/**
+ * Creates the tool group of the viewport with the table of `tools.ts`: the tool group is rebuilt
+ * when the primary tool changes, because Cornerstone adds new bindings to the old ones.
+ */
+function bindTools(primary: PrimaryTool): void {
+  ToolGroupManager.destroyToolGroup(TOOL_GROUP_ID);
+  const group = ToolGroupManager.createToolGroup(TOOL_GROUP_ID);
+  if (!group) return;
+  const configuration: Partial<Record<ToolName, object>> = {
+    zoom: { minZoomScale: ZOOM_MIN, maxZoomScale: ZOOM_MAX },
+  };
+  for (const name of TOOL_NAMES) group.addTool(TOOL_CLASSES[name].toolName, configuration[name]);
+  group.addViewport(VIEWPORT_ID, ENGINE_ID);
+  for (const name of TOOL_NAMES) {
+    const toolName = TOOL_CLASSES[name].toolName;
+    const bindings = bindingsFor(name, primary).map(toCornerstoneBinding);
+    if (bindings.length) group.setToolActive(toolName, { bindings });
+    else group.setToolPassive(toolName);
+  }
+  primaryTool = primary;
+}
+
+/**
+ * Window width and center as DICOM defines them (the values of the object's Window Width and Center
+ * for a LINEAR window, PS3.3 C.11.2.1.2), from the lower and upper limit the viewport holds; the
+ * library's own conversion, so a 400 / 40 window reads 400 / 40, not the 399 / 39.5 of its limits.
+ */
+function windowOf(range: { lower: number; upper: number }, fn?: Enums.VOILUTFunctionType) {
+  if (fn === Enums.VOILUTFunctionType.LINEAR_EXACT) {
+    return {
+      windowWidth: range.upper - range.lower,
+      windowCenter: (range.upper + range.lower) / 2,
+    };
+  }
+  return utilities.windowLevel.toWindowLevel(range.lower, range.upper);
+}
+
+/**
+ * Reads what is drawn: the slice is the index of the image the viewport holds (`getCurrentImageIdIndex`
+ * is set when a slice is requested, before it is loaded, so it can name a slice that is not on screen).
+ */
+function readState(viewport: Types.IStackViewport): ViewState | undefined {
+  const image = viewport.getCornerstoneImage();
+  const { voiRange: range, VOILUTFunction } = viewport.getProperties();
+  const imageIds = viewport.getImageIds();
+  const sliceIndex = image ? imageIds.indexOf(image.imageId) : -1;
+  if (!range || sliceIndex < 0) return undefined;
+  const { windowWidth, windowCenter } = windowOf(range, VOILUTFunction);
+  return {
+    windowWidth,
+    windowCenter,
+    zoom: viewport.getZoom(),
+    sliceIndex,
+    sliceCount: imageIds.length,
+    primaryTool,
+  };
+}
+
+function publish(): void {
+  latest = stackViewport && readState(stackViewport);
+  if (latest) for (const listener of listeners) listener(latest);
+}
+
+/**
+ * Calls `listener` with the view state after every render of the current study, and at once with the
+ * latest state when there is one. A purge forgets the state, so a new study never shows the old one
+ * (SR-017 AC 12). Returns the unsubscribe function.
+ */
+export function subscribe(listener: (state: ViewState) => void): () => void {
+  listeners.add(listener);
+  if (latest) listener(latest);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /**
@@ -75,7 +223,8 @@ function discard(imageId: string): void {
 /**
  * Shows one DICOM object in a new stack viewport on `element`: the bytes are handed to the loader
  * unchanged (RISK-003), and Cornerstone applies the object's modality LUT and its default window
- * (no VOI is set here; ADR-0025 decision 3). Multi-frame objects show frame 0. Rejects with
+ * (no VOI is set here; ADR-0025 decision 3). The frames of a multi-frame object are the slices of the
+ * stack, shown from the first; each is decoded and checked before anything is drawn. Rejects with
  * `NoWebGlError` or `DecodeError`; never leaves a partly decoded image on screen.
  *
  * Every study gets a new `dicomfile:<n>` id: the loader's file list is never reset while the
@@ -96,19 +245,50 @@ export async function showStudy(element: HTMLElement, bytes: ArrayBuffer): Promi
   const viewport = engine.getViewport(VIEWPORT_ID) as Types.IStackViewport;
   const imageId = wadouri.fileManager.add(new Blob([bytes]));
   addedImageIds.add(imageId);
+  // Only this call's ids are discarded when it is superseded: a later study owns the others.
+  const ownIds = [imageId];
   try {
-    // `setStack` resolves even when the image fails to load (it reports an event instead), so the
-    // load is awaited first: a parse or decode failure rejects here and nothing is drawn.
-    const image = await imageLoader.loadAndCacheImage(imageId);
-    assertComplete(image);
-    if (mine !== generation) return discard(imageId);
-    await viewport.setStack([imageId], 0);
+    // `setStack` resolves even when the image fails to load (it reports an event instead), so every
+    // frame is loaded and checked first: a parse or decode failure rejects here and nothing is drawn,
+    // and a slice reached later by scrolling is one that has already been decoded completely.
+    assertComplete(await imageLoader.loadAndCacheImage(imageId));
+    const frames = numberOfFrames(imageId);
+    for (let frame = 2; frame <= frames; frame += 1) {
+      if (mine !== generation) return discardAll(ownIds);
+      const frameId = `${imageId}?frame=${frame}`;
+      ownIds.push(frameId);
+      addedImageIds.add(frameId);
+      assertComplete(await imageLoader.loadAndCacheImage(frameId));
+    }
+    if (mine !== generation) return discardAll(ownIds);
+    await viewport.setStack(ownIds, 0);
   } catch (error) {
-    if (mine !== generation) return discard(imageId);
+    if (mine !== generation) return discardAll(ownIds);
     throw new DecodeError(error);
   }
-  if (mine !== generation) return discard(imageId);
+  if (mine !== generation) return discardAll(ownIds);
+  stackViewport = viewport;
+  bindTools(DEFAULT_PRIMARY_TOOL);
+  const handler = () => publish();
+  element.addEventListener(Enums.Events.IMAGE_RENDERED, handler);
+  rendered = { element, handler };
   viewport.render();
+}
+
+/**
+ * The frame count of the object behind `imageId`. The loader (5.x, the `dicomfile:` scheme) keeps the
+ * parsed object as naturalized metadata, not in its data set cache, once the first image is loaded.
+ */
+function numberOfFrames(imageId: string): number {
+  const natural = metaData.get(MetadataEnums.MetadataModules.NATURALIZED, imageId) as
+    | { NumberOfFrames?: unknown }
+    | undefined;
+  const frames = Number(natural?.NumberOfFrames);
+  return Number.isInteger(frames) && frames > 1 ? frames : 1;
+}
+
+function discardAll(imageIds: string[]): void {
+  for (const imageId of imageIds) discard(imageId);
 }
 
 /**
@@ -119,10 +299,85 @@ export async function showStudy(element: HTMLElement, bytes: ArrayBuffer): Promi
  */
 export function purge(): void {
   generation += 1;
+  rendered?.element.removeEventListener(Enums.Events.IMAGE_RENDERED, rendered.handler);
+  rendered = undefined;
+  stackViewport = undefined;
+  latest = undefined;
+  primaryTool = DEFAULT_PRIMARY_TOOL;
+  ToolGroupManager.destroyToolGroup(TOOL_GROUP_ID);
   engine?.destroy();
   engine = undefined;
   for (const imageId of [...addedImageIds]) discard(imageId);
   cache.purgeCache();
   wadouri.dataSetCacheManager.purge();
   metadataUtilities.clearCacheData();
+}
+
+type Direction = 1 | -1;
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+/** Selects the tool of the primary mouse button and of one finger (SR-018 AC 1 to AC 3). */
+export function setPrimaryTool(tool: PrimaryTool): void {
+  if (!stackViewport) return;
+  bindTools(tool);
+  publish();
+}
+
+/** Zooms in (1) or out (-1) by one step around the center of the viewport (SR-018 AC 2). */
+export function zoomBy(direction: Direction): void {
+  if (!stackViewport) return;
+  const factor = direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+  stackViewport.setZoom(clamp(stackViewport.getZoom() * factor, ZOOM_MIN, ZOOM_MAX));
+  stackViewport.render();
+}
+
+/** Moves the image one step to the left, right, up or down on the screen (SR-018 AC 3). */
+export function panBy(direction: "left" | "right" | "up" | "down"): void {
+  if (!stackViewport) return;
+  const { clientWidth, clientHeight } = stackViewport.element;
+  const [x, y] = stackViewport.getPan();
+  const dx = { left: -1, right: 1, up: 0, down: 0 }[direction] * clientWidth * PAN_STEP;
+  const dy = { left: 0, right: 0, up: -1, down: 1 }[direction] * clientHeight * PAN_STEP;
+  stackViewport.setPan([x + dx, y + dy]);
+  stackViewport.render();
+}
+
+/**
+ * Widens (1) or narrows (-1) the window, or raises (1) or lowers (-1) its center, by a tenth of the
+ * current width (SR-018 AC 1). The width never goes below 1.
+ */
+export function adjustWindow(target: "width" | "center", direction: Direction): void {
+  if (!stackViewport) return;
+  const { voiRange: range, VOILUTFunction } = stackViewport.getProperties();
+  if (!range) return;
+  const { windowWidth, windowCenter } = windowOf(range, VOILUTFunction);
+  const step = windowWidth * WINDOW_STEP * direction;
+  const width = target === "width" ? Math.max(1, windowWidth + step) : windowWidth;
+  const center = target === "center" ? windowCenter + step : windowCenter;
+  stackViewport.setProperties({
+    voiRange: utilities.windowLevel.toLowHighRange(width, center, VOILUTFunction),
+  });
+  stackViewport.render();
+}
+
+/** Moves to the next (1) or previous (-1) slice; it stops at the first and the last (SR-018 AC 4). */
+export function scrollBy(delta: Direction): void {
+  if (stackViewport) utilities.scroll(stackViewport, { delta, loop: false });
+}
+
+/** Goes to a zero-based slice, limited to the stack (SR-018 AC 4). */
+export function scrollTo(index: number): void {
+  if (!stackViewport) return;
+  const target = clamp(Math.round(index), 0, stackViewport.getImageIds().length - 1);
+  // The slice shown is read from the viewport after the render, so a failed load changes nothing.
+  stackViewport.setImageIdIndex(target).catch(() => undefined);
+}
+
+/** Restores the default window of the displayed object, the fitted zoom and the centered pan. */
+export function resetView(): void {
+  if (!stackViewport) return;
+  stackViewport.resetProperties();
+  stackViewport.resetCamera({ resetPan: true, resetZoom: true });
+  stackViewport.render();
 }

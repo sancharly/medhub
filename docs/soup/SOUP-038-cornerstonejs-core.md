@@ -34,7 +34,8 @@ Used only by `frontend/src/modules/dicom-viewer/cornerstone.ts` (SI-MOD-DICOM-FE
   decision 3). MedHub adds no scaling or windowing code;
 - `RenderingEngine.destroy()` and `cache.purgeCache()` release the viewport and every cached image, so no
   decoded pixels of one study remain for the next (RISK-001, SR-017 AC 12);
-- `setStack` rejects when the loader cannot parse or decode the object, and then draws nothing (SR-017 AC 5).
+- a failed load draws nothing (SR-017 AC 5). `setStack` itself does not reject on a failed load (see the behaviour
+  found in the browser below); MedHub awaits `imageLoader.loadAndCacheImage` first and refuses on its failure.
 
 Not relied on: volume viewports, MPR, 3-D, tools (TASK-103), the CPU rendering fallback (the viewer refuses
 without WebGL), `SharedArrayBuffer`, the streaming volume loaders. Performance: the first image of a study is
@@ -59,14 +60,21 @@ packages are mocked there (ADR-0025 decision 9). Licence: MIT.
 
 Peers: `@cornerstonejs/metadata` and `@cornerstonejs/utils`, both 5.17.2 (SOUP-040, SOUP-041). Transitive
 dependencies covered here: `@kitware/vtk.js` 36.4.1 (BSD-3-Clause; the WebGL rendering of the stack viewport; it
-gets its own record, SOUP-044, in TASK-103, which relies on it for tools), `gl-matrix` 3.4.3, `comlink` 4.4.2
+stays covered in this record and in SOUP-043, which needs it as a peer; SOUP-044 was not created in TASK-103: MedHub imports vtk.js nowhere), `gl-matrix` 3.4.3, `comlink` 4.4.2
 and `loglevel` 1.9.2. Pinned exactly at 5.17.2 (`npm install --save-exact`, decision H-6) in `frontend/package.json` and held by `frontend/package-lock.json` and `npm ci`. 5.17.2 was published 2026-11-13T00:48Z.
 
-**Build note.** `@kitware/vtk.js` bundles `xmlbuilder2`, whose callback builder extends Node's `EventEmitter`
-when its module is evaluated; Vite replaces the Node builtin `events` with an empty module for the browser, so
-evaluating the viewer chunk threw "Class extends value undefined" and the route could not load (found only in the
-browser smoke run; the unit tests mock the adapter). `frontend/vite.config.ts` maps `events` to a small stub class
-(`events-stub` plugin); no `events` package is added and the viewer never builds XML.
+**Build note.** `@kitware/vtk.js` imports `xmlbuilder2` in its XML reader and writer, which the viewer never calls.
+`xmlbuilder2` extends Node's `EventEmitter` when its module is evaluated, and Vite and esbuild replace the Node
+builtin `events` with an empty module for the browser, so evaluating the viewer chunk threw "Class extends value
+undefined" and the route could not load (found only in the browser smoke run; the unit tests mock the adapter). In
+TASK-103 `frontend/vite.config.ts` maps `events` to a small stub class (`src/shims/events.ts`) with `resolve.alias`,
+which the production build and the dev server's dependency pre-bundle both apply (the first fix, a Rollup plugin,
+applied to the build only: QA-R2-1 of TASK-102, reproduced in `npm run dev` and fixed). The TASK-103 smoke run found
+a second, build-dependent failure: the CommonJS `@oozcitak/*` modules under `xmlbuilder2` call each other in a cycle,
+and in one Docker build of the same sources the bundler ordered them so that the chunk threw "Object.defineProperty
+called on non-object" at load (another build of the same sources loaded). `xmlbuilder2` is therefore aliased to a stub
+that exports a `create` which throws (`src/shims/xmlbuilder2.ts`); neither package enters the bundle any more, and
+no `events` package is added. The viewer never builds or reads XML.
 
 ## Anomaly list review
 
@@ -116,8 +124,9 @@ hazard-relevant anomaly of this package is handed to `risk-management`.
   the built chunk, so `unzipSync` is not in the bundle. MedHub never passes a ZIP to the viewer.
 - **`js-yaml` 4.2.0 (via `xmlbuilder2`, in vtk.js `IO/XML`; GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj,
   GHSA-2883-xcg3-v3hh: quadratic CPU time in YAML merge keys and `!!omap`, 4.0.0 to 4.3.1).** Bundled in the
-  viewer chunk, not called: nothing in the viewer or in the Cornerstone code MedHub calls passes YAML or XML
-  to it, and the only input of the viewer is the DICOM object. Impact if it were reached: CPU time in one
+  viewer chunk when this review was made, not called: nothing in the viewer or in the Cornerstone code MedHub calls passes YAML or XML
+  to it, and the only input of the viewer is the DICOM object. Since TASK-103 `xmlbuilder2` and with it `js-yaml` and the
+  `@oozcitak/*` packages are no longer in the bundle (stub; see the build note). Impact if it were reached: CPU time in one
   tab, no wrong image. Not reachable with attacker-controlled data.
 - `autoprefixer`, `postcss`, `nanoid`, `source-map-js`, `shelljs`, `glob`, `minimatch` and `brace-expansion`
   (declared by vtk.js for its CSS and CLI tooling; flagged by `npm audit`): none of them occurs in the built
@@ -152,3 +161,7 @@ MedHub become PRBs.
 - 2026-11-27 — Round 2 of TASK-102 (QA-R1-2, QA-R1-7, smoke run): behaviour of `setStack` recorded, the image is
   loaded before `setStack` and refused when incomplete, one WebGL context, `events` stub in the build. Version unchanged
   (5.17.2); impact: RISK-003 (refusal instead of partial display) and RISK-001.
+- 2026-11-27 — TASK-103: the viewer chunk no longer contains `xmlbuilder2`, `js-yaml` and `@oozcitak/*` (stubbed in
+  `vite.config.ts`, see the build note); `d3-array` and `d3-interpolate`, which `@kitware/vtk.js` uses through
+  `d3-scale`, went from 3.2.5 and 3.0.2 to 3.2.4 and 3.0.1 when `@cornerstonejs/tools` (SOUP-043) was installed (OSV
+  lists nothing for either). Version of this item unchanged (5.17.2).
