@@ -1,16 +1,25 @@
 ---
-id: "TS-020"
+id: TS-020
 type: test-specification
-title: "DICOM viewer rendering, access and state verification (frontend)"
+title: DICOM viewer rendering, access and state verification (frontend)
 status: approved
-version: "1.7"
-author: "Carlos Santiago Liceras"
+version: "1.8"
+author: Carlos Santiago Liceras
 created: "2026-11-27"
 updated: "2026-11-29"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 35b0636930d9a02e9892ba2d04625f67b8ad7df086e181309e9a88241eaf4e70
+approval_note: self-approved
 links:
-  - target: "SR-017"
+  - target: SR-017
     relation: verifies
-tags: ["level:unit", "level:system", "class:B", "issue:29", "phase:8-frontend-module-system-dicom"]
+tags:
+  - level:unit
+  - level:system
+  - class:B
+  - issue:29
+  - phase:8-frontend-module-system-dicom
 ---
 
 # TS-020 — DICOM viewer rendering, access and state verification (frontend)
@@ -286,7 +295,16 @@ policy. The only `data:` image sources in the build are the SVG filter of Corner
 
 `infra/smoke-test.sh` against the scratch stack (path-adapted copy, the stack's port): 86 passed, 0 failed, including the SPA header checks.
 
-**Not run, stated.** Safari and Edge (manual protocol written, pending the human); non-synthetic studies; lossless-compressed 150-slice timing; a
+**Safari, manual pass (2026-11-29, tester Carlos Santiago Liceras).** Safari 26.6.2 on macOS 26.6.2 (25G83) (versions read from the host),
+local stack built from the branch under test, protocol `frontend/tests/dicom-reference/manual-safari-edge-protocol.md` (checks and record there). Passed: the reference
+objects of checks 1 to 3 as expected; JPEG Baseline refused (check 4); `damaged-jls` refused with "The image could not
+be decoded", `damaged-sv1` and `damaged-j2k` accepted (check 5, the same outcomes as the three automated engines); the
+20-slice series order, cell marker and Laterality (check 6); no Content-Security-Policy violation (check 8). The check
+covers the objects the protocol names, not all 30, and records the tester's observation: no canvas grey-level readings
+and no screenshots. Check 7 (controls) is recorded in TS-021.
+
+**Not run, stated.** Edge (manual protocol, pending); in Safari the other reference objects, the 150-slice series,
+purge and timing; non-synthetic studies; lossless-compressed 150-slice timing; a
 timing over a network with latency; the dev server in Firefox and WebKit.
 
 ## Version history
@@ -330,3 +348,5 @@ timing over a network with latency; the dev server in Firefox and WebKit.
   Round 2 (TASK-246 QA round 1; same version, still `in_review`): the damaged-case baseline is `rendered` for SV1 and JPEG 2000 and `refused` for JPEG-LS (`reference.pw.ts` 90 of 90 in three
   engines), the `data:` source list gains the `ClickSegmentTool` cursors, the hook-absence check is part of `npm run build`, PRB-102 cited.
 - 1.7 (2026-11-29) — QA review of TASK-246 (round 2): `approved` (status only; content unchanged).
+- 1.8 (2026-11-29) — Manual Safari pass recorded in "Verification results"; Edge stays pending. Content change to an
+  approved record, so `in_review`; QA or the owner approves.

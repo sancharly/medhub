@@ -1,28 +1,36 @@
 ---
-id: "TASK-246"
+id: TASK-246
 type: task
-title: "Verify the DICOM viewer on a started stack and re-assess RISK-003"
+title: Verify the DICOM viewer on a started stack and re-assess RISK-003
 status: approved
-version: "1.7"
-author: "Carlos Santiago Liceras"
+version: "1.8"
+author: Carlos Santiago Liceras
 created: "2026-11-27"
 updated: "2026-11-29"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 46d8ece786ec28c80a734fdfe31a88562ecc472f7e63e73bec69d1e5ded18ab5
+approval_note: self-approved
 links:
-  - target: "SR-017"
+  - target: SR-017
     relation: implements
-  - target: "SR-018"
+  - target: SR-018
     relation: implements
-  - target: "SR-026"
+  - target: SR-026
     relation: implements
-  - target: "RISK-003"
+  - target: RISK-003
     relation: mitigates
-  - target: "RISK-001"
+  - target: RISK-001
     relation: mitigates
-  - target: "TASK-111"
+  - target: TASK-111
     relation: relates_to
-  - target: "TASK-112"
+  - target: TASK-112
     relation: relates_to
-tags: ["phase:8-frontend-module-system-dicom", "issue:29", "verification", "control:protective"]
+tags:
+  - phase:8-frontend-module-system-dicom
+  - issue:29
+  - verification
+  - control:protective
 ---
 
 # TASK-246 — Verify the DICOM viewer on a started stack and re-assess RISK-003
@@ -355,6 +363,12 @@ was concurrent with QA's Docker build. Two later runs on an idle machine passed 
 | Frontend Docker image | built, as above |
 | Traceability (fallback parser; phase scope plus TS-011, PRB-101, PRB-102 and ADD-022, 40 records out of 516) | 0 errors. Before these approvals: 27 W5 warnings (approved records that link to records still in review), as in `docs/reports/gap-report-2026-11-29.md`. After them: 35 W5, the newly approved records linking to RISK-003, the SRs and ADD-022, which are still in review. |
 
+## Safari manual pass (2026-11-29)
+
+After the QA approval the owner ran the manual protocol in Safari (Safari 26.6.2 on macOS 26.6.2 (25G83)): checks 1 to 8 passed, recorded in
+`frontend/tests/dicom-reference/manual-safari-edge-protocol.md`, TS-020, TS-021 and RISK-003 1.10. This supersedes the "Safari pending" statements of the records above, which
+are kept as written at their date. Edge is still not run.
+
 ## Version history
 
 - 1.0 (2026-11-27) — Draft (viewer phase Plan stage, Software Architect role).
@@ -375,3 +389,5 @@ was concurrent with QA's Docker build. Two later runs on an idle machine passed 
 - 1.5 (2026-11-29) — QA review round 1 (QA Engineer role): CHANGES REQUESTED (QA-R1-1, QA-R1-2 HIGH; QA-R1-3 MEDIUM; QA-R1-4 to QA-R1-8 LOW). `in_review` → `draft`.
 - 1.6 (2026-11-29) — Round 2 (Software Developer role): QA-R1-1 to QA-R1-8 and the Node 20 flake addressed; PRB-102 filed; `reference.pw.ts` 90 of 90. `draft` → `in_review`.
 - 1.7 (2026-11-29) — QA review round 2 (QA Engineer role): APPROVED; acceptance criteria ticked; QA-R2-1 (LOW) recorded. RISK-003 stays `in_review` for the owner's acceptance. `in_review` → `approved`.
+- 1.8 (2026-11-29) — Safari manual pass noted; Edge stays pending. Content change to an approved record, so `in_review`;
+  QA or the owner approves.
