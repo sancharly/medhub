@@ -2,12 +2,16 @@
 id: ADD-026
 type: architecture-doc
 title: Deployment configuration, secrets and runtime users (SI-DEPLOY)
-status: in_review
+status: approved
 version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-10-31"
 updated: "2026-11-29"
 safety_class: B
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 801ff4c01472d1456f91be1fc9e19c494b168cbf42d8a524a94504f0b629db9c
+approval_note: self-approved
 links:
   - target: SR-026
     relation: implements

@@ -1,16 +1,20 @@
 ---
 id: SOUP-041
 type: soup
-title: "Cornerstone3D utils (@cornerstonejs/utils)"
-status: in_review
+title: Cornerstone3D utils (@cornerstonejs/utils)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs organisation)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 23a409cc6430488df4d173e1fec417c37491c70611d05df8fc52501680afb29b
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

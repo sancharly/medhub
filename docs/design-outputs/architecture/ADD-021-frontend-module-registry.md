@@ -2,11 +2,15 @@
 id: ADD-021
 type: architecture-doc
 title: Frontend Module Registry (SI-FE-MODREG)
-status: in_review
+status: approved
 version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-11-29"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: be3b57a5bc5fbb89b35e6c9598a2e4bb47b9519d97df29c636f5a1342ea826a9
+approval_note: self-approved
 links:
   - target: SOUP-028
     relation: relates_to

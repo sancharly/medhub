@@ -1,16 +1,20 @@
 ---
 id: SOUP-040
 type: soup
-title: "Cornerstone3D metadata (@cornerstonejs/metadata)"
-status: in_review
+title: Cornerstone3D metadata (@cornerstonejs/metadata)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs organisation)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/dcmjs-org/dcmjs/security-advisories; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/dcmjs-org/dcmjs/security-advisories; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 482a063eeb3d30862001cc88e6f660ce2382ef98191e784ebeaada55fc37cf35
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

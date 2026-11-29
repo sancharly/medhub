@@ -2,11 +2,15 @@
 id: ADD-022
 type: architecture-doc
 title: DICOM Viewer Module (frontend) (SI-MOD-DICOM-FE)
-status: in_review
+status: approved
 version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-11-29"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: c0cca35eecf55a92f6fc38651a018cd7e678f711ae26f58b24e27bd8f90f44e9
+approval_note: self-approved
 links:
   - target: SR-017
     relation: implements

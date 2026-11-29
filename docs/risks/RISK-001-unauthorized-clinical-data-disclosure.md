@@ -2,7 +2,7 @@
 id: RISK-001
 type: risk
 title: Clinical data disclosed to a user without authorization or consent
-status: draft
+status: approved
 version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
@@ -15,6 +15,10 @@ probability_initial: 4
 severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: d329c0a0c55f674fef769a1958b2ec863c99723106a8a3ae139399301074aaef
+approval_note: self-approved
 links:
   - target: SOUP-002
     relation: relates_to

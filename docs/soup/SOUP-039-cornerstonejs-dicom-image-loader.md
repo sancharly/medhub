@@ -1,16 +1,20 @@
 ---
 id: SOUP-039
 type: soup
-title: "Cornerstone3D DICOM image loader (@cornerstonejs/dicom-image-loader)"
-status: in_review
+title: Cornerstone3D DICOM image loader (@cornerstonejs/dicom-image-loader)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs organisation)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues; https://github.com/cornerstonejs/codecs/issues; npm audit"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues; https://github.com/cornerstonejs/codecs/issues; npm audit
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 0f25689f42c470fda714ff48ef283636c67540cdabfa09bd469f64452b994a51
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

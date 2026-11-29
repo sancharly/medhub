@@ -2,7 +2,7 @@
 id: RISK-003
 type: risk
 title: DICOM image rendered incorrectly or the wrong study displayed
-status: in_review
+status: approved
 version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
@@ -15,6 +15,10 @@ probability_initial: 3
 severity_residual: 4
 probability_residual: 2
 acceptability: alarp
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 524a619c36b08c8a8093cc2706dcd73f9dafa4c9a45dbdc01f42565119761358
+approval_note: self-approved
 links:
   - target: SOUP-015
     relation: relates_to

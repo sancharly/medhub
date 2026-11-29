@@ -2,11 +2,15 @@
 id: SR-017
 type: software-requirement
 title: DICOM image opening and rendering
-status: in_review
+status: approved
 version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-11-28"
+updated: "2026-11-29"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 534c4bce1464b7351c88fcd18ab1ba8418094e513728ddbcc71fb65eac5502de
+approval_note: self-approved
 links:
   - target: RR-009
     relation: satisfies

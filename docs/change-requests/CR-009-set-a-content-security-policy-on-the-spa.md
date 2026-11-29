@@ -1,32 +1,35 @@
 ---
-id: "CR-009"
+id: CR-009
 type: change-request
-title: "Set a Content-Security-Policy and a Referrer-Policy on the SPA document"
-status: open
+title: Set a Content-Security-Policy and a Referrer-Policy on the SPA document
+status: in_progress
 version: "1.2"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-28"
-branch: "feature/phase-8-dicom-viewer"
+updated: "2026-11-29"
+branch: feature/phase-8-dicom-viewer
 risk_impact: affects_controls
 links:
-  - target: "PRB-097"
+  - target: PRB-097
     relation: resolves
-  - target: "PRB-098"
+  - target: PRB-098
     relation: resolves
-  - target: "SR-031"
+  - target: SR-031
     relation: relates_to
-  - target: "RISK-001"
+  - target: RISK-001
     relation: relates_to
-  - target: "RISK-010"
+  - target: RISK-010
     relation: relates_to
-  - target: "TASK-247"
+  - target: TASK-247
     relation: relates_to
-  - target: "TS-011"
+  - target: TS-011
     relation: relates_to
-  - target: "ADD-026"
+  - target: ADD-026
     relation: relates_to
-tags: ["security", "infra", "github:sancharly/medhub#29"]
+tags:
+  - security
+  - infra
+  - github:sancharly/medhub#29
 ---
 
 ## Reason

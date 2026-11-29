@@ -1,34 +1,38 @@
 ---
-id: "CR-010"
+id: CR-010
 type: change-request
-title: "Check the end of every frame of an encapsulated lossless object with the loader's frame boundaries"
-status: open
+title: Check the end of every frame of an encapsulated lossless object with the loader's frame boundaries
+status: in_progress
 version: "1.0"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-branch: "feature/phase-8-dicom-viewer"
+updated: "2026-11-29"
+branch: feature/phase-8-dicom-viewer
 risk_impact: affects_controls
 links:
-  - target: "PRB-099"
+  - target: PRB-099
     relation: resolves
-  - target: "SR-017"
+  - target: SR-017
     relation: relates_to
-  - target: "RISK-003"
+  - target: RISK-003
     relation: relates_to
-  - target: "TASK-103"
+  - target: TASK-103
     relation: relates_to
-  - target: "TASK-102"
+  - target: TASK-102
     relation: relates_to
-  - target: "TS-020"
+  - target: TS-020
     relation: relates_to
-  - target: "TS-021"
+  - target: TS-021
     relation: relates_to
-  - target: "SOUP-039"
+  - target: SOUP-039
     relation: relates_to
-  - target: "SOUP-042"
+  - target: SOUP-042
     relation: relates_to
-tags: ["safety", "frontend", "dicom-viewer", "github:sancharly/medhub#29"]
+tags:
+  - safety
+  - frontend
+  - dicom-viewer
+  - github:sancharly/medhub#29
 ---
 
 ## Reason

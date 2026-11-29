@@ -1,16 +1,20 @@
 ---
 id: SOUP-042
 type: soup
-title: "dicom-parser"
-status: in_review
+title: dicom-parser
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Chris Hafey and the Cornerstone.js contributors (cornerstonejs/dicomParser)"
+updated: "2026-11-29"
+manufacturer: Chris Hafey and the Cornerstone.js contributors (cornerstonejs/dicomParser)
 soup_version: 1.8.21
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/dicomParser/security-advisories; https://github.com/cornerstonejs/dicomParser/issues; npm registry"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/dicomParser/security-advisories; https://github.com/cornerstonejs/dicomParser/issues; npm registry
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 53f323efd2c58a3835ef2568f5fac3a768ec660d7c534b732615848580086736
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

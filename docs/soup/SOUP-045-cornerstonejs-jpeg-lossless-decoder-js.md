@@ -1,16 +1,20 @@
 ---
 id: SOUP-045
 type: soup
-title: "JPEG Lossless decoder (@cornerstonejs/jpeg-lossless-decoder-js)"
-status: in_review
+title: JPEG Lossless decoder (@cornerstonejs/jpeg-lossless-decoder-js)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs/JPEGLosslessDecoderJS)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs/JPEGLosslessDecoderJS)
 soup_version: 2.2.1
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/JPEGLosslessDecoderJS/security-advisories; https://github.com/cornerstonejs/JPEGLosslessDecoderJS/issues; https://github.com/cornerstonejs/cornerstone3D/issues/757"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/JPEGLosslessDecoderJS/security-advisories; https://github.com/cornerstonejs/JPEGLosslessDecoderJS/issues; https://github.com/cornerstonejs/cornerstone3D/issues/757
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 728650a4e9b94823d118859859e6bc623c60e75c11c8735d34152ba6dc35c6e3
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

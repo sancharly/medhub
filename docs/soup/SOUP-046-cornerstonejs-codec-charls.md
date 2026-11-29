@@ -1,16 +1,20 @@
 ---
 id: SOUP-046
 type: soup
-title: "CharLS WebAssembly codec (@cornerstonejs/codec-charls)"
-status: in_review
+title: CharLS WebAssembly codec (@cornerstonejs/codec-charls)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs/codecs; a WebAssembly build of CharLS by Team CharLS)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs/codecs; a WebAssembly build of CharLS by Team CharLS)
 soup_version: 1.2.7
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; NVD (keyword charls); https://github.com/cornerstonejs/codecs/security-advisories; https://github.com/cornerstonejs/codecs/issues"
+anomaly_source: OSV.dev; GitHub Advisory Database; NVD (keyword charls); https://github.com/cornerstonejs/codecs/security-advisories; https://github.com/cornerstonejs/codecs/issues
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 68a7c26784eab5486c01b8226df56f8cd55f25ea5da4b6273b2e7f8c7e231541
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

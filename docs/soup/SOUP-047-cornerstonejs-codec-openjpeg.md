@@ -1,16 +1,20 @@
 ---
 id: SOUP-047
 type: soup
-title: "OpenJPEG WebAssembly codec (@cornerstonejs/codec-openjpeg)"
-status: in_review
+title: OpenJPEG WebAssembly codec (@cornerstonejs/codec-openjpeg)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs/codecs; a WebAssembly build of OpenJPEG by the Universite catholique de Louvain)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs/codecs; a WebAssembly build of OpenJPEG by the Universite catholique de Louvain)
 soup_version: 1.3.6
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; NVD (CPE uclouvain:openjpeg); https://github.com/cornerstonejs/codecs/security-advisories; https://github.com/cornerstonejs/codecs/issues"
+anomaly_source: OSV.dev; GitHub Advisory Database; NVD (CPE uclouvain:openjpeg); https://github.com/cornerstonejs/codecs/security-advisories; https://github.com/cornerstonejs/codecs/issues
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: b410d7090123ac6a8236e21d1596b4f1108243d7bc341001e34441f0e7ccf559
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to

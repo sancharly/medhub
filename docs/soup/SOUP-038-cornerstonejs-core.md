@@ -1,16 +1,20 @@
 ---
 id: SOUP-038
 type: soup
-title: "Cornerstone3D core (@cornerstonejs/core)"
-status: in_review
+title: Cornerstone3D core (@cornerstonejs/core)
+status: approved
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-27"
-manufacturer: "Cornerstone.js (cornerstonejs organisation)"
+updated: "2026-11-29"
+manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
 anomaly_review: "2026-11-27"
-anomaly_source: "OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-11-29"
+approved_digest: 7f0d64e587c5c24055ac345f4515560a35647271dae1b06e5f8b1a058b28da83
+approval_note: self-approved
 links:
   - target: ADD-022
     relation: relates_to
