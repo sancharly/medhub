@@ -2,11 +2,11 @@
 id: "PRB-098"
 type: problem-report
 title: "The SPA document and its assets are served with no Referrer-Policy"
-status: open
-version: "1.0"
+status: resolved
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-11-28"
 criticality: minor
 links: []
 tags: ["security", "infra", "frontend", "found-in:issue-29-plan", "cr:CR-009"]
@@ -49,8 +49,8 @@ of a header MedHub sets, and SR-031 AC 4 is not met for the application pages.
   verification covered only the backend.
 - Also observed, not part of the SPA: the proxy's own 400 for an over-limit upload
   (`location @upload_too_large`, lines 94 to 101) repeats HSTS, nosniff and `X-Frame-Options` but not
-  `Referrer-Policy`. It is a short problem+json body with no links. Not in the human's decision for
-  TASK-247; left for the human to decide whether CR-009 covers it.
+  `Referrer-Policy`. It is a short problem+json body with no links. The human decided
+  (2026-11-28) that CR-009 covers it: it gets the CSP and `Referrer-Policy` too, in TASK-247.
 
 ## Safety evaluation
 
@@ -65,11 +65,16 @@ of a header MedHub sets, and SR-031 AC 4 is not met for the application pages.
 
 ## Resolution
 
-Not resolved yet. Planned in CR-009 by TASK-247 (viewer phase #29, decision of the human at the Plan gate,
-2026-11-27): `Referrer-Policy: strict-origin-when-cross-origin` (the API's value) on `location /` of
-`frontend/nginx.conf` and of the reverse proxy, the activation page keeping `no-referrer`, with the
-upstream header hidden in the proxy's SPA locations so exactly one value reaches the browser; verified by
-TS-011 TC-011.10 (config drift test, smoke-test check).
+Implemented by TASK-247 under CR-009 (working tree, not committed yet): `Referrer-Policy:
+strict-origin-when-cross-origin` (the value of `_SECURITY_HEADERS` in
+`backend/app/core/security_middleware.py`) in `location /` of `frontend/nginx.conf` and of
+`infra/reverse-proxy/nginx.conf`, and in the proxy's `@upload_too_large`; the activation page keeps
+`no-referrer` (SR-043 AC 4); `proxy_hide_header Referrer-Policy` in both proxy SPA locations. Verified on
+a scratch Compose stack (project `t247`, images built from the working tree): `curl` showed exactly one
+`Referrer-Policy` on `/`, on a hashed asset, on `/activation/x` (`no-referrer`) and on the over-limit 400;
+`infra/smoke-test.sh` 89 passed, 0 failed, and with `proxy_hide_header Referrer-Policy` removed the two new
+checks failed on 2 headers; `python3 -m unittest discover -s infra/tests` passes (`test_spa_csp.py`, TS-011
+TC-011.10), with the drift negative controls recorded in TASK-247. Status `resolved` (verified in the working tree; the human closes it in MedTrace after the merge, never set to `closed` here).
 
 ## Source
 
@@ -79,3 +84,5 @@ TASK-247 under CR-009.
 ## Version history
 
 - 1.0 (2026-11-27) — Created at the viewer phase Plan gate (Software Architect role). `open`, `minor`.
+- 1.1 (2026-11-28) — TASK-247: Resolution filled (verified in the working tree); the over-limit 400 is in CR-009's scope (human decision). `open`.
+- 1.2 (2026-11-28) — TASK-247 verified on a fresh stack with no violation in Chromium: `resolved`.

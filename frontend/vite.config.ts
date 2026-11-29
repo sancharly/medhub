@@ -57,5 +57,10 @@ export default defineConfig({
     ],
   },
   // The manifest lets scripts/check-bundle-budget.mjs find the initial chunks (SR-026 AC 7).
-  build: { manifest: true },
+  // Fonts are never inlined as data: URLs, so the SPA's `font-src 'self'` holds (SR-031 AC 2, TASK-247,
+  // PRB-097); Vite's default would inline any font under 4 KiB. Other assets keep the default.
+  build: {
+    manifest: true,
+    assetsInlineLimit: (file: string) => (/\.woff2?$/i.test(file) ? false : undefined),
+  },
 });

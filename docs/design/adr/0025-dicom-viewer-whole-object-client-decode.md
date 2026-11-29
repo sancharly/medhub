@@ -26,6 +26,16 @@ component tests still mock it, and rendered pixels are still verified only in a 
 9's second sentence as "component tests never import Cornerstone"; TS-020's matching sentence is corrected in
 TASK-246.
 
+**Editorial note (2026-11-28, TASK-247, decision of the human; no decision changed).** The CSP directive list of
+decision 6 now also includes `style-src 'self' 'unsafe-inline'`. With `style-src 'self'` the app renders
+unstyled: MUI/Emotion creates its `<style>` elements empty and fills them at run time, so the browser offers
+only the hash of the empty string and no usable hash can be listed, and static nginx cannot supply a nonce. The
+human accepted `'unsafe-inline'` for styles as a recorded deviation (style injection only, not script
+execution). Scripts stay strict: `script-src 'self' 'wasm-unsafe-eval'` plus one `sha256` for the inline theme
+script, no `'unsafe-inline'` and no `'unsafe-eval'`; `test_spa_csp.py` pins both. Fonts are not inlined into the
+CSS any more (TASK-247 stops Vite inlining the small font face), so `font-src 'self'` stays strict with no
+`data:` source. The decision itself is unchanged; see RISK-001 for the residual.
+
 ## Context
 
 - The module endpoint `GET /api/v1/modules/dicom-viewer/studies/{attachment_id}` (ADD-015) serves two

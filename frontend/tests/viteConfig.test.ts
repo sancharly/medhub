@@ -42,4 +42,20 @@ describe("vite.config.ts", () => {
     class Builder extends EventEmitter {}
     expect(new Builder()).toBeInstanceOf(EventEmitter);
   });
+
+  // TASK-247 (PRB-097): the policy says `font-src 'self'`, so a font inlined as a data: URL is blocked.
+  it("never inlines a font as a data: URL, and leaves other assets on Vite's default", async () => {
+    const limit = (await loadConfig()).build?.assetsInlineLimit as (
+      file: string
+    ) => boolean | undefined;
+    expect(typeof limit).toBe("function");
+    expect(
+      limit(
+        "/x/node_modules/@fontsource-variable/manrope/files/manrope-cyrillic-ext-wght-normal.woff2"
+      )
+    ).toBe(false);
+    expect(limit("/x/font.woff")).toBe(false);
+    expect(limit("/x/font.WOFF2")).toBe(false);
+    expect(limit("/x/logo.svg")).toBeUndefined();
+  });
 });

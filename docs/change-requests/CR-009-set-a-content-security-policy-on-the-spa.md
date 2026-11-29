@@ -3,10 +3,10 @@ id: "CR-009"
 type: change-request
 title: "Set a Content-Security-Policy and a Referrer-Policy on the SPA document"
 status: open
-version: "1.1"
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-11-28"
 branch: "feature/phase-8-dicom-viewer"
 risk_impact: affects_controls
 links:
@@ -58,12 +58,13 @@ In scope (TASK-247):
   page (`location ~* ^/activat`) keeps its stricter `no-referrer` (SR-043 AC 4). The upstream
   `Referrer-Policy` is hidden in both proxy SPA locations so exactly one value reaches the browser
   (PRB-098).
+- The proxy's own 400 for an over-limit upload (`location @upload_too_large`) carries the same
+  `Content-Security-Policy` and `Referrer-Policy: strict-origin-when-cross-origin` (decision of the human,
+  2026-11-28), checked by the same drift test and by a smoke check.
 - A config drift test in `infra/tests`, a smoke-test check, TS-011 TC-011.10 (SR-031 AC 2 and AC 4 for
   the application pages), and TC-011.1's scope corrected.
 
-Out of scope: the API's own CSP and `Referrer-Policy` (unchanged), the proxy's `@upload_too_large`
-response (no `Referrer-Policy`; noted in PRB-098, for the human to decide), report-only rollout or a
-reporting endpoint.
+Out of scope: the API's own CSP and `Referrer-Policy` (unchanged), report-only rollout or a reporting endpoint.
 
 Ordering: after TASK-102 (the viewer's worker and `.wasm` needs exist and can be exercised), before
 TASK-245 and TASK-246, so the viewer is verified under the policy that ships.
@@ -96,3 +97,6 @@ default (RISK-001: no SPA path sent to another origin) and changes nothing on th
   `open`. The human closes it in MedTrace after the merge.
 - 1.1 (2026-11-27) — Plan gate decision of the human: scope widened to the SPA `Referrer-Policy`
   (SR-031 AC 4), `resolves` PRB-098 added; verification extended. Still `open`.
+- 1.2 (2026-11-28) — Decision of the human: the proxy's own over-limit upload 400 (`@upload_too_large`) also
+  carries the CSP and `Referrer-Policy`, checked by the same drift test; moved from out of scope into scope.
+  Still `open`.

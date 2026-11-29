@@ -586,6 +586,50 @@ $(curl -sk -D - -o /dev/null "https://localhost/Activation/$MARKER" 2>/dev/null 
     fi
 fi
 
+# ── 15. SPA security headers (SR-031 AC 2 and AC 4, PRB-097, PRB-098, TASK-247) ─
+# Exactly one Content-Security-Policy (the one in the proxy config) and exactly one Referrer-Policy on
+# the SPA document, a hashed asset, the activation page and nginx's own over-limit refusal; the API keeps
+# its own pair. Skipped only when the stack is not running.
+echo ""
+echo "-- SPA security headers (SR-031 AC 2, AC 4) --"
+if [ -z "$(compose ps -q reverse-proxy 2>/dev/null)" ] || ! command -v curl >/dev/null 2>&1; then
+    echo "  [SKIP] stack not running or curl missing — SPA header check skipped"
+else
+    EXPECTED_CSP=$(sed -n 's/^ *add_header Content-Security-Policy "\(.*\)" always;$/\1/p' "$(dirname "$0")/reverse-proxy/nginx.conf" | sort -u)
+    ASSET=$(curl -sk https://localhost/ 2>/dev/null | grep -o '/assets/[^"]*\.js' | head -n 1)
+    # header_check <label> <url> <expected CSP or -> <expected Referrer-Policy> [curl args]
+    header_check() {
+        local label="$1" url="$2" csp="$3" rp="$4"; shift 4
+        local headers n_csp n_rp got_csp got_rp
+        headers=$(curl -sk -D - -o /dev/null "$@" "$url" 2>/dev/null | tr -d '\r')
+        n_csp=$(printf '%s\n' "$headers" | grep -ci '^content-security-policy:' || true)
+        n_rp=$(printf '%s\n' "$headers" | grep -ci '^referrer-policy:' || true)
+        got_csp=$(printf '%s\n' "$headers" | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p')
+        got_rp=$(printf '%s\n' "$headers" | sed -n 's/^[Rr]eferrer-[Pp]olicy: //p')
+        if [ "$csp" = "-" ]; then
+            check "$label: one Content-Security-Policy" "$([ "$n_csp" = "1" ] && echo ok || echo "$n_csp headers")"
+        else
+            check "$label: one Content-Security-Policy, the proxy's policy" "$([ "$n_csp" = "1" ] && [ "$got_csp" = "$csp" ] && echo ok || echo "$n_csp headers, value '$got_csp'")"
+        fi
+        check "$label: one Referrer-Policy '$rp'" "$([ "$n_rp" = "1" ] && [ "$got_rp" = "$rp" ] && echo ok || echo "$n_rp headers, value '$got_rp'")"
+    }
+    if [ -z "$EXPECTED_CSP" ] || [ "$(printf '%s\n' "$EXPECTED_CSP" | wc -l | tr -d ' ')" != "1" ]; then
+        check "the proxy config holds exactly one distinct SPA policy" "found: '$EXPECTED_CSP'"
+    else
+        header_check "GET /" "https://localhost/" "$EXPECTED_CSP" "strict-origin-when-cross-origin"
+        if [ -n "$ASSET" ]; then
+            header_check "GET $ASSET" "https://localhost$ASSET" "$EXPECTED_CSP" "strict-origin-when-cross-origin"
+        else
+            check "the SPA document names a hashed script asset" "none found"
+        fi
+        header_check "GET /activation/x" "https://localhost/activation/x" "$EXPECTED_CSP" "no-referrer"
+        # Over the limit: nginx's own 400, from the declared length alone (no body is sent).
+        header_check "over-limit upload 400" "https://localhost/api/v1/attachments" "$EXPECTED_CSP" "strict-origin-when-cross-origin" \
+            -X POST -H "Content-Type: application/octet-stream" -H "Content-Length: 160000000" --data-binary "" --max-time 10
+        header_check "GET /healthz (the API's own headers)" "https://localhost/healthz" "-" "strict-origin-when-cross-origin"
+    fi
+fi
+
 # ── Summary ──────────────────────────────────────────────────────────────────
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed ==="

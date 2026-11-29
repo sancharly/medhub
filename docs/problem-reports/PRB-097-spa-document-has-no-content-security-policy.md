@@ -2,11 +2,11 @@
 id: "PRB-097"
 type: problem-report
 title: "The SPA document and its assets are served with no Content-Security-Policy"
-status: open
-version: "1.0"
+status: resolved
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-11-29"
 criticality: major
 links: []
 tags: ["security", "infra", "frontend", "found-in:issue-29-plan", "cr:CR-009"]
@@ -61,9 +61,20 @@ is used for user data. SR-031 AC 2 is not met for the pages that hold clinical d
 
 ## Resolution
 
-Not resolved yet. Planned in CR-009 by TASK-247 (viewer phase #29): set the ADR-0025 decision 6 policy on
-the SPA in `frontend/nginx.conf` and on the SPA locations of `infra/reverse-proxy/nginx.conf`, verified by
-TS-011 TC-011.10 (config test, smoke test) and a started-stack check in three browser engines.
+Implemented by TASK-247 under CR-009 (working tree, not committed yet): one `Content-Security-Policy` on
+the SPA in `location /` of `frontend/nginx.conf` and, as the policy of record, in the proxy's `location /`,
+`location ~* ^/activat` and `@upload_too_large`, with `proxy_hide_header Content-Security-Policy` in the two
+SPA locations. Policy: ADR-0025 decision 6 plus the baseline directives, the SHA-256 of the inline theme
+script, and `style-src 'self' 'unsafe-inline'` (Emotion's `<style>` elements are blocked under `'self'`,
+evidence in TASK-247). Verified on a scratch stack (project `t247`): `curl` showed one policy on `/`, an
+asset, `/activation/x` and the over-limit 400; `infra/smoke-test.sh` 89 passed, 0 failed; in Chromium the
+app, the DICOM viewer (Explicit VR LE, JPEG Lossless `.4.70`, JPEG-LS `.4.80`, JPEG 2000 `.4.90`, a
+five-slice series, window/level), attachment upload and download, and the activation page work with no
+violation. A first run showed one `font-src` report for a font Vite inlined as a `data:` URL; `build.assetsInlineLimit`
+in `frontend/vite.config.ts` now keeps fonts as same-origin files (human decision, TASK-247; guarded by
+`frontend/tests/viteConfig.test.ts`), so `font-src 'self'` stays strict. QA re-checked the policy in headless Firefox 161 (app pages, activation page, viewer on Explicit VR LE, `.4.70`, `.4.80`, `.4.90`, a five-slice series, window/level): 0 violations, one header pair everywhere. Chromium and Firefox are done; WebKit is in TASK-246 (human decision, 2026-11-29). Drift test
+`infra/tests/test_spa_csp.py` (TS-011 TC-011.10) with negative controls. Status `resolved` (verified in the
+working tree; the human closes it in MedTrace after the merge, never set to `closed` here).
 
 ## Source
 
@@ -72,3 +83,6 @@ Viewer phase Plan stage, decision H-4 of the human (2026-11-27): open a PRB and 
 ## Version history
 
 - 1.0 (2026-11-27) — Created at the viewer phase Plan stage (Software Architect role). `open`, `major`.
+- 1.1 (2026-11-28) — TASK-247: Resolution filled (working tree, one open font-src question).
+- 1.2 (2026-11-28) — TASK-247: Resolution filled, verified in the working tree (Chromium, no violation). `resolved`.
+- 1.3 (2026-11-29) — QA round 1: Firefox evidence added; WebKit moves to TASK-246. `resolved`.
