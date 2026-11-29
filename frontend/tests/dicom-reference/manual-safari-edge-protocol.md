@@ -2,8 +2,8 @@
 
 Playwright runs Chromium, Firefox and WebKit. Safari (macOS) and Edge are SR-019 browsers that Playwright does not
 drive, so a person repeats a short set of checks in each, against the same stack and the same objects, and records the
-result in the table at the end. **Status on 2026-11-29: not executed** (the task was run on a host with no Safari or Edge
-session available to the agent); the human or the QA owner records it before a release that claims SR-019.
+result in the table at the end. **Status on 2026-11-29:** Safari executed, all 8 checks passed; Edge not executed (see
+[Record](#record)). The human or the QA owner records the Edge pass before a release that claims SR-019.
 
 ## Before
 
@@ -60,7 +60,20 @@ points.map(
 
 ## Record
 
-| Browser, version, OS | Date, tester | Checks 1 to 8 (pass, or what differed) | Screenshots |
-| -------------------- | ------------ | -------------------------------------- | ----------- |
-| Safari               |              |                                        |             |
-| Edge                 |              |                                        |             |
+| Browser | Version, OS                         | Date, tester                | Result            | Screenshots |
+| ------- | ----------------------------------- | --------------------------- | ----------------- | ----------- |
+| Safari  | Safari 26.6.2, macOS 26.6.2 (25G83) | 2026-11-29, Carlos Santiago | **Pass** (8 of 8) | None        |
+| Edge    |                                     |                             | Not executed      |             |
+
+### Safari, 2026-11-29
+
+| #   | Check                                                                 | Result | Observed                                                                                                           |
+| --- | --------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| 1   | Uncompressed CT, MR, DX and CR                                        | Pass   | As expected                                                                                                        |
+| 2   | Lossless compressed CT and MR                                         | Pass   | As expected                                                                                                        |
+| 3   | Images without a declared window, and with a fractional rescale slope | Pass   | As expected                                                                                                        |
+| 4   | Lossy (baseline JPEG) refusal                                         | Pass   | As expected                                                                                                        |
+| 5   | Damaged objects                                                       | Pass   | `damaged-jls` refused with "The image could not be decoded"; `damaged-sv1` and `damaged-j2k` accepted, not refused |
+| 6   | Series `series20`: slice order and Laterality                         | Pass   | As expected                                                                                                        |
+| 7   | Viewer controls on `ct-evle`                                          | Pass   | As expected                                                                                                        |
+| 8   | No Content-Security-Policy violation in the console                   | Pass   | As expected                                                                                                        |
