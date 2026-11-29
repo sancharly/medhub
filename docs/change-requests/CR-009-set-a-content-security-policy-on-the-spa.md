@@ -2,7 +2,7 @@
 id: CR-009
 type: change-request
 title: Set a Content-Security-Policy and a Referrer-Policy on the SPA document
-status: in_progress
+status: closed
 version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-11-27"

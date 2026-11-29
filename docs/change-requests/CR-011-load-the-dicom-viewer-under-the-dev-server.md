@@ -1,26 +1,31 @@
 ---
-id: "CR-011"
+id: CR-011
 type: change-request
-title: "Pre-bundle the DICOM loader's CommonJS codecs for the Vite dev server"
-status: in_progress
+title: Pre-bundle the DICOM loader's CommonJS codecs for the Vite dev server
+status: closed
 version: "1.1"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-11-28"
-updated: "2026-11-28"
-branch: "feature/phase-8-dicom-viewer"
+updated: "2026-11-29"
+branch: feature/phase-8-dicom-viewer
 risk_impact: none
 links:
-  - target: "PRB-100"
+  - target: PRB-100
     relation: resolves
-  - target: "SR-016"
+  - target: SR-016
     relation: relates_to
-  - target: "TASK-248"
+  - target: TASK-248
     relation: relates_to
-  - target: "TS-010"
+  - target: TS-010
     relation: relates_to
-  - target: "SOUP-039"
+  - target: SOUP-039
     relation: relates_to
-tags: ["frontend", "dicom-viewer", "build", "dev-only", "github:sancharly/medhub#29"]
+tags:
+  - frontend
+  - dicom-viewer
+  - build
+  - dev-only
+  - github:sancharly/medhub#29
 ---
 
 ## Reason

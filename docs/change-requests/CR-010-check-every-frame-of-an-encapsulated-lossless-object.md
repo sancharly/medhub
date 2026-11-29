@@ -2,7 +2,7 @@
 id: CR-010
 type: change-request
 title: Check the end of every frame of an encapsulated lossless object with the loader's frame boundaries
-status: in_progress
+status: closed
 version: "1.0"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
