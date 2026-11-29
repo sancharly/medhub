@@ -37,7 +37,9 @@ ADR-0020 carries dated amendment notes (2026-11-12, TASK-212 QA): the test defin
 
 ADR-0024 was accepted on 2026-11-25 (CR-008 Plan gate, D-B).
 
-ADR-0025 and ADR-0026 were accepted on 2026-11-27 by the project owner at the phase 8 (DICOM viewer, GitHub sancharly/medhub#29) plan gate. ADR-0026 amends the frontend module contract of ADR-0005 and the planned `FrontendModule` of §12.2; both carry a dated note pointing to it.
+ADR-0025 and ADR-0026 were accepted on 2026-11-27 by the project owner at the phase 8 (DICOM viewer, GitHub sancharly/medhub#29) plan gate. ADR-0026 amends the frontend module contract of ADR-0005 (which carries a dated note pointing to it) and the planned `FrontendModule` of §12.2, which TASK-245 rewrote to the built contract (the note is gone). Both ADRs are built: the registry, the module gate and the viewer follow them (arc42 sections 5, 6.4, 8.16 and 12.2).
+
+ADR-0025 carries three dated editorial notes, none changing a decision: 2026-11-27 (TASK-102, QA-R1-6) names the scoped lossless decoder package `@cornerstonejs/jpeg-lossless-decoder-js`; 2026-11-27 (TASK-102, QA-R2-5) says component tests never import Cornerstone while one test file runs the real loader under jsdom; 2026-11-28 (TASK-247, decision of the human) adds `style-src 'self' 'unsafe-inline'` to the SPA policy of decision 6 as a recorded deviation, with fonts no longer inlined. The 2026-11-27 note (QA-R2-5) says the real-loader tests run on Node >= 22.13 only; the test skips below Node 24 (`describe.skipIf(nodeMajor < 24)`), so read 24. The ADR text is not edited.
 
 ADR-0021 to ADR-0023 were accepted on 2026-11-13 (CR-006 plan gate; ADR-0023 at D-28). ADR-0023 carries a dated note (2026-11-14, TASK-225) correcting its count of `Depends(get_db)` sites to 30 in 14 files.
 

@@ -1,37 +1,36 @@
-@startuml seq-dicom-view
+@startuml
 skinparam linetype ortho
 
-title Runtime - Open & view DICOM via plugin module (SR-015, SR-016, SR-017, SR-018, SR-026)
+title Runtime - Open a study in the DICOM viewer module (SR-015, SR-016, SR-017, SR-018, SR-026)
 
-actor Doctor
-participant "SPA Shell\n+ Module Registry" as Shell #lightblue
-participant "DICOM Viewer\nModule (FE)\nCornerstone3D" as FEDicom #lightblue
-participant "API /modules/dicom-viewer" as API #lightblue
-participant "ModuleAccessGuard\n(part of SI-AUTHZ)" as Guard #lightblue
-participant "AuthorizationService" as Authz #lightblue
-participant "Attachment Service\n(SI-ATTACH)" as Attach #lightblue
-participant "Object Storage" as Obj #lightgray
-participant "AuditService" as Audit #lightblue
+actor "Clinician" as U
+participant "AttachmentItem\n(SI-FE-CORE)" as AI
+participant "ModuleRegistry +\nuseMyModules\n(SI-FE-MODREG)" as REG
+participant "ModuleGate" as GATE
+participant "ViewerPage chunk\n(SI-MOD-DICOM-FE)" as VP
+participant "cornerstone.ts\n(adapter)" as AD
+participant "Cornerstone3D loader\n+ decode workers" as CS #lightgray
+participant "API\n/me/modules, /modules/dicom-viewer,\nentry attachments" as API
 
-Doctor -> Shell : navigate to DICOM viewer
-note right of Shell : nav item shown only if module enabled\nfor one of user's groups (SR-015.3, SR-016.2)
-Shell -> FEDicom : lazy-load chunk (ADR-0005)
-FEDicom -> API : GET attachment (DICOM) bytes
-API -> Guard : module enabled for user's group? (SR-015)
-Guard -> Authz : authorize READ attachment\n(patient, doctor consent) (SR-005, SR-017.5)
-alt not enabled OR not authorized
-  Authz -> Audit : record DENIED
-  API --> FEDicom : 403
-else allowed
-  API -> Attach : fetch object (authorized)
-  Attach -> Obj : GET encrypted object (SR-013.4, SR-022)
-  Obj --> Attach : DICOM bytes
-  Attach --> API : stream bytes
-  API -> Audit : record clinical-data access (SR-023.2)
-  API --> FEDicom : 200 DICOM stream
-  FEDicom -> FEDicom : parse, apply modality/VOI LUT,\norder slices, default window/level (SR-017.3/4)
-  FEDicom -> Doctor : initial rendered image < 10s (SR-026.3)
-  Doctor -> FEDicom : window/level, zoom, pan, slice nav (SR-018)
+U -> AI : views the attachments of an entry
+AI -> REG : actions of enabled modules for this attachment
+REG --> AI : "Open in viewer" if enabled and\ncontentType is application/dicom
+U -> GATE : follows /modules/dicom-viewer/entries/{e}/studies/{a}
+GATE -> REG : is "dicom-viewer" in the list?
+alt list never loaded
+  GATE --> U : spinner (error alert if the first load failed)
+else key not in the list
+  GATE --> U : "This module is not available to you"
+else key in the list
+  GATE -> VP : mount (lazy chunk loads now)
+  VP -> API : GET studies/{a} (whole object)
+  VP -> API : GET entry attachments (names the patient)
+  API --> VP : bytes, attachment list
+  VP -> VP : refusalOf(bytes): allow-list, frames complete
+  VP -> AD : showStudy(element, bytes)
+  AD -> CS : fileManager.add(Blob), decode every frame
+  CS --> AD : images, naturalized data set
+  AD --> VP : view state, data set
+  VP --> U : image, identity panel, controls
 end
-
 @enduml
