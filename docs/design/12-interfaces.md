@@ -133,27 +133,46 @@ The successful login response always carries `evictedSession` (boolean, camelCas
 |-----------------|-------------------|---------------------------------|--------------------------------------------------------------------------------------------------------|
 | SI-FE-APICLIENT | typed `ApiClient` | SI-FE-AUTH, SI-FE-CORE, modules | hand-written methods; request/response types generated from OpenAPI; attaches session cookie + CSRF (SR-031.3) |
 | SI-FE-AUTH      | `useMe()`         | SI-FE-SHELL, SI-FE-AUTH, SI-FE-CORE | the only reader of `GET /me` (query key `queryKeys.me`, no retries); exposes `sessionExpiresInSeconds` to the idle timer (SR-030 AC 8) |
-| SI-FE-MODREG    | `useMyModules()`  | none in code until the viewer phase (#29; CR-008 D-5 removed the `AttachmentItem` viewer link) | the only reader of `GET /me/modules`; polls every 50 s while the tab is visible, refetches on focus and mount, keeps the last list on error; admin module and membership mutations invalidate it (SR-015 AC 5) |
+| SI-FE-MODREG    | `useMyModules()`  | `ModuleGate`, `AttachmentItem`, `AppNavigation` | the only reader of `GET /me/modules`; polls every 50 s while the tab is visible, refetches on focus and mount, keeps the last list on error; admin module and membership mutations invalidate it (SR-015 AC 5) |
 | SI-FE-APICLIENT | `ProblemError` type | SI-FE-AUTH, SI-FE-CORE | derived from the generated `ProblemDetail` schema in `frontend/src/api/problem.ts`; uploads use the shared `request()` |
 | SI-FE-SHELL     | `ShellServices`   | SI-FE-CORE, modules             | navigation, confirmation dialog, error toast, layout slots (SR-027)                                    |
 | SI-FE-SHELL     | `routeRoles` (`frontend/src/core/nav/routeRoles.ts`) and `RequireRole` | SI-FE-SHELL (`navConfig.ts`, `App.tsx`) | role table per route path, the only source for both the navigation and the route guard (SR-005, SR-009; defence in depth) |
 
-**Planned (not built; PRB-048, TASK-100).** `SI-FE-MODREG` is to provide a `ModuleRegistry` with `register(FrontendModule)`; the shell would render a module's nav item only if `moduleKey ∈ GET /me/modules` (SR-015, SR-016 AC 2; [ADR-0005](adr/0005-plugin-module-mechanism.md)). Nothing of this exists in `frontend/src` ([PRB-091](../problem-reports/PRB-091-approved-design-names-frontend-module-units-that-do-not-exist.md)); the target shape is:
+**Frontend module contract (built; [ADR-0026](adr/0026-frontend-module-contract-routes-and-attachment-actions.md), amends ADR-0005).** Provider `SI-FE-MODREG` (`frontend/src/modules/registry/types.ts`); implementer each frontend module (today `SI-MOD-DICOM-FE`); consumers `SI-FE-SHELL` (`moduleRoutes()` in `App.tsx`, `AppNavigation`) and `SI-FE-CORE` (`AttachmentItem`).
 
 ```ts
 interface FrontendModule {
-  moduleKey: string;
-  navItem: NavItem;
-  lazyComponent: () => Promise<{ default: React.ComponentType }>; // code-split chunk
+  moduleKey: string;                  // equals the backend manifest key
+  routes: ModuleRoute[];              // mounted under /modules/<moduleKey>/
+  attachmentActions?: AttachmentAction[];
+  navItem?: NavItem;                  // optional global entry; the DICOM viewer has none
+}
+interface ModuleRoute {
+  path: string;                       // relative; never absolute, never containing ".."
+  lazyComponent: () => Promise<{ default: React.ComponentType }>;
+}
+interface AttachmentAction {
+  label: string;
+  appliesTo: (a: Attachment) => boolean;
+  to: (a: Attachment, ctx: { entryId: string }) => string; // in-app route, never an API URL
+}
+interface ModuleRegistry {
+  register(module: FrontendModule): void;   // invalid or duplicate moduleKey, or a bad route path, throws
+  list(): readonly FrontendModule[];
 }
 ```
+
+- `register` does not load module code; the only caller of `register` is `registerModules.ts`, run from `main.tsx` before the first render (SR-016 AC 1).
+- A route is served at `/modules/<moduleKey>/<path>` behind `ModuleGate`; an attachment action and a `navItem` are shown only when the key is in `useMyModules()` (SR-015 AC 3, AC 5; SR-016 AC 2). Roles are not part of the contract, and module routes have no entry in `routeRoles`.
+- The viewer descriptor (`frontend/src/modules/dicom-viewer/descriptor.ts`): key `dicom-viewer`, route `entries/:entryId/studies/:attachmentId`, action "Open in viewer" for content type `application/dicom`.
+- The viewer takes the study only from `ApiClient.getDicomStudy` (the module endpoint of section 12.1, whole object, no `frame`; SR-017 AC 11). To name the MedHub patient next to the image it also reads `listAttachments` of the entry (the patient the server returns for the attachment), `useMe()` and, for a doctor, `apiClient.listPatients()` (`useMedHubPatient.ts`; SR-017 AC 12). Its one outward library boundary is `cornerstone.ts` (section 8.16).
 
 ## 12.3 Item dependency rules (enforced in review)
 
 1. Data items (SI-CLINICAL, SI-ATTACH, SI-APPT, SI-IDENTITY, SI-GROUPS) **must** call `AuthorizationService` before returning protected data; they never re-implement access checks (SR-005, deny-by-default).
 2. Security-relevant operations **must** call `AuditService` (SR-023).
 3. Only SI-PERSIST talks to PostgreSQL; only SI-ATTACH talks to object storage; only SI-AUTH/SI-WORKER talk to Redis.
-4. Modules depend **only** on `PlatformServices` (backend) and, once built, `ModuleRegistry` (frontend; PRB-048) — never on other items directly (SR-016).
+4. Modules depend **only** on `PlatformServices` (backend) and `ModuleRegistry` (frontend; ADR-0026) — never on other items directly (SR-016).
 5. All cross-item interfaces are typed; the external contract is the OpenAPI document, expected to pass lint in CI (NFR-006).
 
 > The machine-readable external contract (`/api/v1/openapi.json`) plus this section together constitute the "definition of interfaces between software items" output of the Architecture design activity.

@@ -16,6 +16,7 @@ import { ProfilePage } from "../core/profile";
 import { routeRoles, type RoutePath } from "../core/nav/routeRoles";
 import { RequireRole } from "./RequireRole";
 import { useMe } from "../auth/useMe";
+import { moduleRoutes } from "../modules/ModuleRoutes";
 
 // Every routed page except sign-in, activation and the landing route loads on first navigation
 // (SR-026 AC 7). The gates stay eager; the admin pages share one chunk.
@@ -69,6 +70,7 @@ function AuthenticatedApp() {
         <Route path="/consent" element={guarded("/consent", <ConsentPage />)} />
         <Route path="/admin/accounts" element={guarded("/admin/accounts", <AccountsPage />)} />
         <Route path="/admin/groups" element={guarded("/admin/groups", <GroupsPage />)} />
+        {moduleRoutes()}
         <Route path="/*" element={<Navigate to="/profile" replace />} />
       </Routes>
     </AppLayout>

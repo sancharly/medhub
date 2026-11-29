@@ -7,10 +7,12 @@ Real objects built with pydicom and NumPy (``fixtures.py``) and really decoded: 
 
 from __future__ import annotations
 
+import io
 from collections.abc import Callable
 from typing import Any
 
 import numpy as np
+import pydicom
 import pytest
 from dicom_viewer.dicom import stream_dicom
 from pydicom.uid import (
@@ -128,6 +130,30 @@ def test_whole_object_is_byte_identical(build: Callable[[], bytes]) -> None:
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/dicom"
     assert resp.content == data
+
+
+@pytest.mark.parametrize("modality", ["CT", "MR", "DX", "CR"])
+def test_ct_mr_and_xray_objects_are_served_byte_identical_and_decode(modality: str) -> None:
+    """TC-019.15 (SR-017 AC 2): objects declaring the CT, MR and X-ray modalities (DX, CR) are
+    served whole byte-identical, and frame 0 is decoded to the known bytes."""
+    raw, expected = build_dicom(bits_allocated=16)
+    ds = pydicom.dcmread(io.BytesIO(raw))
+    ds.Modality = modality
+    buf = io.BytesIO()
+    pydicom.dcmwrite(buf, ds, enforce_file_format=True)
+    data = buf.getvalue()
+    attachment = _attachment(data)
+    client = _client(attachment, FakeObjectStore(data))
+
+    whole = client.get(f"/dicom/studies/{attachment.id}")
+    frame = _get(client, attachment, 0)
+
+    assert pydicom.dcmread(io.BytesIO(data)).Modality == modality
+    assert whole.status_code == 200
+    assert whole.headers["content-type"] == "application/dicom"
+    assert whole.content == data
+    assert frame.status_code == 200
+    assert frame.content == _native_bytes(expected)
 
 
 @pytest.mark.parametrize(

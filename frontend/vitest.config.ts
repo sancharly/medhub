@@ -17,7 +17,13 @@ export default defineConfig({
     },
     server: {
       deps: {
-        inline: [/@mui/, /react-transition-group/],
+        inline: [
+          /@mui/,
+          /react-transition-group/,
+          /dicom-parser/,
+          /@cornerstonejs\/dicom-image-loader/,
+          /@cornerstonejs\/tools/,
+        ],
       },
     },
   },

@@ -8,7 +8,7 @@ This folder records the significant architecture decisions for MedHub. One decis
 | [ADR-0002](0002-backend-stack.md)                         | Python + FastAPI for the backend                                                                 | Accepted |
 | [ADR-0003](0003-frontend-stack.md)                        | TypeScript + React (Vite) SPA, responsive                                                        | Accepted |
 | [ADR-0004](0004-primary-database.md)                      | PostgreSQL as the primary relational database                                                    | Accepted |
-| [ADR-0005](0005-plugin-module-mechanism.md)               | Backend plugins via Python entry points; frontend modules via dynamic registration + lazy chunks | Accepted |
+| [ADR-0005](0005-plugin-module-mechanism.md)               | Backend plugins via Python entry points; frontend modules via dynamic registration + lazy chunks (frontend contract amended by ADR-0026) | Accepted |
 | [ADR-0006](0006-authz-consent-model.md)                   | Centralized deny-by-default RBAC plus per-source consent grants                                  | Accepted |
 | [ADR-0007](0007-fhir-adoption-strategy.md)                | FHIR-aligned internal data model (FHIR R4), no full FHIR server in MVP                           | Accepted |
 | [ADR-0008](0008-dicom-storage-and-viewing.md)             | DICOM stored as objects; viewing via Cornerstone3D in the browser                                | Accepted |
@@ -28,12 +28,18 @@ This folder records the significant architecture decisions for MedHub. One decis
 | [ADR-0022](0022-blocking-io-off-the-event-loop-with-matched-pools.md) | Blocking IO in plain `def` handlers on the thread pool; thread limit and connection pools sized together with a start-up check | Accepted |
 | [ADR-0023](0023-request-transaction-commits-before-the-response.md) | The request transaction commits before the response is sent (`scope="function"` through one `DbSession` alias; refines ADR-0016 for streamed responses) | Accepted |
 | [ADR-0024](0024-backend-modules-installed-as-uv-workspace-members.md) | Backend modules are uv workspace members with their own dependencies, installed non-editable in the image (refines ADR-0005) | Accepted |
+| [ADR-0025](0025-dicom-viewer-whole-object-client-decode.md) | The DICOM viewer loads the whole object through the module endpoint and decodes it in the browser (Cornerstone3D stack viewport), within a client transfer-syntax allow-list (refines ADR-0008) | Accepted |
+| [ADR-0026](0026-frontend-module-contract-routes-and-attachment-actions.md) | A frontend module contributes routes and attachment actions through the registry; nav item optional (amends ADR-0005, §12.2) | Accepted |
 
 ADR-0010 and ADR-0019 carry dated notes (2026-11-08, TASK-201) recording what CR-004 changed in the text they describe; their decisions are unchanged.
 
 ADR-0020 carries dated amendment notes (2026-11-12, TASK-212 QA): the test definition is `backend/postgres_image.py`, and the pin check reads its one-line or parenthesised assignment. The human acknowledged the amendment on 2026-11-12. A further dated note (2026-11-12, TASK-213 QA round 2) adds the `PostgresContainer` call rule and limits the guarantee to `PostgresContainer` call sites (the `DockerContainer` Redis call is not checked); the human acknowledged it on 2026-11-13.
 
 ADR-0024 was accepted on 2026-11-25 (CR-008 Plan gate, D-B).
+
+ADR-0025 and ADR-0026 were accepted on 2026-11-27 by the project owner at the phase 8 (DICOM viewer, GitHub sancharly/medhub#29) plan gate. ADR-0026 amends the frontend module contract of ADR-0005 (which carries a dated note pointing to it) and the planned `FrontendModule` of §12.2, which TASK-245 rewrote to the built contract (the note is gone). Both ADRs are built: the registry, the module gate and the viewer follow them (arc42 sections 5, 6.4, 8.16 and 12.2).
+
+ADR-0025 carries three dated editorial notes, none changing a decision: 2026-11-27 (TASK-102, QA-R1-6) names the scoped lossless decoder package `@cornerstonejs/jpeg-lossless-decoder-js`; 2026-11-27 (TASK-102, QA-R2-5) says component tests never import Cornerstone while one test file runs the real loader under jsdom; 2026-11-28 (TASK-247, decision of the human) adds `style-src 'self' 'unsafe-inline'` to the SPA policy of decision 6 as a recorded deviation, with fonts no longer inlined. The 2026-11-27 note (QA-R2-5) says the real-loader tests run on Node >= 22.13 only; the test skips below Node 24 (`describe.skipIf(nodeMajor < 24)`), so read 24. The ADR text is not edited.
 
 ADR-0021 to ADR-0023 were accepted on 2026-11-13 (CR-006 plan gate; ADR-0023 at D-28). ADR-0023 carries a dated note (2026-11-14, TASK-225) correcting its count of `Depends(get_db)` sites to 30 in 14 files.
 

@@ -24,7 +24,7 @@ function EntryAttachments({ entryId }: { entryId: string }) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, mt: 1 }}>
       {attachments.map((attachment) => (
-        <AttachmentItem key={attachment.id} attachment={attachment} />
+        <AttachmentItem key={attachment.id} attachment={attachment} entryId={entryId} />
       ))}
     </Box>
   );

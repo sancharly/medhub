@@ -6,6 +6,7 @@ import { server } from "../tests/setup";
 import { queryClient } from "../api/queryClient";
 import { routeRoles, type RoutePath } from "../core/nav/routeRoles";
 import type { UserType } from "../api/generated/types";
+import { moduleRegistry } from "../modules/registry";
 import { App } from "./App";
 
 const { mounted } = vi.hoisted(() => ({ mounted: vi.fn() }));
@@ -84,6 +85,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   window.history.pushState({}, "", "/");
   queryClient.setDefaultOptions(originalDefaults);
 });
@@ -123,6 +125,24 @@ describe("route-level role guards (TASK-142, PRB-014)", () => {
     visit("/nowhere");
     await screen.findByText("page:/profile");
     expect(window.location.pathname).toBe("/profile");
+  });
+
+  // ADR-0026 decision 6: /modules/* is owned by the registry, not by routeRoles. A registered module
+  // route is not redirected as an unknown path; its gate (TASK-101) shows the not-available page and
+  // the chunk is not requested when the module is not in the user's list.
+  it("treats a registered /modules/<key>/ route as registry-owned and gates it", async () => {
+    const lazyComponent = vi.fn(() => Promise.resolve({ default: () => <div>module page</div> }));
+    // The module is on the registry for this test only: the singleton is untouched (QA-2 of TASK-100).
+    vi.spyOn(moduleRegistry, "list").mockReturnValue([
+      { moduleKey: "app-test", routes: [{ path: "x", lazyComponent }] },
+    ]);
+    server.use(http.get(`${BASE}/me/modules`, () => HttpResponse.json({ modules: [] })));
+    meAs("PATIENT");
+    visit("/modules/app-test/x");
+    await screen.findByText("This module is not available to you");
+    expect(window.location.pathname).toBe("/modules/app-test/x");
+    expect(screen.queryByText("module page")).not.toBeInTheDocument();
+    expect(lazyComponent).not.toHaveBeenCalled();
   });
 
   // Unauthenticated user goes to login (RequireAuth), no protected page mounts.

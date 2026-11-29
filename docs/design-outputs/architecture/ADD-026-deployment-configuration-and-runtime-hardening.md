@@ -3,14 +3,14 @@ id: ADD-026
 type: architecture-doc
 title: Deployment configuration, secrets and runtime users (SI-DEPLOY)
 status: approved
-version: "1.7"
+version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-10-31"
-updated: "2026-11-16"
+updated: "2026-11-29"
 safety_class: B
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-16"
-approved_digest: f853eee7fb8ed48cc141e340a2dfa4954c7b15832aebd7dda17de1af6d1ce83c
+approved_on: "2026-11-29"
+approved_digest: 801ff4c01472d1456f91be1fc9e19c494b168cbf42d8a524a94504f0b629db9c
 approval_note: self-approved
 links:
   - target: SR-026
@@ -111,6 +111,7 @@ concerns were spread over ADR-0010 and the deployment guide with no design recor
   or header variable). The two locations that carry the activation token in the path log errors at `crit` only,
   and the activation page sends `Referrer-Policy: no-referrer`. The frontend container logs no access and only
   `crit` errors. No backend access log option is set in the image or in Compose (SR-043 AC 4, SR-033; TASK-206).
+- `U-DEP-SpaHeaders` — `frontend/nginx.conf` and `infra/reverse-proxy/nginx.conf` (TASK-247; CR-009, PRB-097, PRB-098): the SPA document's `Content-Security-Policy` and `Referrer-Policy`, set once in the frontend image and repeated, on the proxy's SPA locations and the activation location (upstream copy hidden there; the activation page sends `no-referrer`) and the upload-refusal location (no upstream copy to hide); the `/api/` location adds none. `infra/tests/test_spa_csp.py` keeps the copies equal and the inline theme script hash current (SR-031 AC 2, AC 4). The policy, the accepted `style-src 'unsafe-inline'` deviation and the font rule are described in [08 cross-cutting concepts](../../design/08-cross-cutting-concepts.md) §8.16; the operator notes are in `infra/DEPLOY.md`.
 - **CR-006 (implemented).** `U-DEP-ProxyLogging`'s `nginx.conf` also sets `client_max_body_size` on `/api/` to the
   attachment maximum plus the multipart allowance (151m), so an upload above nginx's 1 MiB default reaches the
   application, which enforces the exact limit (SR-013 AC 1, AC 6; TASK-135, ADR-0021); an `infra/tests` check
@@ -141,7 +142,7 @@ This record is a summary and traceability anchor. The narrative is
 [05 building blocks](../../design/05-building-blocks.md) (item SI-DEPLOY). Open decisions are in
 [11 risks](../../design/11-risks-and-technical-debt.md): `celery-beat` holds object-store and field-key
 settings it does not use, `db-migrate` holds object-store settings it does not use, and the official reverse-proxy image runs its master as UID 0.
-Governing decisions: [ADR-0010](../../design/adr/0010-deployment-model.md),
+Governing decisions: [ADR-0025](../../design/adr/0025-dicom-viewer-whole-object-client-decode.md) (decision 6, the SPA policy), [ADR-0010](../../design/adr/0010-deployment-model.md),
 [ADR-0011](../../design/adr/0011-security-compliance-approach.md),
 [ADR-0017](../../design/adr/0017-database-roles-and-append-only-audit-log.md),
 [ADR-0018](../../design/adr/0018-field-encryption-key-identifier-and-key-separation.md),
@@ -170,3 +171,4 @@ names the setting; a missing grant makes a statement fail until the next `db-mig
 - 1.5 (2026-11-12) — TASK-214 (CR-005, PRB-041): `U-DEP-RuntimeUsers` names `--no-control-socket` in the backend `CMD`. Content change, so the approval record is cleared and the record returns to review. `in_review`.
 - 1.6 (2026-11-13) — CR-006 Plan stage (Software Architect role): proxy body limit and pool settings marked "CR-006 (planned)"; `implements` SR-013 and SR-026 added. Content change, so the 1.5 approval record is cleared and the record returns to review.
 - 1.7 (2026-11-15) — TASK-225 (QA round 1, MEDIUM 3): the "CR-006 (planned)" marker is removed; the proxy body limit (TASK-135) and the pool settings (TASK-136) are implemented as described. The pool values are stated: code defaults 15, 5, 10, 30 s; deployed (Compose) `API_THREADPOOL_SIZE` 20, `DB_POOL_SIZE` 20, `DB_MAX_OVERFLOW` 20, `DB_POOL_TIMEOUT` 10 s (CR-006 D-24, D-25). Content change on an approved record, so the 1.6 approval record is cleared and the record returns to review.
+- 1.8 (2026-11-29) — TASK-245 (Document Writer): unit `U-DEP-SpaHeaders` added for the SPA Content-Security-Policy and Referrer-Policy and where they are set (TASK-247, CR-009); ADR-0025 added as a governing decision. Content change on an approved record, so the 1.7 approval record is removed. `in_review`. Round 2 (QA of TASK-245): the header locations are stated exactly (activation page `no-referrer`; the upload refusal has no upstream copy).

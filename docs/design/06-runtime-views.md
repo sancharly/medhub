@@ -30,14 +30,113 @@ Diagram: [`../specifications/diagram-seq-appointment-consent.puml`](../specifica
 - Decline deactivates **only** that appointment's grant (Cases A/B/C, SR-036.4): pre-existing manual or other-appointment grants are untouched.
 - Every confirm/decline + grant change is audited (SR-035.10, SR-036.6).
 
-## 6.4 Open and view DICOM via the plugin module (SR-015, SR-016, SR-017, SR-018, SR-026)
+## 6.4 Open and view DICOM via the frontend module (SR-015, SR-016, SR-017, SR-018, SR-026; ADR-0025, ADR-0026)
 
-Diagram: [`../specifications/diagram-seq-dicom-view.puml`](../specifications/diagram-seq-dicom-view.puml)
+Diagram (the same as below): [`../specifications/diagram-seq-dicom-view.puml`](../specifications/diagram-seq-dicom-view.puml)
 
-- The shell shows the viewer nav item only if the module is enabled for one of the user's groups (SR-015.3, SR-016.2); the module loads as a lazy chunk (ADR-0005).
-- The byte request passes `ModuleAccessGuard` (enablement) then `AuthorizationService` (consent) (SR-005, SR-015, SR-017.5); the module obtains bytes only through `AttachmentService` (SR-016.3).
-- Cornerstone3D applies modality/VOI LUT, orders slices, sets default window/level, renders initial image within 10 s (SR-017.3/4, SR-026.3); user interacts via window/level, zoom, pan, slice nav (SR-018).
-- **Error/exception:** not enabled or not authorized → 403, audited; WebGL-incapable browser is out of the supported set (SR-019).
+### 6.4.1 Open a study: action, gate, route, module endpoint, loader, viewport
+
+```plantuml
+@startuml
+skinparam linetype ortho
+actor "Clinician" as U
+participant "AttachmentItem\n(SI-FE-CORE)" as AI
+participant "ModuleRegistry +\nuseMyModules\n(SI-FE-MODREG)" as REG
+participant "ModuleGate" as GATE
+participant "ViewerPage chunk\n(SI-MOD-DICOM-FE)" as VP
+participant "cornerstone.ts\n(adapter)" as AD
+participant "Cornerstone3D loader\n+ decode workers" as CS #lightgray
+participant "API\n/me/modules, /modules/dicom-viewer,\nentry attachments" as API
+
+U -> AI : views the attachments of an entry
+AI -> REG : actions of enabled modules for this attachment
+REG --> AI : "Open in viewer" if enabled and\ncontentType is application/dicom
+U -> GATE : follows /modules/dicom-viewer/entries/{e}/studies/{a}
+GATE -> REG : is "dicom-viewer" in the list?
+alt list never loaded
+  GATE --> U : spinner (error alert if the first load failed)
+else key not in the list
+  GATE --> U : "This module is not available to you"
+else key in the list
+  GATE -> VP : mount (lazy chunk loads now)
+  VP -> API : GET studies/{a} (whole object)
+  VP -> API : GET entry attachments (names the patient)
+  API --> VP : bytes, attachment list
+  VP -> VP : refusalOf(bytes): allow-list, frames complete
+  VP -> AD : showStudy(element, bytes)
+  AD -> CS : fileManager.add(Blob), decode every frame
+  CS --> AD : images, naturalized data set
+  AD --> VP : view state, data set
+  VP --> U : image, identity panel, controls
+end
+@enduml
+```
+
+- The entry point is an attachment action, not a navigation item: the viewer has no `navItem` (ADR-0026). `AttachmentItem` offers "Open in viewer" next to Download for an attachment of content type `application/dicom` when `dicom-viewer` is in the user's module list; Download is always offered (SR-017 AC 11).
+- `ModuleGate` mounts the route, and so loads the viewer chunk and starts its requests, only when the key is in the list. A fetch of the study can be refused by the server independently: `ModuleAccessGuard` (enablement), then `AuthorizationService` (consent), then the audited attachment read (SR-005, SR-015, SR-017 AC 5, SR-023); the module reaches the bytes only through `AttachmentService` (SR-016 AC 3).
+- The viewer takes the study only from `GET /api/v1/modules/dicom-viewer/studies/{attachment_id}` without `frame` (whole object), through `ApiClient`. The patient named next to the image is the one the server returns for that attachment in its entry's list, never one from the URL (SR-017 AC 12; RISK-002).
+- Cornerstone3D applies the modality and VOI LUT and the default window/level; the viewer re-encodes and rescales nothing. The first image is measured against SR-026 AC 3 on a started stack (TASK-246).
+
+### 6.4.2 Switch study, leave the viewer, session end
+
+- The route component is keyed by `entryId/attachmentId`. A new attachment unmounts the previous `Study` (viewport, identity panel, MedHub patient), and the viewport's cleanup calls `purge()` first: it destroys the rendering engine and empties the image cache, the loader's file and data set caches and the metadata cache (patient name and ID included). A new study never shows a trace of the previous one (SR-017 AC 12; RISK-001).
+- The same cleanup runs when the user leaves the route. The inactivity timeout or a 401 unmounts the signed-in tree (section 6.16), so it runs there too. The study and the attachment list are queries with `gcTime: 0`, so their bytes leave the query cache with the viewer.
+- Every study gets new `dicomfile:<n>` ids, and `purge()` bumps a generation counter; a load still in flight when the user leaves finds the counter changed and stops without writing anywhere.
+
+### 6.4.3 A series loads
+
+```plantuml
+@startuml
+skinparam linetype ortho
+participant "Viewport" as VW
+participant "useSeries" as US
+participant "API\n/modules/dicom-viewer" as API
+participant "cornerstone.ts\n(adapter)" as AD
+
+VW -> US : opened object drawn (first image on screen)
+US -> US : candidates = other DICOM attachments\nof the entry, same patient
+loop at most 4 in flight
+  US -> API : GET studies/{id}
+  API --> US : bytes
+  US -> US : read Series Instance UID from the header
+  alt not the opened series
+    US -> US : drop the bytes unread
+  else same series
+    US -> US : refusalOf(bytes)
+    US -> AD : loadObject(bytes), every frame decoded
+    US -> US : orderSlices(all loaded slices)
+    US -> AD : showSlices(ordered ids), opened image kept
+  end
+end
+alt a slice refused or the order cannot be stated
+  US -> VW : onError(SeriesRefusedError)
+  VW -> VW : whole viewer replaced by the refusal
+end
+@enduml
+```
+
+- The series is the other DICOM attachments of the same entry and the same server-named patient. At most four are fetched at a time; their bytes are dropped unread when their Series Instance UID differs from the opened object's. An opened object without a Series Instance UID gets no siblings.
+- Order: position along the normal of Image Orientation (Patient). When a slice lacks position or orientation, orientations differ, or two slices share a position, the order is by Instance Number with a visible notice naming the reasons. When Instance Numbers cannot order the slices either, the series is refused. The opened image stays on screen, with the user's window, zoom and pan, while slices are added (ADR-0025 decision 5; SR-017 AC 3).
+- Every slice is judged like the opened object (allow-list, complete frames, readable identity).
+
+### 6.4.4 Refusal paths
+
+| Cause | What the user sees | Where decided |
+| --- | --- | --- |
+| Module list never loaded | Spinner; an error alert if the first load failed (fail closed) | `ModuleGate` |
+| Module not in the list | "This module is not available to you", link to the profile | `ModuleGate`; server `ModuleAccessGuard` answers 403 audited |
+| 401 | "Your session has ended. Sign in again."; the `me` query is invalidated so `RequireAuth` redirects once | `ViewerPage` |
+| 403, 404, 400 | "You do not have access to this study", "This study was not found", the problem detail | server response |
+| Attachment not in the entry's list | "This study was not found in this entry"; no image | `useMedHubPatient` |
+| Entry list failed temporarily | Image shown; the MedHub patient reads "unknown (could not be checked)" | `IdentityPanel` |
+| Transfer syntax not in the allow-list or none declared | "This study's encoding (UID) cannot be shown here" | `refusalOf`, before the loader |
+| A JPEG-family frame cut short, or a decode failure, or a short image | "The image could not be decoded"; no partial image | `everyFrameComplete`, adapter |
+| No WebGL 2 | "This browser cannot display images" | adapter |
+| Data set not readable | "The identity of this study could not be read"; no image | adapter, `Viewport` |
+| A slice of the series refused, or an order that cannot be stated | The series message naming the file; no image with a hole in it | `useSeries`, `orderSlices` |
+| Lazy chunk fails to load | Retry, then reload, inside the shell (section 8.15) | `lazyRoute` |
+
+Every refusal offers a way back (the patient's entries, history, or the profile); the Download link stays on the entry. A lossy study is refused in-app (a RISK-003 control: a lossy object is never shown as if it were the acquired image); Download staying available limits the information delay (RISK-007).
 
 ## 6.5 Account creation, activation and lifecycle (SR-032, SR-033, SR-034)
 

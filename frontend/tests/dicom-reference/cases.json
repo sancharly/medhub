@@ -1,0 +1,2696 @@
+{
+  "size": 128,
+  "tolerance": 1,
+  "cases": [
+    {
+      "id": "ct-evle",
+      "file": "ct-evle.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME2",
+      "signed": true,
+      "bitsStored": 16,
+      "rescale": [1, -1024],
+      "window": [40, 400],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": -100,
+          "modality": -1124,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 524,
+          "modality": -500,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 874,
+          "modality": -150,
+          "grey": 6.39
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 964,
+          "modality": -60,
+          "grey": 63.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 0,
+          "grey": 102.26
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1064,
+          "modality": 40,
+          "grey": 127.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1124,
+          "modality": 100,
+          "grey": 166.17
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 1224,
+          "modality": 200,
+          "grey": 230.08
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 1259,
+          "modality": 235,
+          "grey": 252.44
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 1324,
+          "modality": 300,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 1824,
+          "modality": 800,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2024,
+          "modality": 1000,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "ct-sv1",
+      "file": "ct-sv1.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": true,
+      "bitsStored": 16,
+      "rescale": [1, -1024],
+      "window": [40, 400],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": -100,
+          "modality": -1124,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 524,
+          "modality": -500,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 874,
+          "modality": -150,
+          "grey": 6.39
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 964,
+          "modality": -60,
+          "grey": 63.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 0,
+          "grey": 102.26
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1064,
+          "modality": 40,
+          "grey": 127.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1124,
+          "modality": 100,
+          "grey": 166.17
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 1224,
+          "modality": 200,
+          "grey": 230.08
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 1259,
+          "modality": 235,
+          "grey": 252.44
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 1324,
+          "modality": 300,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 1824,
+          "modality": 800,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2024,
+          "modality": 1000,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "ct-jls",
+      "file": "ct-jls.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.4.80",
+      "photometric": "MONOCHROME2",
+      "signed": true,
+      "bitsStored": 16,
+      "rescale": [1, -1024],
+      "window": [40, 400],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": -100,
+          "modality": -1124,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 524,
+          "modality": -500,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 874,
+          "modality": -150,
+          "grey": 6.39
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 964,
+          "modality": -60,
+          "grey": 63.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 0,
+          "grey": 102.26
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1064,
+          "modality": 40,
+          "grey": 127.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1124,
+          "modality": 100,
+          "grey": 166.17
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 1224,
+          "modality": 200,
+          "grey": 230.08
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 1259,
+          "modality": 235,
+          "grey": 252.44
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 1324,
+          "modality": 300,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 1824,
+          "modality": 800,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2024,
+          "modality": 1000,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "ct-j2k",
+      "file": "ct-j2k.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.4.90",
+      "photometric": "MONOCHROME2",
+      "signed": true,
+      "bitsStored": 16,
+      "rescale": [1, -1024],
+      "window": [40, 400],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": -100,
+          "modality": -1124,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 524,
+          "modality": -500,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 874,
+          "modality": -150,
+          "grey": 6.39
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 964,
+          "modality": -60,
+          "grey": 63.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 0,
+          "grey": 102.26
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1064,
+          "modality": 40,
+          "grey": 127.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1124,
+          "modality": 100,
+          "grey": 166.17
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 1224,
+          "modality": 200,
+          "grey": 230.08
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 1259,
+          "modality": 235,
+          "grey": 252.44
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 1324,
+          "modality": 300,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 1824,
+          "modality": 800,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2024,
+          "modality": 1000,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "ct-p14",
+      "file": "ct-p14.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.4.57",
+      "photometric": "MONOCHROME2",
+      "signed": true,
+      "bitsStored": 16,
+      "rescale": [1, -1024],
+      "window": [40, 400],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": -100,
+          "modality": -1124,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 524,
+          "modality": -500,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 874,
+          "modality": -150,
+          "grey": 6.39
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 964,
+          "modality": -60,
+          "grey": 63.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 0,
+          "grey": 102.26
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1064,
+          "modality": 40,
+          "grey": 127.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1124,
+          "modality": 100,
+          "grey": 166.17
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 1224,
+          "modality": 200,
+          "grey": 230.08
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 1259,
+          "modality": 235,
+          "grey": 252.44
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 1324,
+          "modality": 300,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 1824,
+          "modality": 800,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2024,
+          "modality": 1000,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "mr-evle",
+      "file": "mr-evle.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 100,
+          "modality": 100,
+          "grey": 21.27
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 300,
+          "modality": 300,
+          "grey": 63.8
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 600,
+          "modality": 600,
+          "grey": 127.61
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 212.68
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1200,
+          "modality": 1200,
+          "grey": 255.0
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 2000,
+          "modality": 2000,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2500,
+          "modality": 2500,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 3000,
+          "modality": 3000,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3500,
+          "modality": 3500,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 4000,
+          "modality": 4000,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "mr-sv1",
+      "file": "mr-sv1.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 100,
+          "modality": 100,
+          "grey": 21.27
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 300,
+          "modality": 300,
+          "grey": 63.8
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 600,
+          "modality": 600,
+          "grey": 127.61
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 212.68
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1200,
+          "modality": 1200,
+          "grey": 255.0
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 2000,
+          "modality": 2000,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2500,
+          "modality": 2500,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 3000,
+          "modality": 3000,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3500,
+          "modality": 3500,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 4000,
+          "modality": 4000,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "mr-jls",
+      "file": "mr-jls.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.80",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 100,
+          "modality": 100,
+          "grey": 21.27
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 300,
+          "modality": 300,
+          "grey": 63.8
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 600,
+          "modality": 600,
+          "grey": 127.61
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 212.68
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1200,
+          "modality": 1200,
+          "grey": 255.0
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 2000,
+          "modality": 2000,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2500,
+          "modality": 2500,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 3000,
+          "modality": 3000,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3500,
+          "modality": 3500,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 4000,
+          "modality": 4000,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "mr-j2k",
+      "file": "mr-j2k.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.90",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 100,
+          "modality": 100,
+          "grey": 21.27
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 300,
+          "modality": 300,
+          "grey": 63.8
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 600,
+          "modality": 600,
+          "grey": 127.61
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 212.68
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1200,
+          "modality": 1200,
+          "grey": 255.0
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 2000,
+          "modality": 2000,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2500,
+          "modality": 2500,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 3000,
+          "modality": 3000,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3500,
+          "modality": 3500,
+          "grey": 255.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 4000,
+          "modality": 4000,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "dx-evle",
+      "file": "dx-evle.dcm",
+      "modality": "DX",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME1",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [2048, 3000],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 328,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 614,
+          "grey": 249.39
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 1024,
+          "grey": 214.53
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 1433,
+          "grey": 179.75
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 1843,
+          "grey": 144.89
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 2252,
+          "grey": 110.11
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 2866,
+          "grey": 57.9
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 3481,
+          "grey": 5.61
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 3890,
+          "grey": 0.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 0.0
+        }
+      ]
+    },
+    {
+      "id": "dx-sv1",
+      "file": "dx-sv1.dcm",
+      "modality": "DX",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME1",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [2048, 3000],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 328,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 614,
+          "grey": 249.39
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 1024,
+          "grey": 214.53
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 1433,
+          "grey": 179.75
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 1843,
+          "grey": 144.89
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 2252,
+          "grey": 110.11
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 2866,
+          "grey": 57.9
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 3481,
+          "grey": 5.61
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 3890,
+          "grey": 0.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 0.0
+        }
+      ]
+    },
+    {
+      "id": "dx-jls",
+      "file": "dx-jls.dcm",
+      "modality": "DX",
+      "transferSyntax": "1.2.840.10008.1.2.4.80",
+      "photometric": "MONOCHROME1",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [2048, 3000],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 328,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 614,
+          "grey": 249.39
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 1024,
+          "grey": 214.53
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 1433,
+          "grey": 179.75
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 1843,
+          "grey": 144.89
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 2252,
+          "grey": 110.11
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 2866,
+          "grey": 57.9
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 3481,
+          "grey": 5.61
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 3890,
+          "grey": 0.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 0.0
+        }
+      ]
+    },
+    {
+      "id": "dx-j2k",
+      "file": "dx-j2k.dcm",
+      "modality": "DX",
+      "transferSyntax": "1.2.840.10008.1.2.4.90",
+      "photometric": "MONOCHROME1",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [2048, 3000],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 255.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 255.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 328,
+          "grey": 255.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 614,
+          "grey": 249.39
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 1024,
+          "grey": 214.53
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 1433,
+          "grey": 179.75
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 1843,
+          "grey": 144.89
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 2252,
+          "grey": 110.11
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 2866,
+          "grey": 57.9
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 3481,
+          "grey": 5.61
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 3890,
+          "grey": 0.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 4095,
+          "grey": 0.0
+        }
+      ]
+    },
+    {
+      "id": "cr-evle",
+      "file": "cr-evle.dcm",
+      "modality": "CR",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 10,
+      "rescale": null,
+      "window": [512, 800],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 20,
+          "modality": 20,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 0.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 153,
+          "modality": 153,
+          "grey": 13.09
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 256,
+          "modality": 256,
+          "grey": 45.96
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 358,
+          "modality": 358,
+          "grey": 78.51
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 460,
+          "modality": 460,
+          "grey": 111.06
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 563,
+          "modality": 563,
+          "grey": 143.94
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 716,
+          "modality": 716,
+          "grey": 192.77
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 870,
+          "modality": 870,
+          "grey": 241.91
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 972,
+          "modality": 972,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 1023,
+          "modality": 1023,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "cr-sv1",
+      "file": "cr-sv1.dcm",
+      "modality": "CR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 10,
+      "rescale": null,
+      "window": [512, 800],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 20,
+          "modality": 20,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 0.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 153,
+          "modality": 153,
+          "grey": 13.09
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 256,
+          "modality": 256,
+          "grey": 45.96
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 358,
+          "modality": 358,
+          "grey": 78.51
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 460,
+          "modality": 460,
+          "grey": 111.06
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 563,
+          "modality": 563,
+          "grey": 143.94
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 716,
+          "modality": 716,
+          "grey": 192.77
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 870,
+          "modality": 870,
+          "grey": 241.91
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 972,
+          "modality": 972,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 1023,
+          "modality": 1023,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "cr-jls",
+      "file": "cr-jls.dcm",
+      "modality": "CR",
+      "transferSyntax": "1.2.840.10008.1.2.4.80",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 10,
+      "rescale": null,
+      "window": [512, 800],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 20,
+          "modality": 20,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 0.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 153,
+          "modality": 153,
+          "grey": 13.09
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 256,
+          "modality": 256,
+          "grey": 45.96
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 358,
+          "modality": 358,
+          "grey": 78.51
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 460,
+          "modality": 460,
+          "grey": 111.06
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 563,
+          "modality": 563,
+          "grey": 143.94
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 716,
+          "modality": 716,
+          "grey": 192.77
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 870,
+          "modality": 870,
+          "grey": 241.91
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 972,
+          "modality": 972,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 1023,
+          "modality": 1023,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "cr-j2k",
+      "file": "cr-j2k.dcm",
+      "modality": "CR",
+      "transferSyntax": "1.2.840.10008.1.2.4.90",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 10,
+      "rescale": null,
+      "window": [512, 800],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": null,
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 20,
+          "modality": 20,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 82,
+          "modality": 82,
+          "grey": 0.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 153,
+          "modality": 153,
+          "grey": 13.09
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 256,
+          "modality": 256,
+          "grey": 45.96
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 358,
+          "modality": 358,
+          "grey": 78.51
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 460,
+          "modality": 460,
+          "grey": 111.06
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 563,
+          "modality": 563,
+          "grey": 143.94
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 716,
+          "modality": 716,
+          "grey": 192.77
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 870,
+          "modality": 870,
+          "grey": 241.91
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 972,
+          "modality": 972,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 1023,
+          "modality": 1023,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "baseline-refusal",
+      "file": "baseline-refusal.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.50",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "refused",
+      "compare": false,
+      "issue": null,
+      "note": "JPEG Baseline: lossy, not on the allow-list; refused before decode",
+      "points": []
+    },
+    {
+      "id": "s757-full-declared-sv1",
+      "file": "s757-full-declared-sv1.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 16,
+      "rescale": null,
+      "window": [32768, 65535],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "757",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 3.89
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 5000,
+          "modality": 5000,
+          "grey": 19.45
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 10000,
+          "modality": 10000,
+          "grey": 38.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 15000,
+          "modality": 15000,
+          "grey": 58.36
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 20000,
+          "modality": 20000,
+          "grey": 77.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 25000,
+          "modality": 25000,
+          "grey": 97.28
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 30000,
+          "modality": 30000,
+          "grey": 116.73
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 40000,
+          "modality": 40000,
+          "grey": 155.64
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 50000,
+          "modality": 50000,
+          "grey": 194.55
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 60000,
+          "modality": 60000,
+          "grey": 233.46
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 65535,
+          "modality": 65535,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "s757-full-nowindow-sv1",
+      "file": "s757-full-nowindow-sv1.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 16,
+      "rescale": null,
+      "window": null,
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "757",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 3.89
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 5000,
+          "modality": 5000,
+          "grey": 19.46
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 10000,
+          "modality": 10000,
+          "grey": 38.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 15000,
+          "modality": 15000,
+          "grey": 58.37
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 20000,
+          "modality": 20000,
+          "grey": 77.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 25000,
+          "modality": 25000,
+          "grey": 97.28
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 30000,
+          "modality": 30000,
+          "grey": 116.73
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 40000,
+          "modality": 40000,
+          "grey": 155.64
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 50000,
+          "modality": 50000,
+          "grey": 194.55
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 60000,
+          "modality": 60000,
+          "grey": 233.46
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 65535,
+          "modality": 65535,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "s757-full-nowindow-evle",
+      "file": "s757-full-nowindow-evle.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 16,
+      "rescale": null,
+      "window": null,
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "757",
+      "note": "control: same image, uncompressed",
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 1000,
+          "modality": 1000,
+          "grey": 3.89
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 5000,
+          "modality": 5000,
+          "grey": 19.46
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 10000,
+          "modality": 10000,
+          "grey": 38.91
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 15000,
+          "modality": 15000,
+          "grey": 58.37
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 20000,
+          "modality": 20000,
+          "grey": 77.82
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 25000,
+          "modality": 25000,
+          "grey": 97.28
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 30000,
+          "modality": 30000,
+          "grey": 116.73
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 40000,
+          "modality": 40000,
+          "grey": 155.64
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 50000,
+          "modality": 50000,
+          "grey": 194.55
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 60000,
+          "modality": 60000,
+          "grey": 233.46
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 65535,
+          "modality": 65535,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "s757-narrow-declared-sv1",
+      "file": "s757-narrow-declared-sv1.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 16,
+      "rescale": null,
+      "window": [2050, 120],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "757",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 2000,
+          "modality": 2000,
+          "grey": 21.43
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 2009,
+          "modality": 2009,
+          "grey": 40.71
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 2018,
+          "modality": 2018,
+          "grey": 60.0
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 2027,
+          "modality": 2027,
+          "grey": 79.29
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 2036,
+          "modality": 2036,
+          "grey": 98.57
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 2045,
+          "modality": 2045,
+          "grey": 117.86
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 2054,
+          "modality": 2054,
+          "grey": 137.14
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2063,
+          "modality": 2063,
+          "grey": 156.43
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2072,
+          "modality": 2072,
+          "grey": 175.71
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 2081,
+          "modality": 2081,
+          "grey": 195.0
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 2090,
+          "modality": 2090,
+          "grey": 214.29
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2099,
+          "modality": 2099,
+          "grey": 233.57
+        }
+      ]
+    },
+    {
+      "id": "s757-narrow-nowindow-sv1",
+      "file": "s757-narrow-nowindow-sv1.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 16,
+      "rescale": null,
+      "window": null,
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "757",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 2000,
+          "modality": 2000,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 2009,
+          "modality": 2009,
+          "grey": 22.95
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 2018,
+          "modality": 2018,
+          "grey": 45.9
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 2027,
+          "modality": 2027,
+          "grey": 68.85
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 2036,
+          "modality": 2036,
+          "grey": 91.8
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 2045,
+          "modality": 2045,
+          "grey": 114.75
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 2054,
+          "modality": 2054,
+          "grey": 137.7
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2063,
+          "modality": 2063,
+          "grey": 160.65
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2072,
+          "modality": 2072,
+          "grey": 183.6
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 2081,
+          "modality": 2081,
+          "grey": 206.55
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 2090,
+          "modality": 2090,
+          "grey": 229.5
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 2099,
+          "modality": 2099,
+          "grey": 252.45
+        }
+      ]
+    },
+    {
+      "id": "s1925-slope0p5-evle",
+      "file": "s1925-slope0p5-evle.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": [0.5, -100],
+      "window": [900, 1800],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "1925",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": -100.0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": -59.0,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 64.0,
+          "grey": 9.07
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 207.0,
+          "grey": 29.34
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 412.0,
+          "grey": 58.4
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 616.5,
+          "grey": 87.39
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 821.5,
+          "grey": 116.44
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 1026.0,
+          "grey": 145.43
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 1333.0,
+          "grey": 188.95
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 1640.5,
+          "grey": 232.53
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 1845.0,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 1947.5,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "s1925-slope0p5-sv1",
+      "file": "s1925-slope0p5-sv1.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": [0.5, -100],
+      "window": [900, 1800],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "1925",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": -100.0,
+          "grey": 0.0
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": -59.0,
+          "grey": 0.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 64.0,
+          "grey": 9.07
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 207.0,
+          "grey": 29.34
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 412.0,
+          "grey": 58.4
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 616.5,
+          "grey": 87.39
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 821.5,
+          "grey": 116.44
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 1026.0,
+          "grey": 145.43
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 1333.0,
+          "grey": 188.95
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 1640.5,
+          "grey": 232.53
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 1845.0,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 1947.5,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "s1925-slope0p25-evle",
+      "file": "s1925-slope0p25-evle.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.1",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": [0.25, 50],
+      "window": [500, 1000],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "1925",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 50.0,
+          "grey": 12.76
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": 70.5,
+          "grey": 18.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 132.0,
+          "grey": 33.69
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 203.5,
+          "grey": 51.94
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 306.0,
+          "grey": 78.11
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 408.25,
+          "grey": 104.21
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 510.75,
+          "grey": 130.37
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 613.0,
+          "grey": 156.47
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 766.5,
+          "grey": 195.65
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 920.25,
+          "grey": 234.9
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 1022.5,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 1073.75,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "s1925-slope0p25-sv1",
+      "file": "s1925-slope0p25-sv1.dcm",
+      "modality": "CT",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": [0.25, 50],
+      "window": [500, 1000],
+      "expectedOutcome": "rendered",
+      "compare": true,
+      "issue": "1925",
+      "note": null,
+      "points": [
+        {
+          "x": 14,
+          "y": 46,
+          "stored": 0,
+          "modality": 50.0,
+          "grey": 12.76
+        },
+        {
+          "x": 34,
+          "y": 46,
+          "stored": 82,
+          "modality": 70.5,
+          "grey": 18.0
+        },
+        {
+          "x": 54,
+          "y": 46,
+          "stored": 328,
+          "modality": 132.0,
+          "grey": 33.69
+        },
+        {
+          "x": 74,
+          "y": 46,
+          "stored": 614,
+          "modality": 203.5,
+          "grey": 51.94
+        },
+        {
+          "x": 94,
+          "y": 46,
+          "stored": 1024,
+          "modality": 306.0,
+          "grey": 78.11
+        },
+        {
+          "x": 114,
+          "y": 46,
+          "stored": 1433,
+          "modality": 408.25,
+          "grey": 104.21
+        },
+        {
+          "x": 14,
+          "y": 70,
+          "stored": 1843,
+          "modality": 510.75,
+          "grey": 130.37
+        },
+        {
+          "x": 34,
+          "y": 70,
+          "stored": 2252,
+          "modality": 613.0,
+          "grey": 156.47
+        },
+        {
+          "x": 54,
+          "y": 70,
+          "stored": 2866,
+          "modality": 766.5,
+          "grey": 195.65
+        },
+        {
+          "x": 74,
+          "y": 70,
+          "stored": 3481,
+          "modality": 920.25,
+          "grey": 234.9
+        },
+        {
+          "x": 94,
+          "y": 70,
+          "stored": 3890,
+          "modality": 1022.5,
+          "grey": 255.0
+        },
+        {
+          "x": 114,
+          "y": 70,
+          "stored": 4095,
+          "modality": 1073.75,
+          "grey": 255.0
+        }
+      ]
+    },
+    {
+      "id": "damaged-sv1",
+      "file": "damaged-sv1.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.70",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "rendered",
+      "compare": false,
+      "issue": null,
+      "note": "RISK-003 stated residual: displayed with local errors, no message",
+      "points": []
+    },
+    {
+      "id": "damaged-jls",
+      "file": "damaged-jls.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.80",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "refused",
+      "compare": false,
+      "issue": null,
+      "note": "the decoder reports a structural error: refused, the safe outcome",
+      "points": []
+    },
+    {
+      "id": "damaged-j2k",
+      "file": "damaged-j2k.dcm",
+      "modality": "MR",
+      "transferSyntax": "1.2.840.10008.1.2.4.90",
+      "photometric": "MONOCHROME2",
+      "signed": false,
+      "bitsStored": 12,
+      "rescale": null,
+      "window": [600, 1200],
+      "expectedOutcome": "rendered",
+      "compare": false,
+      "issue": null,
+      "note": "RISK-003 stated residual: displayed with local errors, no message",
+      "points": []
+    }
+  ]
+}

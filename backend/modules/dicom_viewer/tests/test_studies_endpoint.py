@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
+import pytest
 from dicom_viewer.manifest import DICOMViewerManifest
 from dicom_viewer.router import build_router
 from fastapi import FastAPI
@@ -13,9 +15,12 @@ from fastapi.testclient import TestClient
 from app.api.deps import get_current_user, get_platform_services
 from app.api.errors import AuthorizationError, register_error_handlers
 from app.audit.actions import AuditAction
+from app.audit.service import AuditService
 from app.db.models.account import Account, AccountStatus, UserType
 from app.db.models.audit import AuditOutcome
+from app.db.repositories.session import get_db
 from app.modules.platform_services import PlatformServices
+from app.modules.router_registry import RouterRegistry
 
 
 def _make_account(user_type: UserType = UserType.DOCTOR) -> Account:
@@ -173,6 +178,77 @@ class TestDICOMStudiesEndpoint:
             attachment_id = uuid.uuid4()
             resp = client.get(f"/studies-test/studies/{attachment_id}")
         assert resp.status_code == 200
+
+
+def _fake_db() -> Iterator[MagicMock]:
+    yield MagicMock()
+
+
+class TestModuleGateOnStudiesRoute:
+    """SR-017 AC 5 with SR-015 AC 4: the real ModuleAccessGuard and the real mount path."""
+
+    @staticmethod
+    def _gated_app() -> tuple[FastAPI, MagicMock]:
+        app = FastAPI()
+        register_error_handlers(app)
+        attachments = MagicMock()
+        attachments.open.return_value = (b"DICOM_DATA", "application/dicom", "t.dcm")
+        services = PlatformServices(
+            authorization=MagicMock(),
+            clinical=MagicMock(),
+            attachments=attachments,
+            audit=MagicMock(),
+        )
+        DICOMViewerManifest().register(RouterRegistry(app), services)
+        app.dependency_overrides[get_current_user] = _make_account
+        app.dependency_overrides[get_platform_services] = lambda: services
+        app.dependency_overrides[get_db] = _fake_db
+        return app, attachments
+
+    @pytest.mark.parametrize("enabled_keys", [[], ["some-other-module"]])
+    def test_module_disabled_for_every_group_returns_403_and_no_bytes(
+        self, enabled_keys: list[str]
+    ) -> None:
+        app, attachments = self._gated_app()
+        with (
+            patch.object(AuditService, "record") as record,
+            patch(
+                "app.db.repositories.group_repo.GroupRepository.memberships_for_account",
+                return_value=[MagicMock(group_id=uuid.uuid4())],
+            ),
+            patch(
+                "app.db.repositories.module_repo.ModuleRepository.enabled_module_keys_for_groups",
+                return_value=enabled_keys,
+            ),
+        ):
+            resp = TestClient(app, raise_server_exceptions=False).get(
+                f"/api/v1/modules/dicom-viewer/studies/{uuid.uuid4()}"
+            )
+        assert resp.status_code == 403
+        assert b"DICOM_DATA" not in resp.content
+        attachments.open.assert_not_called()
+        record.assert_called_once()
+        assert record.call_args.kwargs["action"] == AuditAction.AUTHZ_DENIED
+
+    def test_module_enabled_for_a_group_returns_the_bytes(self) -> None:
+        app, attachments = self._gated_app()
+        with (
+            patch.object(AuditService, "record"),
+            patch(
+                "app.db.repositories.group_repo.GroupRepository.memberships_for_account",
+                return_value=[MagicMock(group_id=uuid.uuid4())],
+            ),
+            patch(
+                "app.db.repositories.module_repo.ModuleRepository.enabled_module_keys_for_groups",
+                return_value=["dicom-viewer"],
+            ),
+        ):
+            resp = TestClient(app, raise_server_exceptions=False).get(
+                f"/api/v1/modules/dicom-viewer/studies/{uuid.uuid4()}"
+            )
+        assert resp.status_code == 200
+        assert resp.content == b"DICOM_DATA"
+        attachments.open.assert_called_once()
 
 
 class TestSubstitutedDicomObject:
