@@ -3,7 +3,7 @@ id: "TASK-247"
 type: task
 title: "Set a Content-Security-Policy and a Referrer-Policy on the SPA document"
 status: approved
-version: "1.6"
+version: "1.8"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
 updated: "2026-11-29"
@@ -126,7 +126,7 @@ object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   separately drop `proxy_hide_header Referrer-Policy` from the proxy `location /` → the drift test fails
   (and, on a started stack, the smoke check sees two headers); restore → they pass.
 - Started stack (`infra/` Compose, images built from the working tree, throwaway secrets): smoke test
-  0 failed; in Chromium, Firefox and WebKit, sign in, open a clinical entry, upload and download an
+  0 failed; in Chromium, Firefox and WebKit (WebKit: TASK-246), sign in, open a clinical entry, upload and download an
   attachment, the activation page, and open a CT (Explicit VR LE), a JPEG-LS Lossless and a JPEG 2000
   Lossless study in the viewer (needs TASK-102): each works and the console shows no CSP violation.
 - Frontend unchanged, but `npm run build` on Node 24.22.2 (H-7) to take the hash from `dist/index.html`.
@@ -321,3 +321,6 @@ Verification run (round 2):
 - 1.4 (2026-11-28) — QA review round 1: CHANGES REQUESTED (QA-R1-1 HIGH Prettier in the new test lines; QA-R1-2, QA-R1-3 MEDIUM; QA-R1-4 to QA-R1-6 LOW). `in_review` → `draft`.
 - 1.5 (2026-11-29) — Round 2: QA-R1-1, QA-R1-2, QA-R1-3, QA-R1-5, QA-R1-6 addressed; WebKit moved to TASK-246. `in_review`.
 - 1.6 (2026-11-29) — QA review round 2 (QA Engineer role): APPROVED; acceptance criteria ticked; QA-R1-4 and the RISK-001 cell carried to TASK-246 with QA-R2-1 to QA-R2-3 (LOW). `in_review` → `approved`.
+- 1.7 (2026-11-29) — TASK-246 carried item QA-R2-3: the Verification section says "(WebKit: TASK-246)". Plan text only (acceptance
+  criteria unchanged). Content change to an approved record, so `in_review`; QA approves.
+- 1.8 (2026-11-29) — QA review of TASK-246 (round 2): `approved` (status only; content unchanged).

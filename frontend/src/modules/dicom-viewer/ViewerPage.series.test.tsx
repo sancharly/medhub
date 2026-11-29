@@ -17,6 +17,7 @@ import {
 } from "./cornerstone";
 import { DecodeError, IdentityUnreadableError } from "./errors";
 import { identityDicomBytes } from "./testFixtures";
+import { queryKeys } from "../../api/queryKeys";
 import { viewState } from "./testViewState";
 import ViewerPage from "./ViewerPage";
 
@@ -133,7 +134,8 @@ function serveStudy(id: string, bytes: ArrayBuffer) {
 
 function renderPage(attachmentId = "a3") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const result = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/modules/dicom-viewer/entries/e1/studies/${attachmentId}`]}>
         <Routes>
@@ -145,6 +147,7 @@ function renderPage(attachmentId = "a3") {
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...result, invalidate };
 }
 
 /** A five-slice series of attachments `a1` to `a5` (slice n is attachment `an`), opened at `a3`. */
@@ -426,7 +429,7 @@ describe("fail closed (TC-020.9, RISK-003)", () => {
   async function refused(message: string | RegExp) {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "DICOM image" })).not.toBeInTheDocument();
-    expect(purge).toHaveBeenCalled();
+    await waitFor(() => expect(purge).toHaveBeenCalled());
   }
 
   it("refuses the whole series when a slice of it cannot be decoded (a truncated slice)", async () => {
@@ -491,6 +494,21 @@ describe("fail closed (TC-020.9, RISK-003)", () => {
       await refused(message);
     }
   );
+
+  it("sends a slice fetch answering 401 to the sign-in path, by invalidating the me query (QA-R2-1 of TASK-243)", async () => {
+    fiveSlices();
+    server.use(
+      http.get(STUDY_URL("a4"), () =>
+        HttpResponse.json(
+          { type: "/errors/unauthenticated", title: "Unauthenticated", status: 401 },
+          { status: 401, headers: { "Content-Type": "application/problem+json" } }
+        )
+      )
+    );
+    const { invalidate } = renderPage("a3");
+    await refused("Your session has ended. Sign in again.");
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me }));
+  });
 
   it("names the slice, not the opened image or the user's access, whatever the slice's problem body says (QA-R1-5)", async () => {
     fiveSlices();

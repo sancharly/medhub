@@ -136,7 +136,7 @@ end
 | A slice of the series refused, or an order that cannot be stated | The series message naming the file; no image with a hole in it | `useSeries`, `orderSlices` |
 | Lazy chunk fails to load | Retry, then reload, inside the shell (section 8.15) | `lazyRoute` |
 
-Every refusal offers a way back (the patient's entries, history, or the profile); the Download link stays on the entry. A lossy study is refused in-app (a RISK-003 control: no lossy image without an indicator); Download staying available limits the information delay (RISK-007).
+Every refusal offers a way back (the patient's entries, history, or the profile); the Download link stays on the entry. A lossy study is refused in-app (a RISK-003 control: a lossy object is never shown as if it were the acquired image); Download staying available limits the information delay (RISK-007).
 
 ## 6.5 Account creation, activation and lifecycle (SR-032, SR-033, SR-034)
 

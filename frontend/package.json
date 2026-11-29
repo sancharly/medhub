@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node scripts/check-bundle-budget.mjs --clean",
+    "build": "tsc && vite build && node scripts/check-bundle-budget.mjs --clean && node tests/dicom-reference/check-dist.mjs dist",
     "check:budget": "node scripts/check-bundle-budget.mjs",
     "lint": "eslint src scripts --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write src tests",
@@ -32,6 +32,7 @@
     "react-router-dom": "^7.18.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",

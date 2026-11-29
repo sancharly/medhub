@@ -3,10 +3,10 @@ id: "TS-021"
 type: test-specification
 title: "DICOM viewer controls and viewport state verification (frontend)"
 status: approved
-version: "1.1"
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-11-27"
-updated: "2026-11-28"
+updated: "2026-11-29"
 links:
   - target: "SR-018"
     relation: verifies
@@ -22,14 +22,15 @@ tags: ["level:unit", "level:system", "class:B", "issue:29", "phase:8-frontend-mo
 Software requirements covered, as built by TASK-103: SR-018 AC 1 (window level and contrast), AC 2 (zoom), AC 3 (pan)
 and AC 4 (slice navigation; the index shown is the slice rendered); and the viewport-state part of SR-017 AC 12 (no
 window and level, zoom, pan or slice index of a previously opened study is shown; a study starts from its own initial
-state). SR-018 AC 5 (the same behaviour in the supported browsers) is not covered here: its browser evidence is
-TASK-246. Risks controlled: RISK-003 (the controls cannot misrepresent the image: the slice, the window and the zoom
+state). SR-018 AC 5 (the same behaviour in the supported browsers) is covered by TC-021.7 (TASK-246: Chromium, Firefox and
+WebKit through Playwright; Safari and Edge by a manual protocol, pending), and the slice index on the rendered pixels
+of AC 4 by TC-021.6 (TASK-246). Risks controlled: RISK-003 (the controls cannot misrepresent the image: the slice, the window and the zoom
 on screen are read from the viewport after it rendered, a Reset is always visible, no rotate, flip or invert tool) and
 RISK-010 (SOUP-043 reviewed). Software item under test: SI-MOD-DICOM-FE `U-DICOMFE-Controls` (ADD-022), in
 `frontend/src/modules/dicom-viewer/` (`cornerstone.ts`, `tools.ts`, `ViewerControls.tsx`, `ViewerStatus.tsx`,
 `Viewport.tsx`). Levels: unit (TC-021.1 to TC-021.5; the adapter is mocked in the component tests, and
 `cornerstone.realTools.test.ts` runs the real `@cornerstonejs/tools`) and system (the started-stack browser run in
-"Verification results"; the per-browser and reference-image cases are added by TASK-246).
+"Verification results"; TC-021.6 and TC-021.7 are the per-browser cases of TASK-246).
 
 ## Preconditions and environment
 
@@ -63,6 +64,8 @@ loader's own reader requires).
 | TC-021.3 | SR-018 AC 1 to AC 4; RISK-003 | `ViewerControls.test.tsx`: `has no slice controls for a one-image stack`, `resets with the Reset button`, `has no rotate, flip, invert or measurement control`; `cornerstone.test.ts`: `restores the default window, zoom and pan with Reset` | A one-image stack shows no previous, next or slider, and a Reset button, the window, the zoom and "Slice 1 of 1" stay; Reset calls the viewport's property reset (the default window of the displayed object) and camera reset (fitted zoom, centered pan); there is no rotate, flip, invert or measurement control or tool | Every listed test passes |
 | TC-021.4 | SR-017 AC 12 (viewport state: window and level, zoom, pan, slice index) | `ViewerPage.test.tsx`: `shows no window, zoom, pan tool or slice of study A once study B is opened, then B's own`; `cornerstone.test.ts`: `forgets the state of a study at the purge, so the next study starts from its own`; `ViewerPage.test.tsx`: `shows no status of the previous bytes when the same viewport gets new bytes`, `ignores other keys, and unsubscribes and purges on unmount` | After study A is changed (window 123 / -45, zoom 3, slice 7 of 9, the pan tool selected) and study B is opened, no status and no control of A is shown while B has rendered nothing; B then shows its own 400 / 40, 1.00x, "1 of 1", the window/level tool selected; the adapter forgets the state at the purge, ignores the render events of the old element and gives a new subscriber nothing until the new viewport renders | Every listed test passes. Negative control (2026-11-27): not clearing the adapter's latest state at the purge fails the adapter case. The page case is covered twice over (the study component is keyed by the attachment and unmounts while the next study loads, and the viewport clears its state when its bytes change): removing both the `key` and the `setState(null)` leaves it passing and fails only the older `carries no error of the previous study` case of TS-020, so the page case does not by itself prove either layer; the new-bytes case (a viewport that is not remounted) fails without `setState(null)` |
 | TC-021.5 | SR-017 AC 11 (no request after the study is loaded; SR-016 AC 3 is verified by TS-020) | `ViewerControls.test.tsx`: `sends no request from any control`; `ViewerPage.test.tsx`: `requests only GET .../modules/dicom-viewer/studies/<id>, without frame, and shows the viewport` | MSW records no request while every enabled control is clicked and the slider is moved; the only request of a viewer session is the one module endpoint | The recorded list is empty for the controls and equals the one request for the page |
+| TC-021.6 | SR-018 AC 4 (the index shown is the slice drawn, read on the rendered pixels); SR-017 AC 3, AC 12 (per slice); RISK-003 | `frontend/tests/e2e/series.pw.ts`: `20-slice series: slice index, marker and identity on the rendered pixels (TC-021.6)` (verify build; Chromium, Firefox, WebKit) and `ct150 uploaded shuffled: order, per-slice markers and identity on all 150 slices (TC-021.6, QA-R1-7 of TASK-243)` (production build; the same three); objects from `frontend/tests/dicom-reference/generate.py series` (`series20` committed under `fixtures/`; the 150-slice 512 x 512 CT generated for the run) | One CT slice per object, uploaded through the API in a random order with Instance Numbers not in position order; slice `i` (position `5 (i - 1)` mm) carries `i` as eight bright or dark cells (bits, most significant first) and a Laterality that is L for odd `i`, R for even. With Home then Page Down, for every `i` from 1 to `n`: the image state reads "Slice i of n", the eight cells read from the viewer canvas decode to `i`, and the identity panel's Laterality follows the slice drawn. No notice for this set; `n` of `n` slices load | 20 of 20 and 150 of 150 slices correct in each of the three engines; the two readings of the 20-slice test (the hook's world-to-canvas mapping and the page's fit-and-centre mapping) agree on every slice; no notice, no CSP violation |
+| TC-021.7 | SR-018 AC 5 (the same behaviour in the supported browsers), AC 1 to AC 4; RISK-003 | `frontend/tests/e2e/controls.pw.ts` (Chromium, Firefox, WebKit, production build); `frontend/tests/e2e/csp.pw.ts` (the controls and a mouse drag under the shipped Content-Security-Policy); `frontend/tests/dicom-reference/manual-safari-edge-protocol.md` (Safari and Edge, manual) | On the CT reference object: Width + gives window width 440 and Center + gives center 84, Zoom + twice gives 1.56x, each changing the canvas; Pan changes it; Reset gives 400 / 40 / 1.00x and the initial canvas. On the 20-slice series: Next, Previous, End and the Left arrow read 2, 1, 20, 19. The readings are equal in the three engines and equal to the Chromium readings recorded in "Verification results" (TASK-103). Safari and Edge: the protocol's checks 1 to 8 | The three automated engines: all readings equal; no CSP violation. Safari and Edge: **pending** (not run by the agent; the human or QA owner records the protocol's table) |
 
 ## Acceptance criteria (class B unit level, §5.5.3)
 
@@ -137,6 +140,29 @@ synthetic. `npm run dev` still cannot load the viewer module for a different rea
 cross-browser pass (SR-018 AC 5), the reference-image cases and the execution under a Content-Security-Policy are TASK-246 and
 TASK-247.
 
+**System level, executed 2026-11-29 (TASK-246, Software Developer role), started stack, Chromium 159.0.8154.6, Firefox 159.0 and
+WebKit 27.2 (Playwright 1.65.1, macOS 26.6 on arm64, headless).** A scratch Compose project (`t246`:
+backend, workers, PostgreSQL, Redis, object store, the frontend image and the TLS reverse proxy with the SPA Content-Security-Policy,
+all from the branch) beside the dev stack, torn down afterwards with its volumes and images. Accounts (a system administrator, a
+doctor and a patient, generated passwords kept in a scratch file), the group, the module, the consent, the clinical entries and the
+uploads were made through the API; the objects are synthetic phantoms generated by `frontend/tests/dicom-reference/generate.py`,
+nothing downloaded and no patient data. The specs are `frontend/tests/e2e/*.pw.ts`; the production build ran the 150-slice and the
+controls tests, a build made with `vite build --mode verify` (the read-only hook, absent from `dist/`, asserted by
+`frontend/tests/dicom-reference/check-dist.mjs`) ran the 20-slice test. Screenshots are in
+`docs/design-outputs/tasks/TASK-246-verification-screenshots/`.
+
+| Case | Result (Chromium, Firefox, WebKit alike unless stated) |
+|---|---|
+| TC-021.6, 20-slice series, objects uploaded in a random order, Instance Numbers shuffled, opened at an arbitrary slice | Slice i of 20 for i = 1 to 20: the cell marker read from the canvas through the hook and through the page both decode to i, the Laterality follows (L odd, R even), no notice, no CSP violation. 3 of 3 pass |
+| TC-021.6, 150-slice 512 x 512 CT, one object per slice, uploaded shuffled (see TS-020 TC-020.12 for the timing of the same upload), opened at slice 75 | "Slice 75 of 150" first; all 150 loaded; Home, then Page Down 149 times: for every i from 1 to 150 the state reads "Slice i of 150", the marker equals i, the Laterality matches; no notice; 150 of 150 slices correct in each engine (slowest step 127 ms) |
+| TC-021.7, CT reference: Width +, Center +, Zoom + twice, Pan left and down, Reset | 400 / 40 / 1.00x, then 440 / 40, 440 / 84, 1.56x; every step changes the canvas, Reset restores the initial canvas hash; the readings are the same three times and equal Chromium's of TASK-103 |
+| TC-021.7, 20-slice series: Home, Next, Previous, End, Left arrow | 1, 2, 1, 20, 19 |
+| TC-021.7, controls and a mouse drag under the shipped policy (`csp.pw.ts`) | no `securitypolicyviolation` event; with `img-src 'self'` (no `blob:`) the same test fails in each engine with `img-src blob` (the tool cursor), so the test detects a violation |
+| TC-021.7, Safari and Edge | **Pending (human).** The protocol is `frontend/tests/dicom-reference/manual-safari-edge-protocol.md`; no Safari or Edge was available to the agent |
+
+**Not run:** touch gestures, the right-button, middle-button and wheel gestures in Firefox and WebKit (the controls test uses the buttons, the
+keys and one drag), real Safari and Edge, and any non-synthetic study.
+
 ## Version history
 
 - 1.0 (2026-11-27) — TASK-103 (issue #29): TC-021.1 to TC-021.5 written (controls to adapter and real tool group, slice
@@ -146,3 +172,7 @@ TASK-247.
   end-of-image check (frame 1 with an empty offset table, later frames, fragmented frames, padding byte); TC-021.1 and
   TC-021.4 gain the published-tool and new-bytes cases; TC-021.5 no longer cites SR-016 AC 3 (TS-020). `in_review`.
 - 1.1 (2026-11-28) — QA review of TASK-103 (round 2): `approved` (status only; content unchanged).
+- 1.2 (2026-11-29) — TASK-246 (issue #29): TC-021.6 (slice index, marker and identity on the rendered pixels, 20 and 150 slices) and
+  TC-021.7 (controls per browser; Safari and Edge by manual protocol, pending) written and executed in Chromium, Firefox and WebKit; Scope
+  updated. Content change to an approved record, so `in_review`; QA approves.
+- 1.3 (2026-11-29) — QA review of TASK-246 (round 2): `approved` (status only; content unchanged).

@@ -36,6 +36,19 @@ script, no `'unsafe-inline'` and no `'unsafe-eval'`; `test_spa_csp.py` pins both
 CSS any more (TASK-247 stops Vite inlining the small font face), so `font-src 'self'` stays strict with no
 `data:` source. The decision itself is unchanged; see RISK-001 for the residual.
 
+**Editorial note (2026-11-29, TASK-246, QA-R1-4 of TASK-247; no decision changed).** Decision 6 listed `data:` in
+`img-src` without a reason. TASK-246 ran the application and the viewer (sign-in page, profile, patients, entries, the
+27 reference objects (every one but the three damaged), a 20-slice series, the controls and a drag, a refusal) in Chromium, Firefox and WebKit through the
+reverse proxy with `img-src 'self' blob:` and no `data:`: no `securitypolicyviolation` event in any engine. The same
+run with `img-src 'self'` raised `img-src blob` in all three, so `blob:` is needed (the cursor of the active tool) and
+`data:` is not. The only `data:` image sources in the build are an SVG filter for Cornerstone's CPU rendering path
+(`computeWorker` and the viewer chunk), which the GPU `StackViewport` does not use, and the loader's decode of a
+JPEG Baseline object through an `<img>`, which the client allow-list refuses before the loader, and the SVG cursors of
+`@cornerstonejs/tools`' `ClickSegmentTool` (`regionSegmentHoverCursors.js`, in the viewer chunk), a tool the adapter does not register. The policy is therefore
+`img-src 'self' blob:` in the four copies (`frontend/nginx.conf` and the three SPA locations of
+`infra/reverse-proxy/nginx.conf`) and in `infra/tests/test_spa_csp.py`. The API's own policy
+(`backend/app/core/security_middleware.py`) is a different policy and is unchanged.
+
 ## Context
 
 - The module endpoint `GET /api/v1/modules/dicom-viewer/studies/{attachment_id}` (ADD-015) serves two
@@ -101,7 +114,7 @@ CSS any more (TASK-247 stops Vite inlining the small font face), so `font-src 's
    `blob:` worker is required. `@cornerstonejs/dicom-image-loader` is excluded from Vite's dependency
    pre-bundling and `dicom-parser` included, the configuration Cornerstone documents for Vite. Any CSP set
    on the SPA document must therefore allow at least `script-src 'self' 'wasm-unsafe-eval'`,
-   `worker-src 'self'`, `connect-src 'self'` and `img-src 'self' data: blob:`; the theme script inline in
+   `worker-src 'self'`, `connect-src 'self'` and `img-src 'self' blob:`; the theme script inline in
    `index.html` needs its hash. TASK-247 (CR-009, PRB-097) sets this policy on the SPA in
    `frontend/nginx.conf` and the reverse proxy's SPA locations after TASK-102, and the viewer is verified
    under it (TASK-247, TASK-246).

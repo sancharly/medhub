@@ -1,5 +1,6 @@
 // The only file of the application that imports `@cornerstonejs/*` (ADR-0025 decision 9). Component
-// tests mock this module; it is never imported under jsdom without its packages mocked.
+// tests mock this module, except `cornerstone.test.ts`, which mocks the three packages, and the
+// `cornerstone.real*.test.ts` files, which import the real packages under jsdom (Node 24 in CI).
 import {
   RenderingEngine,
   cache,
@@ -493,4 +494,102 @@ export function resetView(): void {
   stackViewport.resetProperties();
   stackViewport.resetCamera({ resetPan: true, resetZoom: true });
   stackViewport.render();
+}
+
+/**
+ * Verification hook (TASK-246, TS-020 TC-020.11 to TC-020.13). Present only in a build made with
+ * `vite build --mode verify`: `import.meta.env.MODE` is replaced when Vite builds, so the production
+ * build holds none of this block (asserted on `dist/` by `tests/dicom-reference/check-dist.mjs`).
+ * It only reads: what the viewport holds, the grey levels drawn on its canvas and the sizes of the
+ * Cornerstone stores. It changes nothing.
+ */
+if (import.meta.env.MODE === "verify") {
+  type Point = { x: number; y: number };
+  type Cached = Types.IImage & { preScale?: unknown };
+  const fileCount = () => {
+    let count = 0;
+    for (let index = 0; index < 4096; index += 1) if (wadouri.fileManager.get(index)) count += 1;
+    return count;
+  };
+  const hook = {
+    /** What the viewport holds, or `null` when no viewport is shown. */
+    state() {
+      const viewport = stackViewport;
+      const image = viewport?.getCornerstoneImage() as Cached | undefined;
+      if (!viewport || !image) return null;
+      const { voiRange, VOILUTFunction, invert } = viewport.getProperties();
+      return {
+        imageId: viewport.getCurrentImageId(),
+        imageIds: viewport.getImageIds().length,
+        rows: image.rows,
+        columns: image.columns,
+        samples: image.getPixelData().length,
+        slope: image.slope,
+        intercept: image.intercept,
+        preScale: image.preScale ?? null,
+        photometric: image.photometricInterpretation,
+        voiRange: voiRange ?? null,
+        voiFunction: VOILUTFunction ?? null,
+        invert: invert ?? null,
+      };
+    },
+    /** The cached image's samples and the viewport's own scalar data at image pixels (column x, row y). */
+    values(points: Point[]) {
+      const viewport = stackViewport;
+      const image = viewport?.getCornerstoneImage();
+      if (!viewport || !image) return null;
+      const cached = image.getPixelData();
+      const scalar = viewport.getImageData()?.scalarData;
+      const at = (data: ArrayLike<number> | undefined, p: Point) =>
+        data?.[p.y * image.columns + p.x];
+      return points.map((p) => ({ cached: at(cached, p), scalar: at(scalar, p) }));
+    },
+    /** The grey level drawn on the viewport canvas at image pixels, read right after a render. */
+    grey(points: Point[]) {
+      const viewport = stackViewport;
+      if (!viewport) return Promise.resolve(null);
+      return new Promise<number[][]>((resolve) => {
+        const read = () => {
+          viewport.element.removeEventListener(Enums.Events.IMAGE_RENDERED, read);
+          const canvas = viewport.getCanvas();
+          const copy = document.createElement("canvas");
+          copy.width = canvas.width;
+          copy.height = canvas.height;
+          const context = copy.getContext("2d", { willReadFrequently: true })!;
+          context.drawImage(canvas, 0, 0);
+          const ratio = canvas.width / canvas.clientWidth;
+          const imageData = viewport.getImageData()!.imageData;
+          resolve(
+            points.map((p) => {
+              const world = (
+                imageData as unknown as { indexToWorld(index: number[]): number[] }
+              ).indexToWorld([p.x, p.y, 0]) as Types.Point3;
+              const [cx, cy] = viewport.worldToCanvas(world);
+              const { data } = context.getImageData(
+                Math.round(cx * ratio),
+                Math.round(cy * ratio),
+                1,
+                1
+              );
+              return [data[0], data[1], data[2], data[3]];
+            })
+          );
+        };
+        viewport.element.addEventListener(Enums.Events.IMAGE_RENDERED, read);
+        viewport.render();
+      });
+    },
+    /** The sizes of the stores `purge` empties. */
+    stores() {
+      return {
+        engine: engine !== undefined,
+        viewport: stackViewport !== undefined,
+        images: (cache as unknown as { _imageCache: Map<string, unknown> })._imageCache.size,
+        cacheBytes: cache.getCacheSize(),
+        files: fileCount(),
+        dataSets: wadouri.dataSetCacheManager.getInfo?.().numberOfDataSetsCached,
+      };
+    },
+  };
+  (window as unknown as { __medhubVerify: typeof hook }).__medhubVerify = hook;
 }

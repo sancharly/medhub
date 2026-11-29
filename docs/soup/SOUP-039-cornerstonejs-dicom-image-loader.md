@@ -128,8 +128,7 @@ the repository advisories list nothing for 5.17.2, but the issue tracker does:
   `maxPixelValue` (26624 and 30613) differ from the file's Smallest and Largest Image Pixel Value (8192 and
   24575), so the window (16384/16384) shows the image white. A maintainer's investigation (2023-10-14)
   pointed at the JPEG Lossless codec (SOUP-045); the reporter proposed a change on 2026-08-13 (a screenshot,
-  not a merged fix). Whether 5.17.2 is affected was not reproduced here (the report's example file is a
-  download from the issue; no file was fetched). It touches RISK-003 (wrong default window or values for a
+  not a merged fix). Whether 5.17.2 is affected: not reproduced by TASK-246 (see the 2026-11-29 entry; the report's own example file was not fetched). It touches RISK-003 (wrong default window or values for a
   decoded object). **Reported to the human as a PRB candidate and as an input to RISK-003 (TASK-102 adds only
   the SOUP links to RISK-003; the score and controls are the Risk stage's).** Control: TASK-246 decodes a generated object in .4.70 with known sample values and checks marked
   pixels within the tolerance, so a codec that changes values or a loader that computes a wrong range is seen
@@ -172,3 +171,9 @@ MedHub become PRBs.
 - 2026-11-27 — Round 2 of TASK-102 (QA-R1-1, smoke run): the id reuse after `fileManager.purge()` and the late
   data-set write recorded as relied-on behaviour with their controls; the unchecked JPEG 2000 decode and short
   pixel buffers recorded. Version unchanged; impact: RISK-001, RISK-003.
+- 2026-11-29 — TASK-246 (reference images in Chromium 159, Firefox 159, WebKit 27.2, TS-020 TC-020.11): **#757 not reproduced** with loader 5.17.2
+  and codec 2.2.1: JPEG Lossless SV1 objects over the full stored range (0 to 65535) and over a narrow one (2000 to 2099), with and without a declared window,
+  rendered with the window the viewport should hold (the declared one, or the image's own minimum and maximum), exact values, grey levels within +-1, the same
+  picture as the uncompressed control; **#1925 not reproduced**: Rescale Slope 0.5 (intercept -100) and 0.25 (intercept 50), uncompressed and SV1, rendered with
+  the cached samples equal to stored x slope + intercept and no black image. Both stay known anomalies (no PRB) and are re-read at each release. The
+  objects are synthetic and small (128 x 128); the reporter's own file for #757 was not fetched. Impact: RISK-003.

@@ -96,7 +96,7 @@ arc42 sections — [05 building blocks](../../design/05-building-blocks.md) for 
 
 ## Risk relevance
 
-Participates in RISK-003 (rendering only from the authoritative object, fail closed) RISK-001 (no clinical data outlives the viewer) and RISK-002 (the patient named beside the image is the server-derived one) (see `docs/risks/`); the control measures are carried by the SRs and TASKs listed there.
+Participates in RISK-003 (rendering only from the authoritative object, fail closed), RISK-001 (no clinical data outlives the viewer) and RISK-002 (the patient named beside the image is the server-derived one) (see `docs/risks/`); the control measures are carried by the SRs and TASKs listed there.
 
 ## Version history
 

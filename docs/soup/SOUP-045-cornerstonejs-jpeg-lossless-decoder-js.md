@@ -122,3 +122,7 @@ MedHub become PRBs.
   anomaly-list review. Impact analysis: RISK-003 1.8.
 - 2026-11-27 — Round 2 of TASK-102 (smoke run): truncated-stream behaviour recorded with the completeness check
   that controls it (RISK-003).
+- 2026-11-29 — TASK-246 (TS-020 TC-020.11, Chromium, Firefox, WebKit): the decoder's output for JPEG Lossless SV1 (.4.70) and Process 14 (.4.57) objects equals the
+  source samples exactly (CT signed 16 bit with a negative stored value, MR, DX, CR, a full-range and a narrow-range object); cornerstone3D #757 not reproduced
+  (see SOUP-039). A stream altered in the middle with its end-of-image marker intact is decoded without error into an image with local errors (48 of 256 grid
+  points differ from the undamaged image): no integrity check in this codec, as stated in RISK-003's residual. Impact: RISK-003.

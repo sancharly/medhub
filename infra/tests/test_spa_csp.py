@@ -86,7 +86,7 @@ class SpaContentSecurityPolicy(unittest.TestCase):
         self.assertEqual(set(d["script-src"]), {"'self'", "'wasm-unsafe-eval'", inline_script_hash()})
         self.assertEqual(d["worker-src"], ["'self'"])
         self.assertEqual(d["connect-src"], ["'self'"])
-        self.assertEqual(set(d["img-src"]), {"'self'", "data:", "blob:"})
+        self.assertEqual(set(d["img-src"]), {"'self'", "blob:"})
         self.assertEqual(d["font-src"], ["'self'"])
         self.assertEqual(d["object-src"], ["'none'"])
         self.assertEqual(d["base-uri"], ["'self'"])

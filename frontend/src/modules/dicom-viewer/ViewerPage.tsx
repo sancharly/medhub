@@ -96,7 +96,8 @@ function Study({ entryId, attachmentId }: { entryId: string; attachmentId: strin
   const [renderError, setRenderError] = useState<unknown>(null);
 
   // A 401 goes through the existing sign-in path: `RequireAuth` redirects once `me` fails with 401.
-  const unauthenticated = problemStatus(study.error) === 401;
+  // It may end the opened object's fetch or a sibling slice's (reported through `renderError`).
+  const unauthenticated = problemStatus(study.error) === 401 || problemStatus(renderError) === 401;
   useEffect(() => {
     if (unauthenticated) void queryClient.invalidateQueries({ queryKey: queryKeys.me });
   }, [unauthenticated, queryClient]);

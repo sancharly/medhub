@@ -1,0 +1,83 @@
+{
+  "count": 20,
+  "size": 128,
+  "bits": 8,
+  "points": [
+    {
+      "x": 20,
+      "y": 8
+    },
+    {
+      "x": 32,
+      "y": 8
+    },
+    {
+      "x": 44,
+      "y": 8
+    },
+    {
+      "x": 56,
+      "y": 8
+    },
+    {
+      "x": 68,
+      "y": 8
+    },
+    {
+      "x": 80,
+      "y": 8
+    },
+    {
+      "x": 92,
+      "y": 8
+    },
+    {
+      "x": 104,
+      "y": 8
+    }
+  ],
+  "uploadOrder": [
+    "slice-014.dcm",
+    "slice-005.dcm",
+    "slice-010.dcm",
+    "slice-006.dcm",
+    "slice-013.dcm",
+    "slice-004.dcm",
+    "slice-016.dcm",
+    "slice-015.dcm",
+    "slice-011.dcm",
+    "slice-020.dcm",
+    "slice-009.dcm",
+    "slice-008.dcm",
+    "slice-018.dcm",
+    "slice-017.dcm",
+    "slice-012.dcm",
+    "slice-007.dcm",
+    "slice-019.dcm",
+    "slice-001.dcm",
+    "slice-002.dcm",
+    "slice-003.dcm"
+  ],
+  "instanceNumbers": {
+    "slice-001.dcm": 4,
+    "slice-002.dcm": 1,
+    "slice-003.dcm": 5,
+    "slice-004.dcm": 7,
+    "slice-005.dcm": 14,
+    "slice-006.dcm": 11,
+    "slice-007.dcm": 15,
+    "slice-008.dcm": 20,
+    "slice-009.dcm": 9,
+    "slice-010.dcm": 6,
+    "slice-011.dcm": 18,
+    "slice-012.dcm": 10,
+    "slice-013.dcm": 16,
+    "slice-014.dcm": 8,
+    "slice-015.dcm": 19,
+    "slice-016.dcm": 3,
+    "slice-017.dcm": 12,
+    "slice-018.dcm": 13,
+    "slice-019.dcm": 17,
+    "slice-020.dcm": 2
+  }
+}

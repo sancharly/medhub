@@ -3,10 +3,10 @@ id: "PRB-101"
 type: problem-report
 title: "API responses behind the proxy carry the security headers twice"
 status: open
-version: "1.0"
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-11-28"
-updated: "2026-11-28"
+updated: "2026-11-29"
 criticality: minor
 links: []
 tags: ["security", "infra", "backend", "found-in:TASK-247", "predates-phase-8", "github:sancharly/medhub#29"]
@@ -33,7 +33,7 @@ change to one copy only would make them disagree with unpredictable results. No 
 
 - `infra/reverse-proxy/nginx.conf` sets HSTS (line 42), `X-Content-Type-Options` (line 45) and
   `X-Frame-Options` (line 46) with `add_header ... always` at server level.
-- `location /api/` (lines 77 to 95) and `location /healthz` (lines 109 to 112) have no `add_header` and no
+- `location /api/` (lines 77 to 92) and `location /healthz` (lines 109 to 111) have no `add_header` and no
   `proxy_hide_header`, so nginx inherits the three server-level headers and also passes through the upstream's.
 - `backend/app/core/security_middleware.py` (`_SECURITY_HEADERS`, lines 24 to 33) sets `Content-Security-Policy`,
   `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Strict-Transport-Security` on every FastAPI
@@ -76,3 +76,4 @@ Software Architect role.
 ## Version history
 
 - 1.0 (2026-11-28) — Created (Software Architect role). `open`, `minor`; no CR.
+- 1.1 (2026-11-29) — TASK-246: line ranges corrected (`location /api/` lines 77 to 92, `location /healthz` lines 109 to 111). `open`.
