@@ -78,3 +78,12 @@ business writes.
 - **Unchanged:** an `AUTHZ_ALLOWED` row of a request that then fails (for example with 404 or
   502) is still rolled back. The access did not complete, and the FAILURE event, where one
   exists, records it.
+
+## Amendment (accepted 2026-12-11, CR-012; resolves PRB-058 and PRB-060)
+
+Accepted by the human at the CR-012 Plan gate. It changes the "Cost" and "Unchanged" points above:
+
+- Independent rows use **their own small connection pool** (5 + 5, 5 s timeout) on the same database, so an exhausted request pool no longer loses them.
+- An `AUTHZ_ALLOWED` row is **independent too**. It records that the decision was made (SR-023 AC 7), which stays true when the request later fails. Option 4's objection does not apply: the row claims no business write. All other SUCCESS rows stay in the request's transaction.
+- Cost: at most ten more connections per process, and one more commit per allowed request.
+- Rejected: a larger shared pool, which only moves the limit; a log-file fallback, which is not the audit log.

@@ -1,18 +1,18 @@
 ---
-id: "SR-032"
+id: SR-032
 type: software-requirement
-title: "Role-constrained user account creation"
-status: approved
-version: "1.1"
-author: "Carlos Santiago Liceras"
+title: Role-constrained user account creation
+status: in_review
+version: "1.3"
+author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-10-31"
+updated: "2026-12-11"
 links:
-  - target: "UN-012"
+  - target: UN-012
     relation: derives_from
-  - target: "UN-003"
+  - target: UN-003
     relation: derives_from
-  - target: "RISK-001"
+  - target: RISK-001
     relation: mitigates
 tags: []
 ---
@@ -33,7 +33,8 @@ User account creation is a privileged operation that determines who gains access
 4. An administrative personnel user can create accounts of the following types only: Patient, Doctor, Administrative Personnel. The system prevents selection or submission of the System Administrator type for this creator role.
 5. A system administrator user can create accounts of all types: Patient, Doctor, Administrative Personnel, and System Administrator.
 6. Upon successful creation the account is created in an **inactive** state (see SR-033 for the activation flow); the new user cannot log in until activation is complete.
-7. The creating user's identity, the new account's email address and type, and the creation timestamp are recorded in the audit log (per SR-023).
+7. The creating user's identity, the new account's identifier, and the creation timestamp are recorded in the audit log (per SR-023). The account record gives the type; the log does not contain the email address.
+8. On an installation with no system administrator account, the deployment operator can create the first one with a documented command run on the deployment host, which is not reachable through the application's network interfaces. The operator supplies the fields of criterion 2 and a password at run time; the command rejects a password that does not meet SR-025, creates the account in an active state (the exception to criterion 6), and records the creation in the audit log without an acting user (the exception to the creating user's identity in criterion 7). If a system administrator account already exists, whatever its state, the command changes nothing and reports an error. No default or built-in password exists.
 
 ## Origin Requirement
 
@@ -61,3 +62,5 @@ Controlled account creation is the first gate in preventing unauthorized access 
 
 - 1.1 (2026-10-31) — Added `mitigates` link to RISK-001. Traceability only: the requirement content is unchanged, so the
   existing approval stands (CR-004 Q-7, approved by the human at the plan gate).
+- 1.2 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (GitHub sancharly/medhub#30, Phase 9). Added AC 8, creation of the first system administrator by the deployment operator. Reason: criteria 1 and 5 require an existing administrator to create any account, so a new installation had no specified way to obtain the first one (TASK-115).
+- 1.3 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (CR-012 Plan gate decision, GitHub sancharly/medhub#30). AC 7: the log records the new account's identifier instead of its email address and type. Reason: an e-mail address in the append-only audit log could not be removed on erasure (SR-024) and breaks SR-023, under which the log holds identifiers only.

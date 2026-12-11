@@ -30,6 +30,7 @@ This folder records the significant architecture decisions for MedHub. One decis
 | [ADR-0024](0024-backend-modules-installed-as-uv-workspace-members.md) | Backend modules are uv workspace members with their own dependencies, installed non-editable in the image (refines ADR-0005) | Accepted |
 | [ADR-0025](0025-dicom-viewer-whole-object-client-decode.md) | The DICOM viewer loads the whole object through the module endpoint and decodes it in the browser (Cornerstone3D stack viewport), within a client transfer-syntax allow-list (refines ADR-0008) | Accepted |
 | [ADR-0026](0026-frontend-module-contract-routes-and-attachment-actions.md) | A frontend module contributes routes and attachment actions through the registry; nav item optional (amends ADR-0005, §12.2) | Accepted |
+| [ADR-0027](0027-patient-erasure-deletes-originals-through-a-database-outbox.md) | Patient erasure deletes the originals; files are deleted by the backend after the commit, from a database outbox (refines ADR-0013) | Accepted |
 
 ADR-0010 and ADR-0019 carry dated notes (2026-11-08, TASK-201) recording what CR-004 changed in the text they describe; their decisions are unchanged.
 
@@ -42,6 +43,8 @@ ADR-0025 and ADR-0026 were accepted on 2026-11-27 by the project owner at the ph
 ADR-0025 carries three dated editorial notes, none changing a decision: 2026-11-27 (TASK-102, QA-R1-6) names the scoped lossless decoder package `@cornerstonejs/jpeg-lossless-decoder-js`; 2026-11-27 (TASK-102, QA-R2-5) says component tests never import Cornerstone while one test file runs the real loader under jsdom; 2026-11-28 (TASK-247, decision of the human) adds `style-src 'self' 'unsafe-inline'` to the SPA policy of decision 6 as a recorded deviation, with fonts no longer inlined. The 2026-11-27 note (QA-R2-5) says the real-loader tests run on Node >= 22.13 only; the test skips below Node 24 (`describe.skipIf(nodeMajor < 24)`), so read 24. The ADR text is not edited.
 
 ADR-0021 to ADR-0023 were accepted on 2026-11-13 (CR-006 plan gate; ADR-0023 at D-28). ADR-0023 carries a dated note (2026-11-14, TASK-225) correcting its count of `Depends(get_db)` sites to 30 in 14 files.
+
+ADR-0027 and the ADR-0016 amendment (independent audit rows on their own pool) were accepted on 2026-12-11 (CR-012 Plan gate).
 
 ## Trade-off summary
 

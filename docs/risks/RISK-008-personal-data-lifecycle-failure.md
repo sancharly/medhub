@@ -2,23 +2,19 @@
 id: RISK-008
 type: risk
 title: Personal data retained, copied or erased contrary to its lawful basis
-status: approved
-version: "1.8"
+status: in_review
+version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-16"
+updated: "2026-12-11"
 hazard: "PHI or PII living outside the controlled lifecycle: retained past its basis, copied into logs, or erased while still clinically or legally needed."
-cause: Worker logs write email addresses as structured fields, a retention sweep fails silently, or an erasure drops clinical data instead of anonymizing it → personal data exists in an uncontrolled copy, or required data is gone → the obligation in SR-024 and the GDPR requirement cannot be met.
+cause: Worker logs write email addresses as structured fields, a retention sweep fails silently, an erasure is requested by mistake or against a duty to keep the record, or a restored backup brings erased data back → personal data exists in an uncontrolled copy, or required data is gone → the obligation in SR-024 and the GDPR requirement cannot be met.
 harm: Privacy harm to the patient and a regulatory breach; in the erase-too-much direction, loss of clinical history.
-severity_initial: 2
+severity_initial: 3
 probability_initial: 3
-severity_residual: 2
+severity_residual: 3
 probability_residual: 2
-acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-16"
-approved_digest: b607508409b6888a1691bef1b3c37e87ac458f21eab8663a35fb156a0468726a
-approval_note: self-approved
+acceptability: alarp
 links:
   - target: SOUP-014
     relation: relates_to
@@ -35,7 +31,7 @@ PHI or PII living outside the controlled lifecycle: retained past its basis, cop
 
 ## Sequence of events
 
-Worker logs write email addresses as structured fields, a retention sweep fails silently, or an erasure drops clinical data instead of anonymizing it → personal data exists in an uncontrolled copy, or required data is gone → the obligation in SR-024 and the GDPR requirement cannot be met.
+Worker logs write email addresses as structured fields, a retention sweep fails silently, an erasure is requested by mistake or against a duty to keep the record, or a restored backup brings erased data back → personal data exists in an uncontrolled copy, or required data is gone → the obligation in SR-024 and the GDPR requirement cannot be met.
 
 ## Hazardous situation
 
@@ -51,7 +47,7 @@ SI-WORKER (retention, erasure, notifications), SI-IDENTITY (`U-ID-Erasure`), SI-
 
 ## Initial risk
 
-Severity 2 — Minor (privacy harm) — × probability 3 (Occasional) → **alarp** per `risk_matrix` in
+Severity 3 — permanent loss of clinical history by a wrong erasure (CR-012; it was 2, privacy harm alone) — × probability 3 (Occasional) → **alarp** per `risk_matrix` in
 `docs/medtrace.yml` ([PLAN-005](../plans/PLAN-005-risk-management-plan.md)). Following the plan's software
 convention, P1 — the probability of the software fault itself — is taken as 1 (the fault is assumed to
 occur); the score is severity × P2, the probability that the hazardous situation leads to the harm.
@@ -61,7 +57,12 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | Measure | Type | Implemented by | Verified by |
 |---|---|---|---|
 | Erasure and retention implemented as auditable, retriable jobs | Design | SR-024, TASK-036, TASK-141 | TR-001, TS-004 |
-| Clinical data anonymized and re-keyed rather than dropped | Design | SR-024, TASK-116 | TR-001, TS-004 |
+| Entry text re-keyed into an encrypted anonymized dataset; originals deleted only if the erasure succeeds (CR-012) | Design | SR-024 AC 7 to AC 9, SR-022; TASK-116, ADR-0027 | none yet (planned: TS-004) |
+| Files deleted after the commit and retried until done; no new clinical data for an erased patient (CR-012) | Design | SR-024 AC 9; TASK-253, ADR-0027 | none yet (planned: TS-004) |
+| Codes and addresses encrypted in the broker (CR-012, PRB-074) | Design | SR-022, SR-043; TASK-251 | none yet (planned: TS-017) |
+| Later erasures applied again after a restore; age of backups bounded (CR-012) | Information | TASK-254 | none yet (planned: the TASK-254 rehearsal) |
+| Release declared not for real patient data until the legal review of record retention (CR-012 D-2) | Information | TASK-259 | none yet (planned: REL-001) |
+| Explicit confirmation showing the account's address and type before deletion | Protective | SR-034 AC 6 | TS-003 |
 | PII scrubbing for worker and notification logs | Protective | TASK-138 | TS-017 TC-017.1 to TC-017.3 (the same tests as the row below); passed 2026-11-15 on the branch head, TASK-226 regression |
 | Encryption at rest so residual copies are unreadable without keys | Protective | SR-022 | TR-001, TS-008 |
 | Identifiers instead of personal data at every log call; one redaction filter on every handler of the API, worker and scheduler; log-capture tests of both worker paths and of an arbitrary structured field (CR-004) | Design | SR-043; TASK-138 | TS-017 TC-017.1..3, TC-017.5, TC-017.6; started stack: `infra/log-secrets-check.sh` found no password, token, retrieval code or `infra/.env` secret in six service logs |
@@ -73,8 +74,8 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 
 ## Residual risk
 
-Severity 2 (unchanged — controls reduce probability, not severity) × probability 2
-(Remote) → **acceptable**, derived from `risk_matrix`. TASK-138 is approved and verified (TS-017); TASK-116 and TASK-141 are still `draft`, and they carry the retention and retriable-job causes that CR-004 does not touch.
+Severity 3 (proposed by CR-012, see below; 2 before) × probability 2
+(Remote) → **alarp**, derived from `risk_matrix`. The analyses before CR-012 below used severity 2. TASK-138 is approved and verified (TS-017); TASK-141 is approved; TASK-116 is planned in CR-012.
 
 **Change analysis (CR-004, Risk stage, 2026-10-31).** The log-side copy is the cause CR-004
 addresses (PRB-011). The investigation found that the formatters in use today drop the two
@@ -96,6 +97,16 @@ CR-004 D-18, D-21) and TASK-116 remain. Re-scored from the evidence at the CR-00
 checkpoint (TASK-226, 2026-11-15): TS-004 TC-004.4 to TC-004.7 and TS-017 TC-017.7 to TC-017.9 passed on the branch head (backend 1743 passed, 10 skipped; the real-PostgreSQL cases of TC-004.6 and TC-004.7 included), so the sweep isolation, the rolled-back erasure and the commit-gated e-mail hold as controls; **2 × 2 → acceptable, unchanged**.
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
+
+**Change analysis (CR-012, Risk stage, 2026-12-11).** Erasing a patient now deletes the original entries and every file for good (CR-012 D-1, D-2). The clinic loses that history, and the files are lost to the patient too. A mistaken or unlawful erasure therefore has the same harm as permanent unavailability, which RISK-007 scores as severity 3. Severity 2 no longer fits.
+
+- **Proposed scores:** initial 3 × 3, residual **3 × 2 → alarp** (before: 2 × 2 → acceptable). Probability stays 2: only a system administrator can erase, after a confirmation, but nothing can undo it.
+- **Residual proposed to the human (D-2):** appointment, consent and audit rows still point at the renamed account, so someone with database access can tell that an unnamed person had appointments with a given doctor, and can link the account to its dataset through the two audit rows of one erasure. Names that a clinician typed into an entry stay in the text.
+- **New causes controlled:** files left behind by a store failure, and erased data returning with a backup.
+
+## ALARP justification
+
+The loss is what the erasure right asks for; keeping a recoverable copy would defeat it, and a stronger barrier than an administrator's confirmation cannot judge whether a legal duty to keep the record applies. That judgement needs the legal review of D-2, and until it is made the release carries no real patient data, so no real history can be lost. The benefit, honouring the right to erasure, outweighs the remaining risk on that condition. **Re-evaluate** when the legal review is done or before any real patient data is used.
 
 ## Risks introduced by controls
 
@@ -131,3 +142,4 @@ erasure that did not commit, whose code matches no dataset. Probability judged u
 - 1.6 (2026-11-14) — TASK-228 verification: planned verification of the commit-gated erasure e-mail row replaced by the tests that ran. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
 - 1.7 (2026-11-14) — TASK-225 (Document Writer): the Verify column of the two TASK-141 rows (sweep isolation and retries; erasure rolled back when the e-mail cannot be queued) replaced "none yet (planned …)" by the tests that ran, read from the test files and from TS-004 and TS-017. Scores unchanged (2 × 2 → acceptable). Content change on an approved record, so the 1.6 approval record is cleared and the record returns to review.
 - 1.8 (2026-11-15) — TASK-226 (CR-006 verification): the log-scrubbing row ("none yet") names TS-017 TC-017.1 to TC-017.3; the executed tests of the CR-006 rows dated; re-scored from that evidence, 2 × 2 → acceptable, unchanged. Content change, so the record stays `in_review` for the owner's acceptance.
+- 1.9 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): irreversible deletion, file deletion retries, backups and the D-2 residual assessed. **Proposed residual 2 × 2 → acceptable becomes 3 × 2 → alarp** (severity raised, ALARP justification added), for the human to decide. Content change, so the approval record is cleared and the record returns to review.

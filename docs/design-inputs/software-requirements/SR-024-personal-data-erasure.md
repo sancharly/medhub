@@ -3,13 +3,13 @@ id: SR-024
 type: software-requirement
 title: Personal data erasure
 status: approved
-version: "1.5"
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-11-13"
+updated: "2026-12-11"
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-13"
-approved_digest: 44897412bc474e7868b5a9b4096618171e61caddbe984e0bd23947fa26ad0e31
+approved_on: "2026-12-11"
+approved_digest: 9e79ca79eea7bfd1fa24de4b52668793b0f0994946a6a13cca62a887ad15614b
 approval_note: self-approved
 links:
   - target: RR-002
@@ -45,6 +45,9 @@ This requirement implements the GDPR right to erasure. On a lawful request, an a
 4. Records subject to mandatory clinical retention are handled per a documented retention policy rather than silently deleted.
 5. The scheduled retention sweep isolates a failure to the dataset on which it occurs, releases every database session it opens, and retries after a transient failure at most 3 times, so an expired dataset is erased by a later run or retry and is never skipped silently. The number of failed datasets is logged without personal data (SR-043).
 6. An erasure request whose verification or retrieval-code e-mail cannot be enqueued fails and is rolled back as a whole: no partial erasure is left behind and the request never reports success. The requester receives an error response and may retry.
+7. Erasing a patient's account re-keys the patient's clinical entries into an anonymized dataset: for every clinical entry of that patient, the dataset returned for the retrieval code within the retention period holds the complete entry text, the month and year of the entry and, for each file that was attached to it, only the content type, the size and a marker that the file was removed.
+8. The anonymized dataset contains no attachment file, and none of the following for the patient or for a doctor: name, email address, date of birth, account identifier, original clinical-entry or attachment identifier, original file name, original storage key, full date or time of an entry, or DICOM attribute. Exception: identifiers that a clinician typed into the text of an entry are not detected; the text is kept as written.
+9. After a patient's erasure succeeds, the original clinical entries and attachment records of that patient are no longer in the database, and the original attachment files are no longer in the object store. If the erasure fails, all of them remain. An original file that cannot be deleted at first is deleted by a later retry, and the failure is logged without personal data (SR-043).
 
 ## Origin Requirement
 
@@ -77,3 +80,4 @@ The right to erasure is a core GDPR data-subject right; the platform must be abl
   medical-records 0.3.2). Traceability only: the content is unchanged, so the existing approval stands.
 - 1.4 (2026-11-13) — Content change, so the approval is cleared and the record returns to review (CR-006, GitHub sancharly/medhub#28). Added AC 5 (retention sweep failure isolation, session release and retry). Reason: the sweep leaked a database session per failing dataset and never retried, so expired data stayed unerased after a transient error (PRB-012; RISK-007, RISK-008).
 - 1.5 (2026-11-13) — Content change, so the approval is cleared and the record returns to review (CR-006 Risk gate R-2, R-3). Added AC 6 (an erasure request whose e-mail cannot be enqueued fails as a whole, decision D-5; RISK-008) and the `mitigates` link to RISK-007 (R-3).
+- 1.6 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (GitHub sancharly/medhub#30, Phase 9). Added AC 7 to AC 9: clinical entries re-keyed into the anonymized dataset, attachment files not kept (human decision 2026-12-11), identifiers absent from the dataset, originals deleted. Reason: RR-002 and ADR-0013 require the re-keying, but no acceptance criterion of this requirement stated it, and it is not implemented (TASK-116).

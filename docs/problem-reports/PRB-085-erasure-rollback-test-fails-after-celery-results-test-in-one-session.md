@@ -2,11 +2,11 @@
 id: "PRB-085"
 type: problem-report
 title: "Erasure rollback test fails with 503 when run after the Celery results test in one session"
-status: open
-version: "1.0"
+status: resolved
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-11-14"
-updated: "2026-11-14"
+updated: "2026-12-11"
 criticality: minor
 links: []
 tags: ["test-infrastructure", "celery", "found-in:TASK-141-228-review"]
@@ -30,15 +30,16 @@ reports a false failure. The product code is correct. Only test infrastructure i
 The test builds its client without entering it as a context manager (`test_erasure_rollback.py:115`, `TestClient(...)`
 without `with`), so the application lifespan never runs, and neither do `_bind_celery_app()` and `set_default()`.
 
-Celery keeps the "current app" per thread. Importing `app.workers.celery_app` in the main (test) thread makes the
-`medhub` app current in that thread. The test's `patch(...send_erasure_code_email.delay)` therefore patches the task
-object of the `medhub` app. `TestClient` runs the request in another thread, where Celery resolves its fallback default
-app, which holds a different task object whose `.delay` is not patched. The real enqueue is attempted, fails (no broker),
-and the endpoint answers 503. When `test_celery_results.py` has not run first, the import order differs and both threads
-resolve the same task object, which is why the full-suite order passes.
+Celery keeps the "current app" per thread. The test's `patch(...send_erasure_code_email.delay)` runs in the test thread
+and patches the task object that the current app of that thread resolves. `TestClient` runs the request in another
+thread, which resolves the process default app (or Celery's fallback). When `tests/workers/test_celery_results.py` runs
+first, its scratch `Celery("scratch")` is the current app of the test thread, so the patch lands on the scratch app's
+task, while the request thread resolves a different app's task whose `.delay` is not patched. The real enqueue is
+attempted, fails (no broker), and the endpoint answers 503. In the full-suite order nothing else is current in the test
+thread, both threads resolve the same task object, and the test passes. The file alone also passes.
 
-Root cause: a test-isolation assumption (the patched task object is the one the request thread uses) that holds only for
-one import order.
+Root cause: a test-isolation assumption (the patched task object is the one the request thread uses) that holds only
+when no other Celery app is current in the test thread.
 
 ## Safety evaluation
 
@@ -49,7 +50,18 @@ that test. Criticality `minor`.
 
 ## Resolution
 
-Not fixed here. Options for a later change: enter the client as `with TestClient(...) as client:` so the lifespan runs
-`_bind_celery_app()` and `set_default()`, or call `celery_app.set_default()` in the `world` fixture of
-`test_erasure_rollback.py`. Either makes the request thread resolve the same app as the patch. Verify by running
-`pytest tests/workers/test_celery_results.py tests/api/test_erasure_rollback.py` and the full suite.
+Fixed by TASK-249 (CR-012). `backend/tests/api/test_erasure_rollback.py`, `world` fixture only; no assertion and no
+product file changed. The fixture makes the configured `medhub` app both the process default (what the request thread
+resolves) and the current app of the test thread (where the patch resolves), so both see the same task object. It does
+this with `celery_app.set_default()` and `celery_app.set_current()`. `monkeypatch` restores the thread's current app (the
+`celery_app` import comes after that `monkeypatch.setattr`, because the first import itself makes `medhub` current), and
+the autouse `_restore_default_celery_app` fixture in `backend/tests/conftest.py` restores the default app.
+
+`set_default()` alone was not enough: the scratch `Celery("scratch")` created in
+`tests/workers/test_celery_results.py` is the current app of the test thread, so the patch still landed on its task.
+Leaving `set_current()` in place without the restore broke `tests/audit/test_authz_decision_audit.py` in the full suite,
+hence the `monkeypatch`.
+
+Verified: `pytest tests/workers/test_celery_results.py tests/api/test_erasure_rollback.py` failed before (503) and passes
+(6 passed); the file alone passes; full suite 1775 passed, 10 skipped; `black --check .` clean. The same mechanism
+affects `tests/audit/test_authz_decision_audit.py` after `tests/workers`: PRB-104.

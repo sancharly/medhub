@@ -2,11 +2,11 @@
 id: RISK-002
 type: risk
 title: Clinical information attributed to the wrong patient or author
-status: approved
-version: "1.1"
+status: in_review
+version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-10-21"
+updated: "2026-12-11"
 hazard: A clinical entry, attachment or image associated with the wrong patient or the wrong author.
 cause: An identifier handling defect (a wrong foreign key after erasure re-keying, an attachment listed from a stale cache instead of the server, `authorName` populated from the viewer rather than the author) → the UI presents the entry under a patient or author it does not belong to → a clinician reads it as that patient's history.
 harm: Wrong or delayed treatment based on incorrect history; in the worst case a harmful intervention. Serious injury is conceivable but not a direct consequence of the software alone.
@@ -15,10 +15,6 @@ probability_initial: 3
 severity_residual: 4
 probability_residual: 2
 acceptability: alarp
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-10-21"
-approved_digest: 06371b7d07335afed4262aa306fd695ff10f7e5aeff569ba91b2e6b6ef1d5d13
-approval_note: self-approved
 links:
   - target: SOUP-008
     relation: relates_to
@@ -68,8 +64,8 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | Required fields and server-side validation on clinical entry creation | Design | SR-012 | TR-001, TS-007 |
 | FHIR-aligned model with explicit subject/author references | Design | SR-021 | TS-008 |
 | Attachments listed from the authoritative endpoint, not client cache | Design | SR-013, TASK-066 | TR-001, TS-007 |
-| Erasure re-keys clinical data into the anonymized dataset instead of dropping or mis-linking it | Protective | SR-024, TASK-116 | TR-001, TS-004 |
-| Real-database integration tests over repositories, not mock-only | Protective | TASK-110 | none yet |
+| Erasure re-keys the entries of the erased patient only, in one transaction, and refuses later writes for that patient | Protective | SR-024 AC 7 to AC 9; TASK-116, TASK-253 | none yet (planned: TS-004; another patient's rows untouched) |
+| Real-database integration tests over repositories, not mock-only | Protective | TASK-110 | none yet (planned: TASK-110, three composed flows over HTTP) |
 
 ## Residual risk
 
@@ -78,6 +74,8 @@ Severity 4 (unchanged — controls reduce probability, not severity) × probabil
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
+**Change analysis (CR-012, Risk stage, 2026-12-11).** TASK-116 selects rows by the erased patient, so a wrong selection would remove another patient's data; a real-database test covers it. **Proposed residual: 4 × 2 → alarp, unchanged.** It is re-scored in TASK-258.
+
 ## ALARP justification
 
 Software controls cannot lower the severity: a misattributed entry can always reach a clinical decision, and the clinician remains the last safeguard. Probability is already reduced to Remote by server-assigned identities, author taken from the session, and attachments read from the authoritative endpoint; reducing it further would need an independent second check of patient identity on every read, which the clinical workflow cannot carry. The benefit — one consistent, attributed record instead of fragmented paper and e-mail — outweighs the residual risk. Open contributor: TASK-116 (re-keying on erasure).
@@ -85,3 +83,7 @@ Software controls cannot lower the severity: a misattributed entry can always re
 ## Risks introduced by controls
 
 Stricter referential constraints can reject a legitimate write and delay documentation — covered by RISK-007 (availability).
+
+## Version history
+
+- 1.2 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): re-keying control restated for SR-024 1.6 and the two unverified rows given planned verification. Scores unchanged (4 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.

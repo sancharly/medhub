@@ -2,11 +2,11 @@
 id: "SR-033"
 type: software-requirement
 title: "Account activation via email"
-status: approved
-version: "1.2"
+status: in_review
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-07-07"
-updated: "2026-10-21"
+updated: "2026-12-11"
 links:
   - target: "RISK-009"
     relation: mitigates
@@ -35,7 +35,7 @@ Accounts created by administrative personnel or system administrators are initia
 6. An active account can log in using the registered email address and the password set during activation.
 7. If the activation link expires before use, a system administrator or administrative personnel can resend a new activation email, which generates a new single-use link and invalidates any previously issued link for that account.
 8. While an account is inactive (pending activation), the user cannot authenticate or access any part of the application.
-9. Account activation events (link sent, activation completed, link expiry and resend) are recorded in the audit log (per SR-023) with account email and timestamp.
+9. Account activation events (link sent, activation completed, link expiry and resend) are recorded in the audit log (per SR-023) with the account identifier and timestamp; the log does not contain the email address.
 
 ## Origin Requirement
 
@@ -68,3 +68,4 @@ Email-based activation serves two security purposes: it verifies that the regist
   unchanged, so the existing approval stands.
 - 1.2 (2026-10-21) — Tagged `control:protective` (type of the risk control it implements,
   medical-records 0.3.2). Traceability only: the content is unchanged, so the existing approval stands.
+- 1.3 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (CR-012 Plan gate decision, GitHub sancharly/medhub#30). AC 9: the log records the account identifier instead of the email address. Reason: an e-mail address in the append-only audit log could not be removed on erasure (SR-024) and breaks SR-023, under which the log holds identifiers only.

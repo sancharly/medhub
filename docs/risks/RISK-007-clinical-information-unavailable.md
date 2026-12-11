@@ -2,11 +2,11 @@
 id: RISK-007
 type: risk
 title: Clinical information unavailable when needed
-status: approved
-version: "1.22"
+status: in_review
+version: "1.23"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-26"
+updated: "2026-12-11"
 hazard: The application, its database, its object storage or its workers unavailable, or attachments unreadable.
 cause: Single-host outage, database or object-store failure, exhausted connection pool from a session leak, a missing storage SDK (PRB-002), an encryption key rotation that makes old rows unreadable, upload scratch space full under concurrent large uploads (PRB-092), a crafted Deflated DICOM object inflated without bound in the API process, or an optional module (the DICOM viewer) absent from the deployed image → the clinician cannot open the record → they proceed without it or wait.
 harm: Delayed care; decisions made without available history. No direct physical harm from the software itself.
@@ -15,10 +15,6 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-26"
-approved_digest: 8e766e126c09611410a34be43730ecc351ebb6ee73a803d41cd4ddcce5cfa07e
-approval_note: self-approved
 links:
   - target: SOUP-020
     relation: relates_to
@@ -219,6 +215,8 @@ after the push and is not claimed here.
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
+**Change analysis (CR-012, Risk stage, 2026-12-11).** TASK-254 writes and rehearses the missing backup and restore procedure (PRB-057), which answers the "permanent loss" paragraph of the ALARP justification once it is verified. It is a manual procedure: what is written after the last backup is still lost. TASK-250 adds at most ten connections per API process. PRB-075 and PRB-081 stay as accepted anomalies. **Proposed residual: 3 × 2 → alarp, unchanged**: the single host (ADR-0010) still sets it.
+
 ## ALARP justification
 
 Single-host deployment without high availability is a documented MVP decision (ADR-0010, arc42 §11): the product is containerized so HA can be added without redesign. Unavailability delays access but does not corrupt or misattribute information, and the institution's own systems remain available.
@@ -326,3 +324,4 @@ CR-008 (2026-11-25), availability effects introduced by its controls:
   Same version, after the Plan gate (D-B): the upload-path cause is PRB-094 and is controlled by TASK-240 (row added, SR-013 AC 6, TC-007.18 planned); residual unchanged (3 × 2 → alarp), accepted in chat, recorded; stays `in_review` for the MedTrace approval.
 - 1.21 (2026-11-25) — CR-008 Risk stage, §7.4 change analysis (Software Architect role). `cause` and Sequence of events: the module absent from an environment (PRB-048) and pydicom's unbounded inflation of Deflated objects (frame path and upload validation). Two control rows added (module installed and its discovery checked in CI and the image, SR-017 AC 7, TASK-233 and TASK-236; bounded inflation on the frame path, SR-017 AC 6, TASK-234), each with planned verification. PRB-075 assessed: still unreachable with one module. Upload-validation inflation recorded as a known uncontrolled cause outside CR-008. Links `relates_to` SOUP-015 and SOUP-037. Expected residual stated; "Risks introduced by controls" extended. Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.
 - 1.22 (2026-11-26) — TASK-239 (CR-008 verification, Software Architect role): the "planned" verification of the three CR-008 rows replaced by the executed tests, negative controls and started-stack results of 2026-11-26; hosted CI recorded as pending; re-scored from the evidence, 3 × 2 → alarp, unchanged. Content change, so the record stays `in_review` for the owner's acceptance.
+- 1.23 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): backup procedure (PRB-057, TASK-254) and the audit pool assessed. Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.

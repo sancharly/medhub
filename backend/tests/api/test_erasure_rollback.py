@@ -102,12 +102,26 @@ def events(monkeypatch) -> list[str]:
 
 
 @pytest.fixture
-def world(factory, events):
+def world(factory, events, monkeypatch):
     admin = _account(factory, UserType.SYSADMIN)
     target = _account(factory, UserType.PATIENT, first_name="Alice", surname="Smith")
     redis_client = fakeredis.FakeRedis()
     sessions = SessionService(redis_client)
     live = sessions.create_session(target).session
+
+    # PRB-085: the client is not entered, so the lifespan's _bind_celery_app() does not run. Make
+    # the configured app the default (request thread) and this thread's current app (the patch),
+    # so both resolve the same task object whatever test ran before. monkeypatch restores the
+    # thread's current app; the autouse fixture _restore_default_celery_app (tests/conftest.py)
+    # restores the default app. The import comes after the monkeypatch.setattr because the first
+    # import makes the app current, which would otherwise be saved and restored as the "before".
+    from celery import _state as celery_state  # noqa: PLC0415
+
+    monkeypatch.setattr(celery_state._tls, "current_app", None, raising=False)
+    from app.workers.celery_app import celery_app  # noqa: PLC0415 — reads settings on import
+
+    celery_app.set_default()
+    celery_app.set_current()
 
     application = create_app()
     application.dependency_overrides[get_current_user] = lambda: admin

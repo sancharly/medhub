@@ -2,11 +2,11 @@
 id: "SR-034"
 type: software-requirement
 title: "Account deactivation and deletion by system administrator"
-status: approved
-version: "1.2"
+status: in_review
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-07-07"
-updated: "2026-10-31"
+updated: "2026-12-11"
 links:
   - target: "RR-002"
     relation: satisfies
@@ -40,7 +40,7 @@ Access revocation is as critical as access provisioning. When a user leaves an o
 5. A system administrator can permanently delete a user account. Deletion removes the user's authentication credentials and personal identifying information. Clinical records authored by or associated with that user are anonymized or handled per the data retention policy defined under SR-024, not silently erased.
 6. Before permanent deletion the system presents a confirmation step that displays the account's email address and type and requires explicit confirmation; deletion cannot be undone.
 7. A deleted account's email address is released and can be registered to a new account.
-8. Deactivation, reactivation, and deletion events are recorded in the audit log (per SR-023) with: acting administrator's identity, affected account's email and type, operation performed, and timestamp.
+8. Deactivation, reactivation, and deletion events are recorded in the audit log (per SR-023) with: acting administrator's identity, affected account's identifier, operation performed, and timestamp. The account record gives the type, also after deletion; the log does not contain the email address.
 
 ## Origin Requirement
 
@@ -74,3 +74,4 @@ Failure to revoke access promptly when a user leaves is a leading cause of unaut
   unchanged, so the existing approval stands.
 - 1.2 (2026-10-31) — Added `mitigates` links to RISK-001 and RISK-005. Traceability only: the requirement content is unchanged, so the
   existing approval stands (CR-004 Q-7, approved by the human at the plan gate).
+- 1.3 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (CR-012 Plan gate decision, GitHub sancharly/medhub#30). AC 8: the log records the affected account's identifier instead of its email address and type. Reason: an e-mail address in the append-only audit log could not be removed on erasure (SR-024) and breaks SR-023, under which the log holds identifiers only.

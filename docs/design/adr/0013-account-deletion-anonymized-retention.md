@@ -53,6 +53,10 @@ Deletion becomes an **anonymization-and-retention** operation in `SI-IDENTITY` (
 
 **Indefinite retention.** Rejected: contrary to GDPR storage-limitation; a bounded 5-year window with automatic erasure is the storage-limitation control.
 
+## Amendment
+
+2026-12-11 (CR-012 D-1, D-2): [ADR-0027](0027-patient-erasure-deletes-originals-through-a-database-outbox.md) fixes the mapping that "Neutral" left open. Attached files are deleted, not re-keyed.
+
 ## References
 
 - Requirements: SR-024, SR-034, SR-023; NFR-004, NFR-007

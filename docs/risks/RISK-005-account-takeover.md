@@ -2,11 +2,11 @@
 id: RISK-005
 type: risk
 title: Account takeover leading to disclosure or falsified clinical records
-status: approved
-version: "1.12"
+status: in_review
+version: "1.13"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-16"
+updated: "2026-12-11"
 hazard: "An attacker acting as a legitimate user: reading PHI, or writing clinical entries as a clinician."
 cause: Credential stuffing, brute force, a stolen session token (including one brought back after logout, eviction or a password change by a racing session refresh, PRB-064), or a CSRF-able mutating endpoint → the attacker authenticates or rides an authenticated session → they read or write clinical data under someone else's identity.
 harm: Wrong clinical decisions from falsified data, plus privacy harm. Recoverable if detected via the audit trail.
@@ -15,10 +15,6 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 1
 acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-16"
-approved_digest: 9cd5b844d273d2d0b7cf3c1f0cc5b8f4edda8d69ccc5c380b87e30d9bb3777a3
-approval_note: self-approved
 links:
   - target: SOUP-012
     relation: relates_to
@@ -133,6 +129,8 @@ the server expiry, which is unchanged.
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
+**Change analysis (CR-012, Risk stage, 2026-12-11).** Three causes are removed: plain activation tokens and addresses in the broker (PRB-074, TASK-251), a seeder with known passwords in the shipped image (PRB-054, TASK-252), and the missing way to create the first administrator without a default password (SR-032 AC 8, TASK-115). The command adds one path to an administrator account: it needs host access, works only while no administrator exists, and is audited. The missing security review (PRB-103) is made in TASK-113. **Proposed residual: 3 × 1 → acceptable, unchanged**; D-21 asked for PRB-074 to be re-evaluated before the first release, and this does it.
+
 ## Risks introduced by controls
 
 Aggressive lockout enables a denial-of-service against a known account — RISK-007; mitigated by administrator-initiated unlock.
@@ -171,3 +169,4 @@ anyway.
 - 1.11 (2026-11-14, same version, still `in_review`) — Verification cells of the client-session and "client timeout ends the session" rows filled with the TASK-222 tests (TS-001 TC-001.13) after QA round 2 approved them.
 - 1.11 (2026-11-14, same version, still `in_review`) — Client-session row: the PRB-017 items (fake timers, upload 401, `csrf.ts`, generated-types drift) filled with the TASK-146 tests after QA approved them.
 - 1.12 (2026-11-15) — TASK-226 (CR-006 verification): the two "pending (TASK-226)" cells filled with the TC-001.14 result and the date of the unit runs; re-scored from that evidence, 3 × 1 → acceptable, unchanged. Content change on an approved record, so the approval record is cleared and the record returns to review for the owner's acceptance.
+- 1.13 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): PRB-074, PRB-054, PRB-103 and the first-administrator command assessed. Scores unchanged (3 × 1 → acceptable). Content change, so the approval record is cleared and the record returns to review.

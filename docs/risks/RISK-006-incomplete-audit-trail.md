@@ -2,11 +2,11 @@
 id: RISK-006
 type: risk
 title: Audit trail incomplete, so a wrong disclosure or entry goes undetected
-status: approved
-version: "1.8"
+status: in_review
+version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-14"
+updated: "2026-12-11"
 hazard: Security-relevant or clinical-data events not recorded, or recorded without the information needed to reconstruct them.
 cause: A code path bypasses `AuditService`, an audit row is rolled back with the failed request that recorded it, the client IP is not captured, the scrub drops needed context, or the log store is writable → an incident cannot be reconstructed → a wrong disclosure or falsified entry is never noticed or corrected.
 harm: "Indirect: the harms of RISK-001/002/005 persist uncorrected, and the legal obligation to notify cannot be met."
@@ -15,10 +15,6 @@ probability_initial: 3
 severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-14"
-approved_digest: 62b3b27b1e004d059eb8ba6dba82455d67cb9b847e9d8ff0813b4c9beb846f4d
-approval_note: self-approved
 links:
   - target: SOUP-008
     relation: relates_to
@@ -109,6 +105,8 @@ exhaustion) and PRB-032 (no log correlation). Confirmed at verification (TASK-20
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
+**Change analysis (CR-012, Risk stage, 2026-12-11).** PRB-058 and PRB-060 are corrected by TASK-250: refusal rows no longer depend on the request pool, and an allowed decision keeps its row when the request fails (ADR-0016 amendment, proposed). New cause: a busy audit pool fails the request instead of losing the row, an availability effect (RISK-007). PRB-088 stays as an accepted anomaly. **Proposed residual: 2 × 2 → acceptable, unchanged.** Planned verification: TS-009, real PostgreSQL with the request pool exhausted.
+
 ## Risks introduced by controls
 
 Richer audit content increases the PHI footprint of the logs — RISK-008 covers log-side PII, tracked by TASK-138.
@@ -178,3 +176,4 @@ a skipped dataset whose lock holder rolls back would not be erased or counted in
 - 1.6 (2026-11-13) — CR-006 D-27 (PRB-080), §7.4 change analysis (Software Architect role): control row added for SR-023 AC 10 (audit entry committed before the disclosure it records, TASK-227); "Risks introduced by controls" notes the changed reading of an aborted download. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
 - 1.7 (2026-11-14) — CR-006 D-30, §7.4 change analysis (Software Architect role): control row added for the locked retention row (PRB-084, duplicate `ANONYMIZED_DATASET_ERASED` row, TASK-228) with planned verification; "Risks introduced by controls" extended. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
 - 1.8 (2026-11-14) — TASK-228 verification: planned verification of the locked retention row replaced by the tests that ran. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
+- 1.9 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): PRB-058 and PRB-060 control (TASK-250) assessed. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
