@@ -104,9 +104,11 @@ class AccountService:
 
         # Email delivery is best-effort; admin can resend if queue fails (SR-033.7)
         try:
+            from app.db.crypto import encrypt  # noqa: PLC0415
             from app.workers.email_tasks import send_activation_email  # noqa: PLC0415
 
-            send_activation_email.delay(str(account.id), raw_token)
+            # The token reaches the broker only as a field-encryption envelope (PRB-074)
+            send_activation_email.delay(str(account.id), encrypt(raw_token))
         except Exception:
             logger.warning(
                 "Failed to enqueue activation email for account %s; admin resend required",

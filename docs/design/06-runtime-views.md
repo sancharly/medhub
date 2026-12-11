@@ -257,7 +257,7 @@ participant "PostgreSQL" as DB #lightgray
 participant "celery-worker" as WK
 CL -> ER : DELETE /accounts/{id}
 ER -> DB : anonymize, add the dataset row (open transaction)
-ER -> BRK : send_erasure_code_email.delay(dataset id)
+ER -> BRK : send_erasure_code_email.delay(encrypted address, encrypted code, dataset id)
 alt broker unreachable
   ER -> DB : rollback (sessions untouched)
   ER --> CL : 503 erasure-notification-unavailable, Retry-After 30

@@ -9,6 +9,7 @@ import pytest
 
 from app.api.errors import AuthorizationError, ConflictError, NotFoundError
 from app.authz.service import AuthorizationService
+from app.db.crypto import decrypt
 from app.db.models.account import Account, AccountStatus, UserType
 from app.identity.account_service import AccountCreate, AccountService
 
@@ -105,7 +106,7 @@ def test_create_enqueues_activation_email() -> None:
         mock_task.delay.assert_called_once()
         account_id_arg, token_arg = mock_task.delay.call_args.args
         assert account_id_arg == str(account.id)
-        assert token_arg  # raw token must be non-empty
+        assert decrypt(token_arg)  # an envelope of a non-empty token (PRB-074)
 
 
 def test_create_audits_account_created() -> None:
@@ -157,3 +158,52 @@ def test_get_profile_raises_not_found_when_missing() -> None:
     actor = _make_account(UserType.PATIENT)
     with pytest.raises(NotFoundError):
         svc.get_profile(actor, uuid.uuid4())
+
+
+def test_create_hands_celery_an_encrypted_token(celery_messages) -> None:
+    """PRB-074 / SR-022: the broker message holds neither the raw token nor the address (headers,
+    ``argsrepr``, body); the token is an envelope that decrypts to the raw token."""
+    from unittest.mock import patch
+
+    raw = "RAW-ACTIVATION-TOKEN-q7Zr"
+    creator = _make_account(UserType.SYSADMIN)
+    svc = _build_svc(creator)
+    with patch("app.identity.activation.issue_activation_token", return_value=raw):
+        account = svc.create(
+            creator, AccountCreate(email="new@example.com", user_type=UserType.DOCTOR)
+        )
+
+    assert len(celery_messages.sent) == 1
+    assert raw not in celery_messages.text()
+    assert "new@example.com" not in celery_messages.text()
+    args = celery_messages.sent[0][1].body[0]
+    assert args[0] == str(account.id)
+    assert decrypt(args[1]) == raw
+
+
+def test_create_with_a_failing_encryption_enqueues_nothing(caplog, monkeypatch) -> None:
+    """PRB-074 / SR-022: ``encrypt`` raises -> no ``.delay`` (no plaintext fallback), the account
+    is still created (best effort) and one WARNING names the account id only."""
+    import logging
+    from unittest.mock import patch
+
+    creator = _make_account(UserType.SYSADMIN)
+    svc = _build_svc(creator)
+    raw = "RAW-ACTIVATION-TOKEN-q7Zr"
+    # another test's Alembic ``fileConfig`` can leave this logger disabled
+    monkeypatch.setattr(logging.getLogger("app.identity.account_service"), "disabled", False)
+    with (
+        caplog.at_level(logging.DEBUG),
+        patch("app.identity.activation.issue_activation_token", return_value=raw),
+        patch("app.db.crypto.encrypt", side_effect=RuntimeError(f"key {raw}")),
+        patch("app.workers.email_tasks.send_activation_email") as task,
+    ):
+        account = svc.create(
+            creator, AccountCreate(email="new@example.com", user_type=UserType.DOCTOR)
+        )
+
+    task.delay.assert_not_called()
+    own = [r for r in caplog.records if r.name == "app.identity.account_service"]
+    assert len(own) == 1 and own[0].levelno == logging.WARNING and own[0].exc_info is None
+    text = own[0].getMessage() + str(own[0].__dict__)
+    assert str(account.id) in text and raw not in text and "new@example.com" not in text

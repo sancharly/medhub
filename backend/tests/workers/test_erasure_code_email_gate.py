@@ -28,6 +28,7 @@ from testcontainers.postgres import PostgresContainer
 
 import app.db.models  # noqa: F401 — register all models
 import app.workers.email_tasks as et
+from app.db.crypto import encrypt
 from app.db.models.anonymized_dataset import AnonymizedDataset
 from app.db.models.base import Base
 from postgres_image import POSTGRES_IMAGE
@@ -94,7 +95,9 @@ def run(monkeypatch: pytest.MonkeyPatch):
             patch.object(et, "_send_smtp", send),
             patch.object(Task, "retry", _spy),
         ):
-            result = et.send_erasure_code_email.apply(args=(ADDRESS, CODE, DATASET_ID))
+            result = et.send_erasure_code_email.apply(
+                args=(encrypt(ADDRESS), encrypt(CODE), DATASET_ID)
+            )
         return result, retries, send, db
 
     return _run

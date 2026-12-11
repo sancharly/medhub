@@ -9,6 +9,9 @@ Two responsibilities:
    are always picked up fresh.
 """
 
+import json
+from typing import Any
+
 import pytest
 
 _BASELINE_ENV = {
@@ -64,3 +67,43 @@ def _dispose_independent_audit_engines():
     from app.db.repositories.session import dispose_independent_engines
 
     dispose_independent_engines()
+
+
+class CeleryMessages:
+    """What a call site hands to Celery: each task message ``.delay()`` builds."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, Any]] = []
+
+    def text(self) -> str:
+        """Everything a broker or a log could show of the messages: headers (``argsrepr`` and
+        ``kwargsrepr``), properties, the body arguments and the message objects' own repr."""
+        parts = []
+        for name, message in self.sent:
+            parts.append(name)
+            parts.append(json.dumps([message.headers, message.properties], default=repr))
+            parts.append(json.dumps(message.body, default=repr))
+            parts.append(repr(message))
+        return "\n".join(parts)
+
+
+@pytest.fixture
+def celery_messages(monkeypatch: pytest.MonkeyPatch) -> CeleryMessages:
+    """Run ``.delay()`` through the real Celery message building with no broker: the configured
+    app is the current and default app and only its last step (``send_task_message``) is replaced.
+    """
+    from celery import _state
+
+    from app.workers.celery_app import celery_app
+
+    messages = CeleryMessages()
+
+    def _capture(_producer: object, name: str, message: Any, **_options: object) -> None:
+        messages.sent.append((name, message))
+
+    monkeypatch.setattr(celery_app.amqp, "send_task_message", _capture)
+    saved = getattr(_state._tls, "current_app", None)
+    celery_app.set_current()
+    celery_app.set_default()
+    yield messages
+    _state._tls.current_app = saved

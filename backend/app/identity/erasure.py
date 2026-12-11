@@ -119,15 +119,19 @@ class ErasureService:
 
         # Enqueue the retrieval-code e-mail BEFORE anything outside the database changes (SR-024
         # AC 6, D-5, D-11): if it cannot be queued the erasure fails as a whole, the request's
-        # transaction rolls back and the sessions stay valid. The raw code is passed to the task
-        # and discarded after sending, never persisted. The task sends it only once the dataset row
-        # is visible, i.e. this transaction committed (PRB-083): if the commit then fails the row
-        # never appears and the task drops the code instead of e-mailing an erasure that did not
-        # happen.
+        # transaction rolls back and the sessions stay valid. The code and the address are passed
+        # to the task encrypted, and the raw code is never persisted. The task sends it only once
+        # the dataset row is visible, i.e. this transaction committed (PRB-083): if the commit then
+        # fails the row never appears and the task drops the code instead of e-mailing an erasure
+        # that did not happen.
         try:
+            from app.db.crypto import encrypt  # noqa: PLC0415
             from app.workers.email_tasks import send_erasure_code_email  # noqa: PLC0415
 
-            send_erasure_code_email.delay(original_email, raw_code, str(dataset.id))
+            # Address and code reach the broker only as field-encryption envelopes (PRB-074)
+            send_erasure_code_email.delay(
+                encrypt(original_email), encrypt(raw_code), str(dataset.id)
+            )
         except Exception as exc:
             # No exc_info and no exception text: they can carry the broker URL or the address.
             logger.warning(

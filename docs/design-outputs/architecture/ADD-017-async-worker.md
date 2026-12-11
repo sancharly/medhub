@@ -2,15 +2,11 @@
 id: ADD-017
 type: architecture-doc
 title: Async Worker (SI-WORKER)
-status: approved
-version: "1.6"
+status: in_review
+version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-14"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-14"
-approved_digest: 0af20e3a619b3d25caff4bf2ee85a6aae59498ef1fc71a2316832bc83f481723
-approval_note: self-approved
+updated: "2026-12-11"
 links:
   - target: SR-024
     relation: implements
@@ -55,6 +51,22 @@ Celery tasks: send activation & appointment emails, session-revocation propagati
   `try/except` around `_send_smtp`; absent at the last check: the code is dropped with one WARNING naming only
   the dataset id; the check cannot be made at the last check: the e-mail is sent with a WARNING (a lost code for
   a committed erasure is worse than a misleading e-mail).
+  **CR-012 (TASK-251, PRB-074, SR-022):** the activation token (`send_activation_email`) and the e-mail address
+  and retrieval code (`send_erasure_code_email`) reach Redis, and so its append-only file, only as
+  field-encryption envelopes (`app.db.crypto.encrypt`, ADR-0018): the three call sites (account creation,
+  resend, erasure) encrypt before `.delay(...)`, an encryption failure fails closed (no plaintext fallback:
+  the best-effort enqueue logs a WARNING with the account id, the erasure rolls back with the 503), and the
+  identifiers (account id, dataset id) stay plain. Each task attempt decrypts its arguments first
+  (`_open_argument`), so a retry carries the envelope again and no decrypted value reaches retry arguments,
+  exception messages or logs; a retired key still decrypts a message queued before a rotation. An argument
+  that cannot be decrypted (no envelope, a key id that is not configured, a tampered value, a non-string)
+  ends the task with one ERROR naming the account id or dataset id only: nothing is sent, nothing is
+  retried, no exception text is logged. The erasure task does not re-raise the SMTP library's exception,
+  whose text can carry the address (`SMTPRecipientsRefused`): it raises `SmtpSendError` with the exception
+  class name only. A message queued by an older version is not supported: backend and beat are stopped and the
+  `celery` list and the worker's `unacked` hash are both drained to 0 before the upgrade (`infra/DEPLOY.md`;
+  worst case about 17 minutes; a message still pending is dropped and an erasure code cannot be recovered). No schema change and no new setting. The other tasks (`send_appointment_notification`,
+  `propagate_session_kill`, the retention sweep) take identifiers only and stay as they are.
 - `U-WK-SessionRevoke` — propagate deactivation session-kill within 30s (SR-034.2).
 - `U-WK-RetentionErase` — scheduled job that permanently erases anonymized datasets past their 5-year retention deadline (SR-024.4, ADR-0013).
   **CR-006 (TASK-141):** a first session lists the ids of the expired datasets (a batch of 100); then one
@@ -93,8 +105,6 @@ Celery tasks: send activation & appointment emails, session-revocation propagati
   each given its own `command:` through an entrypoint that ends in `exec "$@"` (PRB-061); the
   worker refuses missing or placeholder secrets on `worker_init` and beat on `beat_init`
   (`U-DEP-SecretRule`, ADD-026). Exactly one beat runs the retention schedule.
-- Open: activation tokens, retrieval codes and an erased user's e-mail address travel as task
-  arguments through Redis in plaintext (PRB-074).
 
 Class B requires decomposition down to software units, not per-unit detailed design
 (§5.4.2–5.4.4 are class C). Each unit above is independently unit-testable and is the granularity
@@ -132,3 +142,5 @@ Participates in RISK-008, RISK-009 (see `docs/risks/`); the control measures are
 - 1.4 (2026-11-13) — CR-006 Plan stage (Software Architect role): retention sweep isolation, session release and retries (SR-024 AC 5) and the enqueue policy of D-5 marked "CR-006 (planned)". Content change, so the 1.3 approval record is cleared and the record returns to review.
 - 1.5 (2026-11-14) — TASK-141 (CR-006): "planned" markers of the retention sweep and of the enqueue policy removed; the implemented behaviour described (per-dataset session and transaction, retry, failed-count log). Approval record cleared; `in_review`.
 - 1.6 (2026-11-14) — TASK-228 (CR-006 D-30, PRB-083, PRB-084): the erasure e-mail task checks the dataset row before sending; the retention sweep locks the dataset row. Approval record cleared; `in_review`.
+- 1.7 (2026-12-11) — TASK-251 (CR-012, PRB-074): credentials and the erased user's address travel as field-encryption envelopes; the "open" item removed. Approval record cleared; `in_review`.
+- 1.8 (2026-12-11) — TASK-251 round 2 (QA H-1): the upgrade precondition is both counters, `llen celery` and `hlen unacked`, with backend and beat stopped; a pending message is dropped and an erasure code cannot be recovered. Approval record stays cleared; `in_review`.

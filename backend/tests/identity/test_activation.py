@@ -11,6 +11,7 @@ import pytest
 from app.api.errors import AuthorizationError, UnauthenticatedError
 from app.auth.password import PasswordService
 from app.authz.service import AuthorizationService
+from app.db.crypto import decrypt
 from app.db.models.account import Account, AccountStatus, UserType
 from app.identity.activation import ActivationService, issue_activation_token
 
@@ -192,7 +193,7 @@ def test_resend_activation_enqueues_email() -> None:
         mock_task.delay.assert_called_once()
         account_id_arg, token_arg = mock_task.delay.call_args.args
         assert account_id_arg == str(acct.id)
-        assert token_arg  # raw token must be non-empty
+        assert decrypt(token_arg)  # an envelope of a non-empty token (PRB-074)
 
 
 def test_password_policy_error_is_400() -> None:
@@ -223,3 +224,51 @@ def test_resend_activation_invalidates_old_token() -> None:
 
     assert acct.activation_token_hash != first_hash
     assert new_raw != first_raw
+
+
+def test_resend_hands_celery_an_encrypted_token(celery_messages) -> None:
+    """PRB-074 / SR-022: the resend's broker message holds no raw token, only an envelope."""
+    acct = _make_inactive_account()
+    actor = Account(
+        id=uuid.uuid4(),
+        email="admin@example.com",
+        user_type=UserType.ADMIN,
+        status=AccountStatus.ACTIVE,
+    )
+    raw = _build_svc(acct).resend_activation(actor, acct.id)
+
+    assert len(celery_messages.sent) == 1
+    assert raw not in celery_messages.text()
+    assert acct.email not in celery_messages.text()
+    args = celery_messages.sent[0][1].body[0]
+    assert args[0] == str(acct.id)
+    assert decrypt(args[1]) == raw
+
+
+def test_resend_with_a_failing_encryption_enqueues_nothing(caplog, monkeypatch) -> None:
+    """PRB-074 / SR-022: ``encrypt`` raises -> no ``.delay`` (no plaintext fallback) and one
+    WARNING naming the account id only; the resend still returns."""
+    import logging
+    from unittest.mock import patch
+
+    acct = _make_inactive_account()
+    actor = Account(
+        id=uuid.uuid4(),
+        email="admin@example.com",
+        user_type=UserType.ADMIN,
+        status=AccountStatus.ACTIVE,
+    )
+    # another test's Alembic ``fileConfig`` can leave this logger disabled
+    monkeypatch.setattr(logging.getLogger("app.identity.activation"), "disabled", False)
+    with (
+        caplog.at_level(logging.DEBUG),
+        patch("app.db.crypto.encrypt", side_effect=RuntimeError("key user@example.com")),
+        patch("app.workers.email_tasks.send_activation_email") as task,
+    ):
+        raw = _build_svc(acct).resend_activation(actor, acct.id)
+
+    task.delay.assert_not_called()
+    own = [r for r in caplog.records if r.name == "app.identity.activation"]
+    assert len(own) == 1 and own[0].levelno == logging.WARNING and own[0].exc_info is None
+    text = own[0].getMessage() + str(own[0].__dict__)
+    assert str(acct.id) in text and raw not in text and "user@example.com" not in text

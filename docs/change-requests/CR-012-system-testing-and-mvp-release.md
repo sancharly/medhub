@@ -3,7 +3,7 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.1"
+version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
 updated: "2026-12-11"
@@ -25,6 +25,8 @@ links:
   - target: PRB-088
     relation: resolves
   - target: PRB-103
+    relation: resolves
+  - target: PRB-105
     relation: resolves
   - target: SR-024
     relation: relates_to
@@ -118,7 +120,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 
 **In scope**
 
-- Corrections: PRB-085 (TASK-249), PRB-058 and PRB-060 (TASK-250), PRB-088 (TASK-260), PRB-074 (TASK-251), PRB-054 (TASK-252), PRB-057 (TASK-254), PRB-103 (TASK-113).
+- Corrections: PRB-085 (TASK-249), PRB-058 and PRB-060 (TASK-250), PRB-088 (TASK-260), PRB-074 (TASK-251), PRB-054 (TASK-252), PRB-057 (TASK-254), PRB-103 (TASK-113), PRB-105 (TASK-251, the step-5 fix of `infra/log-secrets-check.sh`).
 - SR-024 AC 7 to AC 9 (TASK-116, TASK-253) and SR-032 AC 8 (TASK-115).
 - Verification and release records (the other tasks below).
 
@@ -191,5 +193,6 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 
 ## Version history
 
+- 1.2 (2026-12-11) — PRB-105 (log-secrets-check step 5, found in TASK-251) added as resolved by this CR. `in_progress`.
 - 1.1 (2026-12-11) — Plan approved by the human: D-7 to D-11 added, TASK-260 planned, `in_progress`.
 - 1.0 (2026-12-11) — Created (Software Architect role, GitHub sancharly/medhub#30).

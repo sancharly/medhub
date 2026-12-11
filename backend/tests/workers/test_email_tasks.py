@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from unittest.mock import MagicMock, patch
 
+from app.db.crypto import encrypt
 from app.workers.email_renderer import render_activation_email, render_appointment_notification
 from app.workers.notifications import Notification, NotificationChannel, NotificationStatus
 
@@ -109,7 +110,7 @@ def test_send_activation_email_task_calls_smtp() -> None:
         patch.object(et, "_send_smtp", mock_smtp),
     ):
         # With bind=True, call .run() which doesn't pass the task instance
-        et.send_activation_email.run(acct_id, "fake-token-123")  # type: ignore[attr-defined]
+        et.send_activation_email.run(acct_id, encrypt("fake-token-123"))  # type: ignore[attr-defined]
 
     mock_smtp.assert_called_once()
     notification_arg = mock_smtp.call_args[0][0]
@@ -254,7 +255,7 @@ def test_send_activation_email_token_not_in_audit() -> None:
         ),
         patch.object(et, "_send_smtp"),
     ):
-        et.send_activation_email.run(acct_id, "secret-token-xyz")  # type: ignore[attr-defined]
+        et.send_activation_email.run(acct_id, encrypt("secret-token-xyz"))  # type: ignore[attr-defined]
 
     assert len(captured) == 1
     all_audit_str = str(captured)
@@ -286,7 +287,7 @@ def test_activation_email_link_uses_the_activation_route() -> None:
         patch.object(et, "get_settings") as get_settings,
     ):
         get_settings.return_value.public_base_url = "https://medhub.example"
-        et.send_activation_email.run(acct_id, "tok_en-123")  # type: ignore[attr-defined]
+        et.send_activation_email.run(acct_id, encrypt("tok_en-123"))  # type: ignore[attr-defined]
 
     body = mock_smtp.call_args[0][0].body
     assert "https://medhub.example/activation/tok_en-123" in body

@@ -1,7 +1,14 @@
 """Email Celery tasks (TASK-031).
 
-- send_activation_email(account_id, activation_token)
+- send_activation_email(account_id, activation_token)  token: field-encrypted envelope
+- send_erasure_code_email(recipient_email, retrieval_code, dataset_id)  address, code: envelopes
 - send_appointment_notification(appointment_id)
+
+The credential and address arguments reach Redis (and its append-only file) only as
+``app.db.crypto`` envelopes (PRB-074, SR-022); the task decrypts them inside each attempt, so a
+retry carries the envelope again and no decrypted value reaches retry arguments, exception
+messages or logs. An argument that cannot be decrypted ends the task with an ERROR naming
+identifiers only, sends nothing and is not retried.
 
 SMTP config comes from Settings. Best-effort: bounded retries with
 exponential backoff. Never blocks the request path.
@@ -21,8 +28,10 @@ from email.message import EmailMessage
 from typing import Any
 
 from celery import shared_task
+from cryptography.exceptions import InvalidTag
 
 from app.core.config import get_settings
+from app.db.crypto import decrypt
 from app.workers.email_renderer import render_activation_email, render_appointment_notification
 from app.workers.notifications import Notification, NotificationChannel
 
@@ -34,6 +43,24 @@ _RETRY_BACKOFF = 60  # seconds base; Celery doubles per retry with exponential=T
 # about 10 minutes in all. Kept apart from the SMTP retries (_MAX_RETRIES).
 _COMMIT_CHECKS = 14
 _COMMIT_CHECK_MAX_COUNTDOWN = 60
+
+
+class SmtpSendError(Exception):
+    """The SMTP send failed. Carries the exception class name only: the original's message can
+    hold the recipient address (``SMTPRecipientsRefused``), which the erasure task decrypted."""
+
+
+def _open_argument(value: object) -> str | None:
+    """Decrypt a task argument; ``None`` when it cannot be (no envelope, unknown key id, tampered).
+
+    Nothing about the value or the exception text is kept: the caller logs identifiers only.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        return decrypt(value)
+    except (ValueError, InvalidTag):  # CiphertextFormatError and UnknownKeyError are ValueErrors
+        return None
 
 
 def _send_smtp(notification: Notification) -> None:
@@ -82,13 +109,26 @@ def _send_smtp(notification: Notification) -> None:
     name="workers.send_activation_email",
 )
 def send_activation_email(self: object, account_id: str, activation_token: str) -> None:
-    """Load account, render activation email, send via SMTP, audit (no token in audit)."""
+    """Load account, render activation email, send via SMTP, audit (no token in audit).
+
+    ``activation_token`` is a field-encryption envelope (PRB-074); it is decrypted here, on every
+    attempt. An undecryptable one is logged (account id only) and nothing is sent or retried.
+    """
     from app.audit.actions import AuditAction  # noqa: PLC0415
     from app.audit.service import AuditService  # noqa: PLC0415
     from app.db.models.audit import AuditOutcome  # noqa: PLC0415
     from app.db.repositories.account_repo import AccountRepository  # noqa: PLC0415
     from app.db.repositories.audit_repo import AuditRepository  # noqa: PLC0415
     from app.db.repositories.session import get_db  # noqa: PLC0415
+
+    raw_token = _open_argument(activation_token)
+    if raw_token is None:
+        logger.error(
+            "send_activation_email: the activation token of account %s could not be decrypted;"
+            " nothing sent",
+            account_id,
+        )
+        return
 
     settings = get_settings()
     db = next(get_db())
@@ -99,7 +139,7 @@ def send_activation_email(self: object, account_id: str, activation_token: str) 
             logger.warning("send_activation_email: account %s not found", account_id)
             return
 
-        link = f"{settings.public_base_url}/activation/{activation_token}"
+        link = f"{settings.public_base_url}/activation/{raw_token}"
         subject, body = render_activation_email(account.first_name, link)
         notification = Notification(
             channel=NotificationChannel.EMAIL,
@@ -171,12 +211,26 @@ def send_erasure_code_email(
 ) -> None:
     """Email the anonymized-data retrieval code to the erased account's pre-erasure email.
 
-    The code is passed in-memory only; it is NEVER logged or stored. It is sent only once the
+    ``recipient_email`` and ``retrieval_code`` are field-encryption envelopes (PRB-074): Redis
+    never holds them in the clear. They are decrypted at the start of each attempt and never put
+    back into retry arguments, exception messages or logs; one that cannot be decrypted is logged
+    (dataset id only), nothing is sent and the task is not retried. The code is NEVER logged or
+    stored. It is sent only once the
     erasure's dataset row is visible, i.e. the erasure committed (SR-024 AC 6, PRB-083): while
     it is absent the task re-checks (``commit_checks``), and at the last check it drops the
     code. If the check itself cannot be made the e-mail is sent anyway, so a committed erasure
     never loses its code. SMTP failures keep their own budget of ``_MAX_RETRIES`` retries.
     """
+    address = _open_argument(recipient_email)
+    code = _open_argument(retrieval_code)
+    if address is None or code is None:
+        logger.error(
+            "send_erasure_code_email: an argument of the erasure of dataset %s could not be"
+            " decrypted; nothing sent",
+            dataset_id,
+        )
+        return
+
     try:
         committed: bool | None = _erasure_committed(dataset_id)
     except Exception:
@@ -207,7 +261,7 @@ def send_erasure_code_email(
             "",
             "Use the retrieval code below to access your anonymized dataset:",
             "",
-            "  " + retrieval_code,
+            "  " + code,
             "",
             "Go to " + retrieve_url + " to use this code.",
             "This code is valid for 5 years.",
@@ -215,17 +269,18 @@ def send_erasure_code_email(
     )
     notification = Notification(
         channel=NotificationChannel.EMAIL,
-        recipient=recipient_email,
+        recipient=address,
         subject=subject,
         body=body,
     )
     try:
         _send_smtp(notification)
     except Exception as exc:
+        failure = SmtpSendError(f"SMTP send failed: {type(exc).__name__}")
         smtp_retries = self.request.retries - commit_checks
         if smtp_retries >= _MAX_RETRIES:
-            raise
-        raise self.retry(exc=exc, countdown=_RETRY_BACKOFF * 2**smtp_retries) from exc
+            raise failure from None
+        raise self.retry(exc=failure, countdown=_RETRY_BACKOFF * 2**smtp_retries) from None
     notification.mark_sent()
     logger.info(
         "Erasure retrieval code email sent",

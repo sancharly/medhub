@@ -16,6 +16,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.db.crypto import encrypt
+
 ADDRESS = "a.person@example.org"
 CODE = "RETRIEVAL-CODE-7F3K"
 TOKEN = "ACTIVATION-TOKEN-9Q2"
@@ -73,7 +75,7 @@ def test_erasure_code_email_success_logs_no_address(worker_log) -> None:
     import app.workers.email_tasks as et  # noqa: PLC0415
 
     with patch.object(et, "_send_smtp"), patch.object(et, "_erasure_committed", return_value=True):
-        et.send_erasure_code_email.run(ADDRESS, CODE, DATASET_ID)  # type: ignore[attr-defined]
+        et.send_erasure_code_email.run(encrypt(ADDRESS), encrypt(CODE), DATASET_ID)  # type: ignore[attr-defined]
     out = worker_log.getvalue()
     assert "Erasure retrieval code email sent" in out
     assert ADDRESS not in out and CODE not in out
@@ -98,7 +100,7 @@ def test_activation_email_success_logs_no_address(worker_log) -> None:
         patch.object(audit_mod.AuditService, "record"),
         patch.object(et, "_send_smtp"),
     ):
-        et.send_activation_email.run(account_id, TOKEN)  # type: ignore[attr-defined]
+        et.send_activation_email.run(account_id, encrypt(TOKEN))  # type: ignore[attr-defined]
     out = worker_log.getvalue()
     assert "Activation email sent" in out and account_id in out
     for secret in (ADDRESS, "Ada", "Lovelace", TOKEN):
@@ -114,7 +116,9 @@ def test_erasure_code_email_failure_logs_no_address(worker_log) -> None:
         patch.object(et, "_send_smtp", _refused),
         patch.object(et, "_erasure_committed", return_value=True),
     ):
-        result = et.send_erasure_code_email.apply(args=(ADDRESS, CODE, DATASET_ID))
+        result = et.send_erasure_code_email.apply(
+            args=(encrypt(ADDRESS), encrypt(CODE), DATASET_ID)
+        )
     assert result.failed()
     out = worker_log.getvalue()
     assert "SMTPRecipientsRefused" in out  # the failure was logged: real output is inspected
@@ -166,7 +170,7 @@ def test_success_records_hold_no_address_at_the_source() -> None:
             patch.object(et, "_send_smtp"),
             patch.object(et, "_erasure_committed", return_value=True),
         ):
-            et.send_erasure_code_email.run(ADDRESS, CODE, DATASET_ID)  # type: ignore[attr-defined]
+            et.send_erasure_code_email.run(encrypt(ADDRESS), encrypt(CODE), DATASET_ID)  # type: ignore[attr-defined]
     finally:
         task_logger.removeHandler(handler)
         task_logger.setLevel(saved_level)
@@ -174,3 +178,24 @@ def test_success_records_hold_no_address_at_the_source() -> None:
             lg.disabled = True
     assert seen
     assert all(ADDRESS not in str(r.__dict__) for r in seen)
+
+
+def test_activation_email_retry_and_failure_logs_hold_no_token(worker_log) -> None:
+    """PRB-074, SR-043 AC 3: Celery's retry and failure records of a failing activation e-mail
+    (arguments shown as the envelope) hold neither the token nor the address."""
+    import app.workers.email_tasks as et  # noqa: PLC0415
+
+    account = MagicMock()
+    account.first_name = "Ada"
+    account.email = ADDRESS
+    with (
+        patch("app.db.repositories.session.get_db", side_effect=lambda: iter([MagicMock()])),
+        patch("app.db.repositories.account_repo.AccountRepository.get_by_id", return_value=account),
+        patch("app.audit.service.AuditService.record"),
+        patch.object(et, "_send_smtp", _refused),
+    ):
+        result = et.send_activation_email.apply(args=(str(uuid.uuid4()), encrypt(TOKEN)))
+    assert result.failed()
+    out = worker_log.getvalue()
+    assert "SMTPRecipientsRefused" in out  # the retry and failure records were emitted
+    assert TOKEN not in out and ADDRESS not in out

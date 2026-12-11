@@ -162,6 +162,25 @@ unhealthy store keeps the backend and the reverse proxy down (`up` exits non-zer
 failed dependency); PostgreSQL, Redis and the frontend still start. Read the failed service's log
 (`docker compose -f infra/docker-compose.yml logs object-store-preflight object-store-init db-migrate`).
 
+#### Draining the e-mail queue before an upgrade from a version older than TASK-251
+
+The e-mail tasks now expect field-encrypted arguments. A message queued by the older version (plain
+token, code or address) is logged at ERROR and dropped, and the retrieval code of an erasure that
+already committed is never stored, so a dropped erasure message cannot be recovered. A task waiting
+for a retry is held by the worker in Redis's `unacked` hash, not in the `celery` list, so
+`llen celery` alone can answer `0` while a message is pending. Drain both:
+
+1. Stop what enqueues: `docker compose -f infra/docker-compose.yml stop backend celery-beat`.
+2. Wait until both counters answer `0`, leaving the worker running:
+   `docker compose -f infra/docker-compose.yml exec redis redis-cli llen celery` and
+   `docker compose -f infra/docker-compose.yml exec redis redis-cli hlen unacked`.
+   The worst case is about 17 minutes (about 10 minutes of commit re-checks of an erasure e-mail plus its
+   three SMTP retries of 60, 120 and 240 s).
+3. Only then stop the worker (`stop celery-worker`) and upgrade.
+
+A message still pending when you stop the worker or upgrade is dropped; an erasure code in it cannot be
+recovered.
+
 ### Trusted proxy and the Compose subnet
 
 The backend takes the caller's address from `X-Forwarded-For` only when the request comes from
@@ -935,7 +954,12 @@ id; if one did, `--check` shows it (exit 3) and `--apply` converts it.
    Expect `clinical_entry.description before: <old id>=N`, `converted: N value(s) in B batch(es)`,
    `after: <new id>=N (current)` and exit 0. Then run `--check`: **it must exit 0 and list only the
    new id. A count under the old id means the old key is still needed.** If it exits 3, run `--apply` again.
-6. **Only then remove the retired key.** Delete the `<old id>:<old key>` entry from
+6. **Only then remove the retired key.** First make sure no queued message still carries the old key id:
+   `docker compose -f infra/docker-compose.yml exec redis redis-cli llen celery` and
+   `docker compose -f infra/docker-compose.yml exec redis redis-cli hlen unacked` both answer `0` (or at
+   least 20 minutes have passed since step 4; a pending erasure e-mail can wait about 17 minutes). The
+   `--check` of step 5 covers the database, not the queue, and a message under a removed key id is logged
+   at ERROR and dropped, an erasure code with it. Then delete the `<old id>:<old key>` entry from
    `AT_REST_ENCRYPTION_RETIRED_KEYS` in `infra/.env` (leave the variable empty if that was the only
    entry) and run `docker compose -f infra/docker-compose.yml up -d --build` again. If a stored value
    still names the removed id, `db-migrate` prints `stored values need a key that is not

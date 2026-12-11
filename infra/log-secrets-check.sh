@@ -249,7 +249,12 @@ EXT_STATUS=$(status -b "$JAR" -X POST -H "X-CSRF-Token: $CSRF" "$BASE_URL/api/v1
 # ── 5. Erasure and retrieval ─────────────────────────────────────────────────
 # The API never returns the retrieval code (it goes only into the e-mail task), so the erasure runs
 # in the backend container with the application's own ErasureService, as the account's owner. The
-# task is really enqueued; the worker then tries to send the e-mail.
+# process imports and binds the configured Celery app first, as the API's lifespan does (PRB-071,
+# PRB-105). The earlier snippet imported neither, so `.delay()` resolved Celery's built-in app,
+# which has no broker, the enqueue failed and the erasure rolled back
+# (ErasureNotificationUnavailableProblem): the e-mail task never ran here from TASK-141
+# (2026-11-14) until PRB-105. The task is then really enqueued and the worker
+# receives it (positive control in step 6).
 echo ""
 echo "-- 5. Erasure (retrieval code to the e-mail task) and retrieval --"
 ERASE_OUT=$(compose exec -T -e LC_ERASE="$ERASE_EMAIL" backend python - <<'PY' 2>&1 | tr -d '\r'
@@ -266,7 +271,10 @@ from app.api.routers.lifecycle import _get_erasure_service
 from app.audit.service import AuditService
 from app.core.config import get_settings
 from app.db.models.account import Account
+from app.workers.celery_app import celery_app
 from scripts.setup_test_data import get_engine
+
+celery_app.set_default()  # PRB-105: the API does this in its lifespan (_bind_celery_app)
 
 with Session(get_engine()) as session:
     account = session.execute(
@@ -303,6 +311,12 @@ done
 REDACTED=$(grep -cF '/api/v1/activation/[redacted]' "$WORK/reverse-proxy.log" || true)
 [ "$REDACTED" -ge 1 ] && check "the proxy logged the activation requests, path redacted ($REDACTED lines)" "ok" \
     || check "the proxy logged the activation requests, path redacted" "no redacted path in the proxy log"
+# Positive control for the retrieval code and the erased address: the worker received and ran the
+# erasure e-mail task, so their absence below is not because the task never ran.
+# Count only a finished run: the worker's start-up banner also names the task.
+TASK_RAN=$(grep -cE 'Task workers\.send_erasure_code_email\[[^]]+\] succeeded' "$WORK/celery-worker.log" || true)
+[ "$TASK_RAN" -ge 1 ] && check "the worker ran the erasure e-mail task ($TASK_RAN log lines)" "ok" \
+    || check "the worker ran the erasure e-mail task" "no log line shows workers.send_erasure_code_email succeeded"
 KNOWN="$WORK/known"
 mkdir -p "$KNOWN"
 printf '%s' "$TOKEN" > "$KNOWN/activation token"
@@ -312,6 +326,7 @@ printf '%s' "$PASSWORD" > "$KNOWN/test password"
 printf '%s' "$ACT_PASSWORD" > "$KNOWN/activation password"
 printf '%s' "$REJECTED_PASSWORD" > "$KNOWN/rejected activation password"
 printf '%s' "$RETRIEVAL_CODE" > "$KNOWN/retrieval code"
+printf '%s' "$ERASE_EMAIL" > "$KNOWN/erased address"
 for f in "$WORK"/env-values/*; do
     cp "$f" "$KNOWN/env $(basename "$f" | tr '_' ' ')"
 done

@@ -13,16 +13,21 @@ from app.api.errors import AuthorizationError, UnauthenticatedError
 from app.auth.password import PasswordService
 from app.auth.session import SessionService
 from app.authz.service import AuthorizationService
+from app.db.crypto import decrypt
 from app.db.models.account import Account, AccountStatus, UserType
 from app.db.models.anonymized_dataset import AnonymizedDataset
 from app.identity.erasure import ErasureService
 
 
 @pytest.fixture(autouse=True)
-def _no_broker():
-    """No broker in unit tests: ``.delay`` is a no-op unless a test patches it itself."""
+def _no_broker(request: pytest.FixtureRequest):
+    """No broker in unit tests: ``.delay`` is a no-op unless a test patches it itself or asks for
+    ``celery_messages``, which builds the real message and stops before the broker."""
     from unittest.mock import patch  # noqa: PLC0415
 
+    if "celery_messages" in request.fixturenames:
+        yield
+        return
     with patch("app.workers.email_tasks.send_erasure_code_email.delay"):
         yield
 
@@ -251,8 +256,10 @@ def test_erase_enqueues_email_with_pre_erasure_address() -> None:
         result = svc.delete(actor, target.id)
         mock_task.delay.assert_called_once()
         recipient, code, dataset_id = mock_task.delay.call_args.args
-        assert recipient == "original@example.com"
-        assert code == result.retrieval_code
+        # PRB-074: the broker gets envelopes, never the address or the code
+        assert "original@example.com" not in recipient and result.retrieval_code not in code
+        assert decrypt(recipient) == "original@example.com"
+        assert decrypt(code) == result.retrieval_code
         # the task gates the e-mail on this dataset being committed (TASK-228, PRB-083)
         assert dataset_id == str(svc._dataset_repo.add.call_args.args[0].id)  # noqa: SLF001
         # The PII was severed — account email is now anonymized
@@ -354,3 +361,57 @@ def test_retrieval_code_not_in_audit_log() -> None:
     # Confirm the raw retrieval code never appears in any audit call
     all_audit_calls = str(mock_audit.record.call_args_list)
     assert result.retrieval_code not in all_audit_calls
+
+
+def test_erase_hands_celery_an_encrypted_address_and_code(celery_messages) -> None:
+    """PRB-074 / SR-022, RISK-008: the broker message holds neither the erased user's address nor
+    the retrieval code (headers, ``argsrepr``, body); both are envelopes of the right values."""
+    actor = _make_account(UserType.SYSADMIN)
+    target = _make_account(UserType.PATIENT)
+    target.email = "erased.person@example.com"
+    svc = _build_svc(target)
+
+    result = svc.delete(actor, target.id)
+
+    assert len(celery_messages.sent) == 1
+    text = celery_messages.text()
+    assert "erased.person@example.com" not in text and result.retrieval_code not in text
+    recipient, code, dataset_id = celery_messages.sent[0][1].body[0]
+    assert decrypt(recipient) == "erased.person@example.com"
+    assert decrypt(code) == result.retrieval_code
+    assert dataset_id == str(svc._dataset_repo.add.call_args.args[0].id)  # noqa: SLF001
+
+
+def test_erasure_with_a_failing_encryption_fails_closed_and_enqueues_nothing(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PRB-074 / SR-022: ``encrypt`` raises -> the erasure fails as for an unreachable broker (503),
+    ``.delay`` is never called (no plaintext fallback), the sessions stay and no value is logged."""
+    import logging  # noqa: PLC0415
+    from unittest.mock import patch  # noqa: PLC0415
+
+    from app.api.errors import ErasureNotificationUnavailableProblem  # noqa: PLC0415
+
+    actor = _make_account(UserType.SYSADMIN)
+    target = _make_account(UserType.PATIENT)
+    target.email = "erased.person@example.com"
+    svc = _build_svc(target)
+    r = svc._session_svc._redis  # noqa: SLF001
+    live = svc._session_svc.create_session(target).session  # noqa: SLF001
+    # another test's Alembic ``fileConfig`` can leave this logger disabled
+    monkeypatch.setattr(logging.getLogger("app.identity.erasure"), "disabled", False)
+
+    with (
+        caplog.at_level(logging.DEBUG),
+        patch("app.db.crypto.encrypt", side_effect=RuntimeError("key erased.person@example.com")),
+        patch("app.workers.email_tasks.send_erasure_code_email.delay") as delay,
+        pytest.raises(ErasureNotificationUnavailableProblem),
+    ):
+        svc.delete(actor, target.id)
+
+    delay.assert_not_called()
+    assert r.exists(f"session:{live.session_id}"), "sessions must not be invalidated"
+    assert svc._audit_svc.record.call_count == 0  # type: ignore[attr-defined]  # noqa: SLF001
+    own = [rec for rec in caplog.records if rec.name == "app.identity.erasure"]
+    assert len(own) == 1 and own[0].levelno == logging.WARNING and own[0].exc_info is None
+    assert "erased.person@example.com" not in own[0].getMessage() + str(own[0].__dict__)

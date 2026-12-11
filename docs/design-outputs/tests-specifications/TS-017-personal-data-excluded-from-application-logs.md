@@ -3,10 +3,10 @@ id: "TS-017"
 type: test-specification
 title: "Personal data excluded from application logs verification"
 status: approved
-version: "1.5"
+version: "1.7"
 author: "Carlos Santiago Liceras"
 created: "2026-11-06"
-updated: "2026-11-14"
+updated: "2026-12-11"
 links:
   - target: "SR-043"
     relation: verifies
@@ -15,6 +15,8 @@ links:
   - target: "SR-023"
     relation: verifies
   - target: "SR-024"
+    relation: verifies
+  - target: "SR-022"
     relation: verifies
 tags: ["level:unit", "level:integration", "class:B", "cr:CR-004"]
 ---
@@ -51,6 +53,8 @@ records are emitted.
 | TC-017.7 | SR-043 AC 1; SR-024 AC 6 | `backend/tests/identity/test_erasure.py::test_erasure_enqueue_failure_logs_warning_without_personal_data` | A failed enqueue of the erasure retrieval-code e-mail writes one WARNING naming only the dataset id (no `exc_info`; no address, retrieval code or broker URL, though the raised exception carries them), and the request then fails with the 503 problem | The test passes; adding `exc_info=True` or the exception text fails it |
 | TC-017.8 | SR-043; SR-024 AC 5 | `backend/tests/workers/test_retention_tasks.py::test_sweep_retries_at_most_three_times_then_logs_count` | After the third retry the sweep logs one ERROR holding the number of datasets not erased (an integer) and no dataset id or content; the per-dataset ERROR holds the dataset id and the exception class, not its text | The test passes; logging a dataset id in the final record fails it |
 | TC-017.9 | SR-043; SR-024 AC 6 | `backend/tests/workers/test_erasure_code_email_gate.py::test_erasure_e_mail_drop_and_unconfirmed_logs_hold_no_personal_data` | With a known address and retrieval code, the WARNING of the drop path (erasure never committed) and of the unconfirmed path (the check cannot be made, exception text carrying the address) each name only the dataset id; they hold neither the address, the code nor the exception text, and have no `exc_info`; the re-check retries are made without `exc` | The test passes; passing `exc=` to the re-check retry, or logging the exception, fails it |
+| TC-017.10 | SR-022; SR-043; RISK-005, RISK-008 (TASK-251, PRB-074) | `backend/tests/identity/test_account_service.py::test_create_hands_celery_an_encrypted_token`, `backend/tests/identity/test_activation.py::test_resend_hands_celery_an_encrypted_token`, `backend/tests/identity/test_erasure.py::test_erase_hands_celery_an_encrypted_address_and_code`, and the fail-closed tests `test_create_with_a_failing_encryption_enqueues_nothing`, `test_resend_with_a_failing_encryption_enqueues_nothing`, `test_erasure_with_a_failing_encryption_fails_closed_and_enqueues_nothing` (`encrypt` raises: no `.delay`, one WARNING with the id only, erasure 503 with the sessions kept) (fixture `celery_messages`, `backend/tests/conftest.py`: the real Celery message is built and stops before the broker); started stack: a search of the Redis queue entries and of the append-only file | For account creation, resend and erasure the message Celery builds (headers incl. `argsrepr`/`kwargsrepr`, body, message repr) holds neither the raw token or code nor the address; the secret arguments are `mh1:` envelopes that decrypt to the right values and the identifiers stay plain. On a started stack with the worker stopped, the queue holds the four messages with envelopes only, and neither the queue nor the append-only file (before and after delivery) holds the tokens, the code or the three addresses | The tests pass and fail without the change; the stack search finds 0 occurrences of every known value |
+| TC-017.11 | SR-022; SR-043 AC 3 (TASK-251) | `backend/tests/workers/test_task_argument_encryption.py` (all), `backend/tests/workers/test_email_tasks_logging.py::test_activation_email_retry_and_failure_logs_hold_no_token` | The e-mails are sent with the right link, code and address, also after an SMTP retry and with a key retired by a rotation while the message waited; retry keyword arguments and exceptions hold no decrypted value, and the final SMTP failure of the erasure task names the exception class only. An argument that is plaintext, tampered, under an unknown key id or not a string (each of the address and the code) ends the task with one ERROR naming the account or dataset id, no value and no exception info; nothing is sent, nothing is retried, and the commit check is not run | The tests pass and fail without the change (the logging test is a regression guard) |
 
 ## Acceptance criteria (class B unit level)
 
@@ -70,6 +74,10 @@ See TASK-206 "Verification results" (2026-11-07): backend suite, infra tests, st
 
 See TASK-207 "Implementation notes and verification results" (2026-11-07): backend suite, infra tests, started stack and negative controls.
 
+## Verification results (TASK-251)
+
+See TASK-251 "Implementation notes and verification results" (2026-12-11): backend suite, negative control and the started-stack search of Redis.
+
 ## Version history
 
 - 1.0 (2026-11-06): TASK-138. Created for SR-043 AC 1 to AC 3 (TC-017.1 to TC-017.3). `in_review`.
@@ -83,3 +91,6 @@ See TASK-207 "Implementation notes and verification results" (2026-11-07): backe
 - 1.4 (2026-11-14): QA review of TASK-141 (round 1): `approved` (status only; content unchanged).
 - 1.5 (2026-11-14): TASK-228 (CR-006 D-30). TC-017.9 (drop and unconfirmed WARNINGs of the commit-gated erasure e-mail without personal data) added; TC-017.3 still passes with three SMTP retries (`test_erasure_code_email_failure_logs_no_address`, task now takes the dataset id). Approval cleared, `in_review`.
 - 1.5 (2026-11-14): QA review of TASK-228 (round 1): `approved` (status only; content unchanged).
+- 1.6 (2026-12-11): TASK-251 (CR-012, PRB-074). TC-017.10 (the broker message holds only envelopes; Redis search on a started stack) and TC-017.11 (task side: right e-mail, retry, retired key, undecryptable argument) added; `verifies` SR-022 added. Approval cleared, `in_review`.
+- 1.7 (2026-12-11): TASK-251 round 2 (QA M-2). TC-017.10 adds the three fail-closed tests (`encrypt` raising); a plaintext-fallback mutant at each call site fails them. `in_review`.
+- 1.7 (2026-12-11): QA review of TASK-251 (round 2): `approved` (status only; content unchanged).

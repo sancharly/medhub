@@ -2,13 +2,23 @@
 id: "PRB-074"
 type: problem-report
 title: "Activation tokens, retrieval codes and an erased user's e-mail sit in plaintext in Redis as task arguments"
-status: open
-version: "1.0"
+status: resolved
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-11-07"
-updated: "2026-11-07"
+updated: "2026-12-11"
 criticality: major
-links: []
+links:
+  - target: "SR-022"
+    relation: relates_to
+  - target: "RISK-005"
+    relation: relates_to
+  - target: "RISK-008"
+    relation: relates_to
+  - target: "CR-012"
+    relation: relates_to
+  - target: "TASK-251"
+    relation: relates_to
 tags: ["credentials", "privacy", "hazard:security", "found-in:CR-004-Q-9"]
 ---
 
@@ -71,7 +81,14 @@ is needed. The human sets the final criticality.
 
 ## Resolution
 
-Not fixed. Known anomaly outside CR-004 (D-18). It has no `resolves` link yet.
+Resolved in CR-012 by TASK-251 (2026-12-11), by encrypting the arguments with the field-encryption key (the second direction of the investigation; the append-only file and Redis authentication are unchanged).
+
+- The call sites (`account_service.py`, `activation.py`, `erasure.py`) pass the activation token, the retrieval code and the erased user's address through `app.db.crypto.encrypt` before `.delay(...)`; identifiers stay plain. If encryption fails the enqueue fails (no plaintext fallback).
+- `send_activation_email` and `send_erasure_code_email` decrypt inside each attempt (`_open_argument`); a retry carries the envelope again, and the erasure task no longer re-raises the SMTP exception whose text carries the address. A retired key still decrypts a message queued before a rotation.
+- An undecryptable argument ends the task with one ERROR naming the account or dataset id, sends nothing and is not retried.
+- Started stack (project `t251chk`, throwaway secrets, worker stopped while three accounts were created, one resent and one erased): the four queue entries show `mh1:k1:` envelopes in `argsrepr`; the Redis queue and the append-only file, before and after delivery, hold none of the three tokens, the retrieval code or the three addresses, while the file does hold the task names and envelopes (positive control); the delivered e-mails carry the right link and code and the erased address; no service log holds them.
+- Messages queued by an older version are not supported: before an upgrade backend and beat are stopped and both `llen celery` and `hlen unacked` (tasks waiting for a retry) must answer 0, worst case about 17 minutes (`infra/DEPLOY.md`); a message still pending is dropped and an erasure code cannot be recovered. The same precondition guards the removal of a retired key (rotation step 6).
+- Remaining by design: the task name, the account and dataset ids and the envelopes stay in Redis; Redis still has no `requirepass` and the append-only file stays on (not part of this problem).
 
 ## Source
 
@@ -80,3 +97,4 @@ CR-004 Q-9; human decision 2026-11-07 (CR-004 D-18).
 ## Version history
 
 - 1.0 (2026-11-07) — Created from CR-004 Q-9. `open`, `major`.
+- 1.1 (2026-12-11) — Resolved in CR-012 by TASK-251. `resolved`; the human closes it after the merge.
