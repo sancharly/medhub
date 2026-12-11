@@ -16,9 +16,10 @@ _CREDENTIAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Events committed on their own transaction although their outcome is SUCCESS: the lockout
-# is recorded inside a failing login that ends in a 401 (ADR-0016).
-_INDEPENDENT_ACTIONS = frozenset({AuditAction.ACCOUNT_LOCKOUT})
+# Events committed on their own transaction although their outcome is SUCCESS (ADR-0016): the
+# lockout is recorded inside a failing login that ends in a 401, and an allowed decision stays
+# true when the request then fails (PRB-060). Every other SUCCESS event joins the request.
+_INDEPENDENT_ACTIONS = frozenset({AuditAction.ACCOUNT_LOCKOUT, AuditAction.AUTHZ_ALLOWED})
 
 
 # Closed set of audit fields (SR-023 AC 5, AC 9, ADD-013): a value outside these shapes is
@@ -116,8 +117,8 @@ class AuditService:
         An event is independent when its outcome is FAILURE or its action is in
         ``_INDEPENDENT_ACTIONS``: it is committed at once on its own session, so it survives
         the request ending in an error (get_db rolls the request session back on any
-        exception). An independent row is not atomic with the request (ADR-0016). Every
-        other event joins the request transaction.
+        exception) and uses the independent pool, not the request pool. An independent row is
+        not atomic with the request (ADR-0016). Every other event joins the request transaction.
         Raises ``AuditFieldError`` before anything is written when ``action``, ``target_type``
         or ``target_id`` is outside its closed shape (SR-023 AC 9).
         Raises on persistence failure — never swallows exceptions.

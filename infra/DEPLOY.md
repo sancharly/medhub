@@ -221,11 +221,11 @@ invariant; the deployed values (20 against 20 + 20) were approved by the human f
 SR-026 AC 5 (CR-006 D-24, D-25).
 
 If you change a value: keep the invariant; check that PostgreSQL's `max_connections` (100 by default)
-covers `DB_POOL_SIZE + DB_MAX_OVERFLOW` of every API worker plus the Celery worker, beat and
-`db-migrate`; recreate `backend`. The invariant bounds threads, not requests: a connection belongs to
-the request, so one worker serves about threads + connections requests at the same time (about 60 with
-the deployed values), and a request beyond that waits `DB_POOL_TIMEOUT` and answers 500 (PRB-081,
-open).
+covers `DB_POOL_SIZE + DB_MAX_OVERFLOW` of every API worker, plus 10 for the independent audit pool
+(5 + 5, fixed, ADR-0016) of every API worker, plus the Celery worker, beat and `db-migrate`; recreate
+`backend`. The invariant bounds threads, not requests: a connection belongs to the request, so one
+worker serves about threads + connections requests at the same time (about 60 with the deployed
+values), and a request beyond that waits `DB_POOL_TIMEOUT` and answers 500 (PRB-081, open).
 
 **Attachment size.** The reverse proxy accepts request bodies up to `client_max_body_size 151m` on
 `/api/` (`infra/reverse-proxy/nginx.conf`): the 150 MiB attachment maximum

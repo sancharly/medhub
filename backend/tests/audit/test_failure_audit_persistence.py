@@ -18,6 +18,7 @@ import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.postgres import PostgresContainer
 
@@ -262,3 +263,75 @@ def test_failure_row_persists_while_business_row_and_success_event_roll_back(app
     assert [(r.action, r.outcome) for r in rows] == [
         (AuditAction.AUTHZ_DENIED, AuditOutcome.FAILURE)
     ]
+
+
+def test_success_events_other_than_the_decision_roll_back_with_the_request(app_, factory) -> None:
+    """SR-023 AC 10: only AUTHZ_ALLOWED is independent among the SUCCESS rows."""
+    group_name = f"rolled-back-{uuid.uuid4().hex}"
+    actor = uuid.uuid4()
+
+    @app_.get("/__test/rollback")
+    def _route(db: Session = Depends(get_db)) -> None:
+        db.add(Group(name=group_name))
+        db.flush()
+        audit = AuditService(AuditRepository(db))
+        audit.record(actor, AuditAction.AUTHZ_ALLOWED, "account", None, AuditOutcome.SUCCESS, None)
+        audit.record(actor, AuditAction.AUTH_LOGIN, None, None, AuditOutcome.SUCCESS, None)
+        audit.record(actor, AuditAction.AUTH_LOGOUT, None, None, AuditOutcome.SUCCESS, None)
+        raise AuthorizationError("denied")
+
+    assert _client(app_).get("/__test/rollback").status_code == 403
+
+    with factory() as check:
+        assert check.execute(select(Group).where(Group.name == group_name)).first() is None
+    rows = _rows(factory, actor_id=actor)
+    assert [(r.action, r.outcome) for r in rows] == [
+        (AuditAction.AUTHZ_ALLOWED, AuditOutcome.SUCCESS)
+    ]
+
+
+# --- PRB-058: the independent row does not need the request pool ------------------------------
+
+
+def test_failed_login_row_persists_while_the_request_pool_is_held(
+    app_, factory, runtime_engine, monkeypatch
+) -> None:
+    """With every request-pool connection in use, the failure row still commits (PRB-058).
+
+    The request pool holds two connections: the test keeps one, the login request uses the other.
+    Before the change the independent row asked the same pool for a third, timed out and was lost.
+    """
+    small = create_engine(runtime_engine.url, pool_size=2, max_overflow=0, pool_timeout=1)
+    monkeypatch.setattr("app.db.repositories.session.get_engine", lambda: small)
+    held = small.connect()
+    try:
+        resp = _login(app_, "nobody@example.com", _PASSWORD)
+    finally:
+        held.close()
+        small.dispose()
+
+    assert resp.status_code == 401
+    rows = _rows(factory, action=AuditAction.LOGIN_FAILURE)
+    assert [(r.actor_id, r.outcome) for r in rows] == [(None, AuditOutcome.FAILURE)]
+
+
+# --- A failed independent write still raises (SR-023, ADR-0016) -------------------------------
+
+
+@pytest.mark.parametrize(
+    ("action", "outcome"),
+    [
+        (AuditAction.AUTHZ_ALLOWED, AuditOutcome.SUCCESS),
+        (AuditAction.AUTHZ_DENIED, AuditOutcome.FAILURE),
+    ],
+)
+def test_failed_independent_write_raises(action, outcome) -> None:
+    unreachable = create_engine("postgresql+psycopg2://u:p@127.0.0.1:1/none")
+    session = Session(bind=unreachable)
+    try:
+        with pytest.raises(OperationalError):
+            AuditService(AuditRepository(session)).record(
+                uuid.uuid4(), action, "account", None, outcome, None
+            )
+    finally:
+        session.close()

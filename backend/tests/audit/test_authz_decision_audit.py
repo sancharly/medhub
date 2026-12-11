@@ -502,12 +502,11 @@ def test_allowed_consent_list_writes_one_row(app_, factory) -> None:
     )
 
 
-def test_allowed_row_is_lost_when_the_handler_then_fails_prb_060(app_, factory) -> None:
-    """Documents PRB-060 (known limitation, not a requirement).
+def test_allowed_row_is_kept_when_the_handler_then_fails_prb_060(app_, factory) -> None:
+    """PRB-060: an AUTHZ_ALLOWED row is independent (ADR-0016 amendment, SR-023 AC 7).
 
-    An AUTHZ_ALLOWED row joins the request transaction (ADR-0016); when the handler then fails,
-    ``get_db`` rolls it back, so the allowed decision of a request that ends in an error leaves no
-    row. When PRB-060 is fixed this test flips on purpose: expect one AUTHZ_ALLOWED row.
+    The decision was made, so its row stays when the handler then fails and ``get_db`` rolls the
+    request transaction back: exactly one AUTHZ_ALLOWED row.
     """
     doctor = _make_account(factory, UserType.DOCTOR)
     app_.dependency_overrides[get_current_user] = lambda: doctor
@@ -516,4 +515,7 @@ def test_allowed_row_is_lost_when_the_handler_then_fails_prb_060(app_, factory) 
         resp = _client(app_).get("/api/v1/modules/probe/fail", headers=HEADERS)
 
     assert resp.status_code == 400
-    assert _rows(factory, actor_id=doctor.id) == []
+    rows = _rows(factory, actor_id=doctor.id)
+    assert [(r.action, r.outcome, r.target_id) for r in rows] == [
+        (AuditAction.AUTHZ_ALLOWED, AuditOutcome.SUCCESS, "probe")
+    ]

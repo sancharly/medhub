@@ -2,14 +2,11 @@
 id: ADD-013
 type: architecture-doc
 title: Audit Service (SI-AUDIT)
-status: approved
-version: "1.4"
+status: in_review
+version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-10"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-10"
-approval_note: approved by the human in chat at the close of CR-004
+updated: "2026-12-11"
 links:
   - target: SR-023
     relation: implements
@@ -37,8 +34,12 @@ Append-only audit log of security-relevant events
 
 - `U-AUD-Writer` — append-only event writer (actor/action/target/outcome/ts/source address), no
   plaintext secrets (SR-023). It writes failure and refusal events (outcome FAILURE, and
-  `ACCOUNT_LOCKOUT`) on an independent transaction, so they survive a request that ends in an
-  error; every other event joins the request transaction (ADR-0016).
+  `ACCOUNT_LOCKOUT`) and the allowed decision (`AUTHZ_ALLOWED`) on an independent transaction, so
+  they survive a request that ends in an error; every other event joins the request transaction
+  (ADR-0016 and its amendment of 2026-12-11). The independent write uses a pool of its own
+  (5 + 5 connections, 5 s timeout, same database and runtime role, created on first use per
+  database URL by `get_independent_engine`), so an exhausted request pool does not lose the row;
+  a write that fails raises.
   - It records the originating client address of the request (SR-042) when the caller passes none,
     and no address outside a request (SR-023 AC 6). The address is derived by the
     [ADR-0019](../../design/adr/0019-originating-client-address-trusted-proxy-rule.md) rule, not
@@ -95,3 +96,4 @@ Participates in RISK-006 (see `docs/risks/`); the control measures are carried b
 - 1.2 (2026-10-31) — CR-004 Plan stage (Software Architect role): unit changes for the planned design added (marked "CR-004"), links added. Content change, so the approval record is cleared and the record returns to review. The implementing tasks confirm the unit text when they land.
 - 1.3 (2026-11-08) — TASK-201 (CR-004): unit text replaced with the unit as built. The typed-field wording names the shared module-key pattern and the refusal and counter order, and points to arc42 8.4 for the exact `target_id` shapes (TASK-192); the discovery defect recorded (round 2: corrected to the verified start-up failure). Arc42 sections 05 and 08 hold the narrative. Content change, so the 1.2 approval record is cleared and the record returns to review.
 - 1.4 (2026-11-08) — TASK-201 round 2: `target_id` shapes kept only in arc42 8.4; the discovery note corrected (the backend does not start when the registry delete hits a foreign key). `in_review`.
+- 1.5 (2026-12-11) — TASK-250 (CR-012, PRB-058, PRB-060): `U-AUD-Writer` writes `AUTHZ_ALLOWED` independently and on its own pool. Content change, so the 1.4 approval record is cleared and the record returns to review.

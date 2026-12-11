@@ -29,3 +29,12 @@ def _test_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _dispose_independent_audit_engines():
+    """Close the per-database independent audit pools after each test (ADR-0016)."""
+    yield
+    from app.db.repositories.session import dispose_independent_engines
+
+    dispose_independent_engines()

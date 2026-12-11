@@ -2,11 +2,11 @@
 id: "PRB-058"
 type: problem-report
 title: "Independent audit write waits on the shared connection pool and is lost when the pool is exhausted"
-status: open
-version: "1.0"
+status: resolved
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-10-30"
-updated: "2026-10-30"
+updated: "2026-12-11"
 criticality: minor
 links: []
 tags: ["audit", "security", "backend"]
@@ -70,3 +70,12 @@ Needs a task and a CR. It is outside CR-002's scope unless the human decides oth
 ## Source
 
 QA, CR-002 TASK-183 review (2026-10-30).
+
+## Resolution
+
+Resolved in CR-012 by TASK-250 (2026-12-11), with the ADR-0016 amendment accepted by the human the same day.
+
+- Independent audit rows use their own engine (`get_independent_engine`, `backend/app/db/repositories/session.py`): pool 5, overflow 5, timeout 5 s, created on first use per database URL of the request session's engine, with the same runtime role. `AuditRepository.add_independent` uses it, so an audit write no longer waits on connections held by requests.
+- A write that still fails raises (unchanged); the log-file fallback and login rate limiting named above were not done and stay out of scope.
+- Verification: `test_failed_login_row_persists_while_the_request_pool_is_held` (real PostgreSQL, fails without the change by pool timeout), `test_failed_independent_write_raises`, `backend/tests/db/test_independent_engine.py` (TS-009 TC-009.14). Load run of `backend/scripts/load_test.py`, 20 clients, 120 s, one started stack: 19 626 requests, 0 5xx, 0 transport errors, no `QueuePool limit` line, p95 at most 0.52 s (TASK-250).
+- Connections per API process rise from 40 to at most 50; with the Celery worker and `db-migrate` the total stays near 60 against `max_connections` 100 (arc42 section 7).

@@ -54,3 +54,13 @@ def _restore_default_celery_app():
     saved = _state.default_app
     yield
     _state.default_app = saved
+
+
+@pytest.fixture(autouse=True)
+def _dispose_independent_audit_engines():
+    """Independent audit writes cache one pool per database URL (ADR-0016): close them after each
+    test so a stopped test container leaves no pool behind."""
+    yield
+    from app.db.repositories.session import dispose_independent_engines
+
+    dispose_independent_engines()

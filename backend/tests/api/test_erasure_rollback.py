@@ -84,16 +84,20 @@ class _Probe:
 
 
 @pytest.fixture
-def events(monkeypatch) -> list[str]:
+def events(pg_engine, monkeypatch) -> list[str]:
+    """Order of the request transaction's commit and rollback. The independent audit session of
+    the ``AUTHZ_ALLOWED`` row (own pool, ADR-0016) is not the request transaction: skipped."""
     log: list[str] = []
     commit, rollback = Session.commit, Session.rollback
 
     def _commit(self: Session) -> None:
-        log.append("commit")
+        if self.get_bind() is pg_engine:
+            log.append("commit")
         commit(self)
 
     def _rollback(self: Session) -> None:
-        log.append("rollback")
+        if self.get_bind() is pg_engine:
+            log.append("rollback")
         rollback(self)
 
     monkeypatch.setattr(Session, "commit", _commit)

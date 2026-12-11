@@ -2,11 +2,11 @@
 id: "PRB-060"
 type: problem-report
 title: "An allowed authorization decision leaves no audit row when the request then fails"
-status: open
-version: "1.0"
+status: resolved
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-10-31"
-updated: "2026-10-31"
+updated: "2026-12-11"
 criticality: minor
 links:
   - target: "SR-023"
@@ -74,3 +74,11 @@ ADR-0016), flip the pinning test to expect one row, and re-measure the DICOM fra
 ## Source
 
 QA, TASK-187 review round 1 (2026-10-31).
+
+## Resolution
+
+Resolved in CR-012 by TASK-250 (2026-12-11), with the ADR-0016 amendment accepted by the human the same day, after PRB-058 gave the audit write its own pool.
+
+- `AUTHZ_ALLOWED` is in `_INDEPENDENT_ACTIONS` (`backend/app/audit/service.py`): the allowed decision is committed on its own transaction and stays when the request then fails. Every other SUCCESS row stays in the request transaction (SR-023 AC 10).
+- The pinning test is reversed: `test_allowed_row_is_kept_when_the_handler_then_fails_prb_060` expects exactly one `AUTHZ_ALLOWED` row. `test_success_events_other_than_the_decision_roll_back_with_the_request` shows no other SUCCESS row survives a rolled-back request (TS-009 TC-009.10, TC-009.14).
+- Measured with the 20-client load run: 0 5xx, p95 at most 0.52 s, 13 058 `AUTHZ_ALLOWED` rows written. The DICOM frame path, which the proposed resolution asked to re-measure, was not part of that mix: TASK-112 (SR-026 AC 3) measures it.

@@ -267,6 +267,13 @@ def test_account_lockout_success_event_goes_through_add_independent(service, aud
     audit_repo_mock.add.assert_not_called()
 
 
+def test_authz_allowed_success_event_goes_through_add_independent(service, audit_repo_mock):
+    """PRB-060: the allowed decision keeps its row when the request then fails (SR-023 AC 7)."""
+    _record(service, AuditAction.AUTHZ_ALLOWED, AuditOutcome.SUCCESS)
+    audit_repo_mock.add_independent.assert_called_once()
+    audit_repo_mock.add.assert_not_called()
+
+
 def test_record_has_no_durable_parameter():
     assert "durable" not in inspect.signature(AuditService.record).parameters
 

@@ -3,6 +3,7 @@
 from sqlalchemy.orm import Session
 
 from app.db.models.audit import AuditLog
+from app.db.repositories.session import get_independent_engine
 
 
 class AuditRepository:
@@ -23,10 +24,11 @@ class AuditRepository:
     def add_independent(self, log: AuditLog) -> AuditLog:
         """Persist ``log`` on its own short-lived session, committed at once (ADR-0016).
 
-        The row is not part of the request transaction, so it survives the request ending
-        in an error. A failure to write raises.
+        The session uses the independent pool of the request's database, not the request pool,
+        so the row is neither part of the request transaction nor lost when the request pool
+        is exhausted. A failure to write raises.
         """
-        with Session(bind=self._session.get_bind()) as own:
+        with Session(bind=get_independent_engine(self._session.get_bind().engine)) as own:
             own.add(log)
             own.commit()
         return log

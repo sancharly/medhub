@@ -93,6 +93,9 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         register_all_modules(app, manifests)
 
     yield
+    from app.db.repositories.session import dispose_independent_engines  # noqa: PLC0415
+
+    dispose_independent_engines()
     logger.info("MedHub API shutting down")
 
 
