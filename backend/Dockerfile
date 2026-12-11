@@ -11,7 +11,9 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/alembic.ini ./
 COPY app/ ./app/
-COPY scripts/ ./scripts/
+# Only the two operator tools ship (PRB-054, TASK-252): an explicit list, so a new file in scripts/
+# stays out of the image until someone adds it here. The Docker Build job fails on any other file.
+COPY scripts/check_image_modules.py scripts/migrate_object_store.py ./scripts/
 COPY entrypoint.sh ./entrypoint.sh
 RUN chmod +x entrypoint.sh
 RUN groupadd -r medhub && useradd -r -g medhub medhub

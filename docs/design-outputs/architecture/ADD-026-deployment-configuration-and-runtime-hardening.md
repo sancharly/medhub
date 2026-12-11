@@ -2,16 +2,12 @@
 id: ADD-026
 type: architecture-doc
 title: Deployment configuration, secrets and runtime users (SI-DEPLOY)
-status: approved
-version: "1.8"
+status: in_review
+version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-10-31"
-updated: "2026-11-29"
+updated: "2026-12-11"
 safety_class: B
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 801ff4c01472d1456f91be1fc9e19c494b168cbf42d8a524a94504f0b629db9c
-approval_note: self-approved
 links:
   - target: SR-026
     relation: implements
@@ -104,7 +100,13 @@ concerns were spread over ADR-0010 and the deployment guide with no design recor
   with `--no-control-socket`: nothing uses the `gunicornc` management interface and the service
   user has no home to put its socket in, so the control server otherwise logged an ERROR at every
   start (PRB-041, SOUP-005, TASK-214). A Compose `command:` for `backend` would replace the `CMD`
-  and drop the flag; none is set.
+  and drop the flag; none is set. The image copies exactly two files into `/app/scripts`,
+  `check_image_modules.py` and `migrate_object_store.py` (an explicit `COPY` list): the test-account
+  seeder (`setup_test_data.py`, fixed passwords) and the load test are not in it (SR-041, PRB-054,
+  TASK-252). The Docker Build job fails when `/app/scripts` holds any other file. A tool that needs
+  the seeder or the load test copies it into a temporary folder of the running container with
+  `docker compose cp` and removes the folder afterwards (`infra/log-secrets-check.sh`; the
+  `load_test.py` docstring).
 - `U-DEP-ProxyLogging` — `infra/reverse-proxy/nginx.conf` and `frontend/nginx.conf`: the proxy's access log is an
   allow-list JSON format (`medhub_redacted`: time, client address, method, normalised path with the two activation
   routes replaced by `[redacted]`, protocol, status, bytes, time, upstream status; no request line, query string
@@ -172,3 +174,4 @@ names the setting; a missing grant makes a statement fail until the next `db-mig
 - 1.6 (2026-11-13) — CR-006 Plan stage (Software Architect role): proxy body limit and pool settings marked "CR-006 (planned)"; `implements` SR-013 and SR-026 added. Content change, so the 1.5 approval record is cleared and the record returns to review.
 - 1.7 (2026-11-15) — TASK-225 (QA round 1, MEDIUM 3): the "CR-006 (planned)" marker is removed; the proxy body limit (TASK-135) and the pool settings (TASK-136) are implemented as described. The pool values are stated: code defaults 15, 5, 10, 30 s; deployed (Compose) `API_THREADPOOL_SIZE` 20, `DB_POOL_SIZE` 20, `DB_MAX_OVERFLOW` 20, `DB_POOL_TIMEOUT` 10 s (CR-006 D-24, D-25). Content change on an approved record, so the 1.6 approval record is cleared and the record returns to review.
 - 1.8 (2026-11-29) — TASK-245 (Document Writer): unit `U-DEP-SpaHeaders` added for the SPA Content-Security-Policy and Referrer-Policy and where they are set (TASK-247, CR-009); ADR-0025 added as a governing decision. Content change on an approved record, so the 1.7 approval record is removed. `in_review`. Round 2 (QA of TASK-245): the header locations are stated exactly (activation page `no-referrer`; the upload refusal has no upstream copy).
+- 1.9 (2026-12-11) — TASK-252 (CR-012, PRB-054): `U-DEP-RuntimeUsers` states that the backend image holds only `check_image_modules.py` and `migrate_object_store.py` under `/app/scripts`, the CI check, and how the seeder and the load test are copied in for a run. Content change on an approved record, so the 1.8 approval record is removed. `in_review`.

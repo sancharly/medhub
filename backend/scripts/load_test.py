@@ -11,7 +11,14 @@ Two sub-commands:
 
 * ``seed``  Run INSIDE the backend container (it imports the app and needs DATABASE_URL). Creates
   one doctor and one patient account per client, so that no account holds more than the
-  concurrent-session cap. Idempotent.
+  concurrent-session cap. Idempotent. The image does not hold this file (PRB-054): copy it in for
+  the run and remove it afterwards, from the repository root::
+
+      D=$(docker compose -f infra/docker-compose.yml exec -T backend mktemp -d /tmp/loadtest.XXXXXX)
+      docker compose -f infra/docker-compose.yml cp backend/scripts/load_test.py "backend:$D/"
+      docker compose -f infra/docker-compose.yml exec -T -e LOAD_TEST_PASSWORD \
+          -e PYTHONPATH=/app backend python "$D/load_test.py" seed --clients 20
+      docker compose -f infra/docker-compose.yml exec -T backend rm -rf "$D"
 * ``run``   Needs only httpx and the base URL; runs from anywhere that reaches the API. Prints a
   table and, with ``--json``, writes the result for the verification record.
 

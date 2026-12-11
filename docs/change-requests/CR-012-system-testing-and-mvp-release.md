@@ -3,7 +3,7 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.2"
+version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
 updated: "2026-12-11"
@@ -25,6 +25,8 @@ links:
   - target: PRB-088
     relation: resolves
   - target: PRB-103
+    relation: resolves
+  - target: PRB-106
     relation: resolves
   - target: PRB-105
     relation: resolves
@@ -193,6 +195,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 
 ## Version history
 
+- 1.3 (2026-12-11) — PRB-106 (infra test broken by TASK-251, found in TASK-252) added as resolved by this CR. `in_progress`.
 - 1.2 (2026-12-11) — PRB-105 (log-secrets-check step 5, found in TASK-251) added as resolved by this CR. `in_progress`.
 - 1.1 (2026-12-11) — Plan approved by the human: D-7 to D-11 added, TASK-260 planned, `in_progress`.
 - 1.0 (2026-12-11) — Created (Software Architect role, GitHub sancharly/medhub#30).

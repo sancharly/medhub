@@ -236,6 +236,18 @@ jobs:
       - name: Check the production image discovers the DICOM module
         run: docker run --rm --entrypoint python medhub-backend:ci scripts/check_image_modules.py /app
 
+      # SR-041, PRB-054 (TASK-252, CR-012): the image holds the two operator tools and nothing else under
+      # scripts/, so the test-account seeder (known passwords) and the load test never ship.
+      - name: Check the production image holds only the two operator scripts
+        run: |
+          found=$(docker run --rm --entrypoint ls medhub-backend:ci -1A /app/scripts)
+          expected=$(printf '%s\n' check_image_modules.py migrate_object_store.py)
+          if [ "$found" != "$expected" ]; then
+            echo "ERROR: /app/scripts must hold only check_image_modules.py and migrate_object_store.py; found:"
+            echo "$found"
+            exit 1
+          fi
+
       - name: Build frontend image
         run: docker build -t medhub-frontend:ci ./frontend
 

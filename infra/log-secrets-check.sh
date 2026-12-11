@@ -27,7 +27,9 @@
 # The activation token is issued with the application's own issue_activation_token(): the API never
 # returns it (it goes only into the e-mail), so the account is seeded from inside the backend
 # container. The test user is created with backend/scripts/setup_test_data.py's create_doctor, with
-# a generated password. The e-mailed link itself is the started-stack step 3 of TASK-206.
+# a generated password. The shipped image does not hold that script (PRB-054, TASK-252): each seed
+# step copies it into a temporary folder of the backend container (`docker compose cp`) and removes
+# the folder afterwards. The e-mailed link itself is the started-stack step 3 of TASK-206.
 
 set -uo pipefail
 
@@ -37,7 +39,12 @@ BASE_URL="${BASE_URL:-https://localhost}"
 ENV_FILE="${ENV_FILE:-$SCRIPT_DIR/.env}"
 SERVICES="backend celery-worker celery-beat reverse-proxy frontend db-migrate"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+SEEDER_DIR=""
+cleanup() {
+    rm -rf "$WORK"
+    unstage_seeder
+}
+trap cleanup EXIT
 
 PASS=0
 FAIL=0
@@ -51,6 +58,17 @@ check() {
     fi
 }
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+# The test-account seeder is not in the image: copy it into a temporary folder of the backend
+# container for one run, then remove the folder (the seed snippets import it from $SEEDER_DIR).
+stage_seeder() {
+    SEEDER_DIR=$(compose exec -T backend mktemp -d /tmp/seeder.XXXXXX 2>/dev/null | tr -d '\r')
+    [ -n "$SEEDER_DIR" ] && compose cp "$SCRIPT_DIR/../backend/scripts/setup_test_data.py" \
+        "backend:$SEEDER_DIR/setup_test_data.py" >/dev/null 2>&1
+}
+unstage_seeder() {
+    [ -n "$SEEDER_DIR" ] && compose exec -T backend rm -rf "$SEEDER_DIR" >/dev/null 2>&1
+    SEEDER_DIR=""
+}
 status() { curl -sk -o /dev/null -w "%{http_code}" "$@" 2>/dev/null; }
 wait_for_backend() {
     for _ in $(seq 1 60); do
@@ -105,7 +123,8 @@ for label, value in found.items():
     (out / label.replace(" ", "_")).write_text(value)
 PY
 
-SEED=$(compose exec -T -e LC_EMAIL="$EMAIL" -e LC_PENDING="$PENDING_EMAIL" -e LC_PASSWORD="$PASSWORD" \
+stage_seeder
+SEED=$(compose exec -T -e LC_SEEDER_DIR="$SEEDER_DIR" -e LC_EMAIL="$EMAIL" -e LC_PENDING="$PENDING_EMAIL" -e LC_PASSWORD="$PASSWORD" \
     -e LC_ERASE="$ERASE_EMAIL" \
     backend python - <<'PY' 2>&1 | tr -d '\r'
 import contextlib
@@ -115,11 +134,12 @@ import sys
 import uuid
 
 sys.path.insert(0, "/app")
+sys.path.insert(0, os.environ["LC_SEEDER_DIR"])  # the seeder, copied in for this run
 from sqlalchemy.orm import Session
 
 from app.db.models.account import Account, AccountStatus, UserType
 from app.identity.activation import issue_activation_token
-from scripts.setup_test_data import create_doctor, get_engine
+from setup_test_data import create_doctor, get_engine
 
 with Session(get_engine()) as session:
     with contextlib.redirect_stdout(io.StringIO()):  # the script prints a banner
@@ -140,6 +160,7 @@ with Session(get_engine()) as session:
     print("PENDING_ID=" + str(pending.id))
 PY
 )
+unstage_seeder
 TOKEN=$(printf '%s\n' "$SEED" | sed -n 's/^ACTIVATION_TOKEN=//p' | head -n 1)
 PENDING_ID=$(printf '%s\n' "$SEED" | sed -n 's/^PENDING_ID=//p' | head -n 1)
 if [ -z "$TOKEN" ] || [ -z "$PENDING_ID" ]; then
@@ -257,11 +278,13 @@ EXT_STATUS=$(status -b "$JAR" -X POST -H "X-CSRF-Token: $CSRF" "$BASE_URL/api/v1
 # receives it (positive control in step 6).
 echo ""
 echo "-- 5. Erasure (retrieval code to the e-mail task) and retrieval --"
-ERASE_OUT=$(compose exec -T -e LC_ERASE="$ERASE_EMAIL" backend python - <<'PY' 2>&1 | tr -d '\r'
+stage_seeder
+ERASE_OUT=$(compose exec -T -e LC_SEEDER_DIR="$SEEDER_DIR" -e LC_ERASE="$ERASE_EMAIL" backend python - <<'PY' 2>&1 | tr -d '\r'
 import os
 import sys
 
 sys.path.insert(0, "/app")
+sys.path.insert(0, os.environ["LC_SEEDER_DIR"])  # the seeder, copied in for this run
 import redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -272,7 +295,7 @@ from app.audit.service import AuditService
 from app.core.config import get_settings
 from app.db.models.account import Account
 from app.workers.celery_app import celery_app
-from scripts.setup_test_data import get_engine
+from setup_test_data import get_engine
 
 celery_app.set_default()  # PRB-105: the API does this in its lifespan (_bind_celery_app)
 
@@ -286,6 +309,7 @@ with Session(get_engine()) as session:
     print("RETRIEVAL_CODE=" + result.retrieval_code)
 PY
 )
+unstage_seeder
 RETRIEVAL_CODE=$(printf '%s\n' "$ERASE_OUT" | sed -n 's/^RETRIEVAL_CODE=//p' | head -n 1)
 if [ -z "$RETRIEVAL_CODE" ]; then
     check "the erasure ran and produced a retrieval code" "no code. Last lines: $(printf '%s\n' "$ERASE_OUT" | tail -n 3 | sed -e 's/[A-Za-z0-9_-]\{30,\}/[value]/g' | tr '\n' ' ')"

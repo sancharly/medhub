@@ -3,10 +3,10 @@ id: "PRB-049"
 type: problem-report
 title: "Test-data script fails on datetime.UTC, so it cannot create or update any account"
 status: resolved
-version: "1.1"
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-10-29"
-updated: "2026-10-30"
+updated: "2026-12-11"
 criticality: minor
 links: []
 tags: ["tooling", "test-data", "found-by:TASK-161"]
@@ -33,7 +33,9 @@ the module form correctly (`backend/app/auth/password.py:147`,
 
 ## Impact
 
-Developer tooling only. The script is not part of the shipped application, but several docs name it
+Developer tooling only. The script was not meant to be part of the shipped application, but until
+TASK-252 (PRB-054, CR-012) `backend/Dockerfile` copied it into the image; from TASK-252 the image holds only
+`check_image_modules.py` and `migrate_object_store.py`, so the statement holds. Several docs name it
 as the way to seed accounts for manual testing (`docs/implementation-plan/SMOKE-RESULTS.md:5`,
 TASK-161 step 5). Anyone following those instructions cannot create the test users. It also
 hard-codes the passwords it prints (`doctor123`, `patient123`).
@@ -91,3 +93,8 @@ Results on 2026-10-30: before the fix, the new test failed at `scripts/setup_tes
 with `AttributeError: type object 'datetime.datetime' has no attribute 'UTC'`, which is the
 PRB-049 failure. After the fix, it passes, and so does the whole backend suite (500 passed,
 coverage 91.71 %, `ruff check` clean).
+
+## Version history
+
+- 1.1 (2026-10-30) — Fix and verification (TASK-169). `resolved`.
+- 1.2 (2026-12-11) — TASK-252 (PRB-054): the Impact statement "not part of the shipped application" corrected. Status unchanged.
