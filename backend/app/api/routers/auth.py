@@ -153,6 +153,16 @@ def change_password(
 
     current_hash = actor.password_hash or ""
     if not password_svc.verify(current_hash, body.current_password):
+        # SR-023 AC 1: a FAILURE row is committed on its own transaction (ADR-0016), so it
+        # stays when this request rolls back. The target is the account; no password is stored.
+        AuditService(AuditRepository(db)).record(
+            actor=actor.id,
+            action=AuditAction.PASSWORD_CHANGE_FAILED,
+            target_type="account",
+            target_id=str(actor.id),
+            outcome=AuditOutcome.FAILURE,
+            ip=client_address(request),
+        )
         # Not a 401: that means "no valid session" and the client signs the user out on it.
         raise ValidationProblem(
             "Current password is incorrect.",

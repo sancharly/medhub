@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.postgres import PostgresContainer
 
 import app.db.models  # noqa: F401 — register all models
-from app.api.deps import get_current_user, get_redis
+from app.api.deps import get_current_user, get_redis, get_session, get_session_service
 from app.api.errors import AuthorizationError
 from app.api.routers.attachments import _get_attachment_service
 from app.attachments.service import AttachmentService
@@ -236,6 +236,46 @@ def test_activation_failed_persists_after_401(app_, factory) -> None:
     assert resp.status_code == 401
     rows = _rows(factory, action=AuditAction.ACTIVATION_FAILED)
     assert [(r.target_id, r.outcome) for r in rows] == [(str(acct.id), AuditOutcome.FAILURE)]
+
+
+# --- TC-009.15: PASSWORD_CHANGE_FAILED persists after the 400 (TASK-260, SR-023 AC 1) --------
+
+
+def test_wrong_current_password_leaves_one_committed_failure_row_per_attempt(app_, factory) -> None:
+    acct = _make_account(factory)
+    app_.dependency_overrides[get_current_user] = lambda: acct
+    app_.dependency_overrides[get_session] = lambda: MagicMock()
+    app_.dependency_overrides[get_session_service] = lambda: MagicMock()
+    client = _client(app_)
+    client.cookies.set("medhub_csrf", "token123")
+    attempts = 3
+    wrong = "Wrong-Current-Pass-1!"
+    for _ in range(attempts):
+        resp = client.post(
+            "/api/v1/auth/password",
+            json={
+                "currentPassword": wrong,
+                "newPassword": "Another-Passw0rd!x",
+                "confirmNewPassword": "Another-Passw0rd!x",
+            },
+            headers={"X-CSRF-Token": "token123"},
+        )
+        assert resp.status_code == 400
+        assert resp.json()["errors"][0]["rule"] == "CURRENT_PASSWORD_INCORRECT"
+
+    rows = _rows(factory, action=AuditAction.PASSWORD_CHANGE_FAILED)
+    assert len(rows) == attempts
+    for r in rows:
+        assert r.actor_id == acct.id
+        assert r.outcome == AuditOutcome.FAILURE
+        assert r.target_type == "account"
+        assert r.target_id == str(acct.id)
+        assert r.timestamp is not None
+        assert r.ip is not None
+        assert wrong not in f"{r.action}{r.target_type}{r.target_id}{r.ip}"
+    with factory() as check:
+        stored = check.execute(select(Account.password_hash).where(Account.id == acct.id)).scalar()
+    assert PasswordService().verify(stored, _PASSWORD)
 
 
 # --- TC-009.8: atomicity ---------------------------------------------------------------------

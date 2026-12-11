@@ -105,7 +105,7 @@ exhaustion) and PRB-032 (no log correlation). Confirmed at verification (TASK-20
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
-**Change analysis (CR-012, Risk stage, 2026-12-11).** PRB-058 and PRB-060 are corrected by TASK-250: refusal rows no longer depend on the request pool, and an allowed decision keeps its row when the request fails (ADR-0016 amendment, proposed). New cause: a busy audit pool fails the request instead of losing the row, an availability effect (RISK-007). PRB-088 stays as an accepted anomaly. **Proposed residual: 2 × 2 → acceptable, unchanged.** Planned verification: TS-009, real PostgreSQL with the request pool exhausted.
+**Change analysis (CR-012, Risk stage, 2026-12-11).** PRB-058 and PRB-060 are corrected by TASK-250, and PRB-088 by TASK-260 (a failed current-password check on the password change is recorded as a FAILURE row, written independently): refusal rows no longer depend on the request pool, and an allowed decision keeps its row when the request fails (ADR-0016 amendment, proposed). New cause: a busy audit pool fails the request instead of losing the row, an availability effect (RISK-007). **Proposed residual: 2 × 2 → acceptable, unchanged.** Planned verification: TS-009, real PostgreSQL with the request pool exhausted.
 
 ## Risks introduced by controls
 

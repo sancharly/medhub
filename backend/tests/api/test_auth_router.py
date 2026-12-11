@@ -16,6 +16,7 @@ from app.auth.login import LoginFailure, LoginService, LoginSuccess
 from app.auth.session import Session as UserSession
 from app.auth.session import SessionService
 from app.db.models.account import Account, AccountStatus, UserType
+from app.db.models.audit import AuditOutcome
 from app.db.repositories.session import get_db
 from app.main import create_app
 
@@ -336,7 +337,8 @@ class TestChangePasswordWrongCurrentPassword:
         account.password_hash = original_hash
         session = _auth_as(client, account)
 
-        resp = self._post(client, session)
+        with patch("app.api.routers.auth.AuditService"):
+            resp = self._post(client, session)
 
         client.app.dependency_overrides = {}
         assert resp.status_code == 400
@@ -346,7 +348,7 @@ class TestChangePasswordWrongCurrentPassword:
         assert body["errors"][0]["field"] == "currentPassword"
         assert body["detail"] == "Current password is incorrect."
 
-    def test_wrong_current_password_changes_nothing_and_audits_nothing(self, client):
+    def test_wrong_current_password_changes_nothing_and_audits_one_failure(self, client):
         from app.auth.password import PasswordService
 
         account = _make_account()
@@ -364,5 +366,12 @@ class TestChangePasswordWrongCurrentPassword:
         assert resp.status_code == 400
         assert account.password_hash == original_hash
         db.commit.assert_not_called()
-        audit_cls.return_value.record.assert_not_called()
+        mock_svc.list_account_session_ids.assert_not_called()
         mock_svc.invalidate.assert_not_called()
+        audit_cls.return_value.record.assert_called_once()
+        kwargs = audit_cls.return_value.record.call_args.kwargs
+        assert kwargs["actor"] == account.id
+        assert kwargs["action"] == AuditAction.PASSWORD_CHANGE_FAILED
+        assert kwargs["target_type"] == "account"
+        assert kwargs["target_id"] == str(account.id)
+        assert kwargs["outcome"] == AuditOutcome.FAILURE

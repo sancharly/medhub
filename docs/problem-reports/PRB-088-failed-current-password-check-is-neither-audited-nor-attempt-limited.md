@@ -2,11 +2,11 @@
 id: "PRB-088"
 type: problem-report
 title: "A failed current-password check on POST /auth/password is neither audited nor attempt-limited"
-status: open
-version: "1.1"
+status: resolved
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-11-14"
-updated: "2026-11-16"
+updated: "2026-12-11"
 criticality: minor
 links:
   - target: "SR-023"
@@ -39,9 +39,12 @@ No data integrity, safety-related function or clinical decision is affected dire
 
 ## Resolution
 
+Resolved in CR-012 by TASK-260 (audit only; no attempt limit, which stays out pending an SR-029 change). Original plan:
+
 Not fixed here, and outside CR-006 (D-38). In the later change request: record each failed current-password check as an audit event (SR-023 AC 1) and verify with a test that N wrong current passwords produce N audit events. If that change request also takes the attempt limit (SR-029 change first), verify that the limit refuses further checks. Change the vacuous assertion of `test_wrong_current_password_changes_nothing_and_audits_nothing` to `list_account_session_ids.assert_not_called()` and update the test to the new behaviour.
 
 ## Version history
 
 - 1.0 (2026-11-14) — Raised from the TASK-144 QA review. `open`, `minor`.
 - 1.1 (2026-11-16) — CR-006 D-38: the human read SR-023 AC 1 as covering this re-authentication, so the missing audit event is a defect against SR-023, fixed by a later change request. "Open decision for a human" replaced by the decision; Resolution updated; `relates_to` SR-023 added. Stays `open`, `minor`.
+- 1.2 (2026-12-11) — Resolved by CR-012, TASK-260: a failed current-password check records one `PASSWORD_CHANGE_FAILED` FAILURE row (actor and target the signed-in account, source address, no password), committed on its own transaction (ADR-0016) so it stays after the 400; verified on real PostgreSQL (TC-009.15). The vacuous assertion is now `list_account_session_ids.assert_not_called()` and the pinning test asserts the row. The attempt limit is not added (needs an SR-029 change first); the response and the session are unchanged. Not `closed`: the human closes it.
