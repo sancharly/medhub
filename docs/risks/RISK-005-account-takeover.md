@@ -2,11 +2,11 @@
 id: RISK-005
 type: risk
 title: Account takeover leading to disclosure or falsified clinical records
-status: in_review
+status: approved
 version: "1.13"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-11"
+updated: "2026-12-12"
 hazard: "An attacker acting as a legitimate user: reading PHI, or writing clinical entries as a clinician."
 cause: Credential stuffing, brute force, a stolen session token (including one brought back after logout, eviction or a password change by a racing session refresh, PRB-064), or a CSRF-able mutating endpoint → the attacker authenticates or rides an authenticated session → they read or write clinical data under someone else's identity.
 harm: Wrong clinical decisions from falsified data, plus privacy harm. Recoverable if detected via the audit trail.
@@ -15,6 +15,10 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 1
 acceptability: acceptable
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: 5d626a875147d8cc2308238f8ce468f4e3165ad67229c243889c494985d846c9
+approval_note: self-approved
 links:
   - target: SOUP-012
     relation: relates_to

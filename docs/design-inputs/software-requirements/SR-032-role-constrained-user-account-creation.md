@@ -2,11 +2,15 @@
 id: SR-032
 type: software-requirement
 title: Role-constrained user account creation
-status: in_review
+status: approved
 version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-11"
+updated: "2026-12-12"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: ec484eee4ea7d58315b06e4139896a053d2912b7bf20834fc6600c4ea33c61ad
+approval_note: self-approved
 links:
   - target: UN-012
     relation: derives_from

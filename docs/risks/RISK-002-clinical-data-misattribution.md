@@ -2,11 +2,11 @@
 id: RISK-002
 type: risk
 title: Clinical information attributed to the wrong patient or author
-status: in_review
+status: approved
 version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-11"
+updated: "2026-12-12"
 hazard: A clinical entry, attachment or image associated with the wrong patient or the wrong author.
 cause: An identifier handling defect (a wrong foreign key after erasure re-keying, an attachment listed from a stale cache instead of the server, `authorName` populated from the viewer rather than the author) → the UI presents the entry under a patient or author it does not belong to → a clinician reads it as that patient's history.
 harm: Wrong or delayed treatment based on incorrect history; in the worst case a harmful intervention. Serious injury is conceivable but not a direct consequence of the software alone.
@@ -15,6 +15,10 @@ probability_initial: 3
 severity_residual: 4
 probability_residual: 2
 acceptability: alarp
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: 094aadd422498995e70419b60258c20e3113041f654918c06606b1855771b09f
+approval_note: self-approved
 links:
   - target: SOUP-008
     relation: relates_to

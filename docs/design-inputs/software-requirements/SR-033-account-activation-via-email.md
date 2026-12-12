@@ -1,20 +1,25 @@
 ---
-id: "SR-033"
+id: SR-033
 type: software-requirement
-title: "Account activation via email"
-status: in_review
+title: Account activation via email
+status: approved
 version: "1.3"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-11"
+updated: "2026-12-12"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: 149034c52557698da40646797b8478e0b7c78af858d2c703e323d6fe700f0cc5
+approval_note: self-approved
 links:
-  - target: "RISK-009"
+  - target: RISK-009
     relation: mitigates
-  - target: "UN-012"
+  - target: UN-012
     relation: derives_from
-  - target: "NFR-007"
+  - target: NFR-007
     relation: derives_from
-tags: ["control:protective"]
+tags:
+  - control:protective
 ---
 
 ## Summary

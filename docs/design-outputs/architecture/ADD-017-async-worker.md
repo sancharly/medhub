@@ -2,11 +2,15 @@
 id: ADD-017
 type: architecture-doc
 title: Async Worker (SI-WORKER)
-status: in_review
+status: approved
 version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-11"
+updated: "2026-12-12"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: 7696f81ab8884e88c26ec89e71c85c58f8b0c3f63e9161481cddc5707a25c692
+approval_note: self-approved
 links:
   - target: SR-024
     relation: implements

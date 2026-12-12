@@ -1,24 +1,28 @@
 ---
-id: "SR-034"
+id: SR-034
 type: software-requirement
-title: "Account deactivation and deletion by system administrator"
-status: in_review
+title: Account deactivation and deletion by system administrator
+status: approved
 version: "1.3"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-11"
+updated: "2026-12-12"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: 4dd7c6084deb752b226d2dc54de11424bd29e12d05b3e0a7e4a48b79ba947e83
+approval_note: self-approved
 links:
-  - target: "RR-002"
+  - target: RR-002
     relation: satisfies
-  - target: "UN-012"
+  - target: UN-012
     relation: derives_from
-  - target: "NFR-004"
+  - target: NFR-004
     relation: derives_from
-  - target: "NFR-007"
+  - target: NFR-007
     relation: derives_from
-  - target: "RISK-001"
+  - target: RISK-001
     relation: mitigates
-  - target: "RISK-005"
+  - target: RISK-005
     relation: mitigates
 tags: []
 ---

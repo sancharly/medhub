@@ -2,11 +2,15 @@
 id: ADD-013
 type: architecture-doc
 title: Audit Service (SI-AUDIT)
-status: in_review
+status: approved
 version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-11"
+updated: "2026-12-12"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-12"
+approved_digest: b24827d233762bfaa866f96c15163559dcb0c1d362d40f314b3e7d24369fb054
+approval_note: self-approved
 links:
   - target: SR-023
     relation: implements
