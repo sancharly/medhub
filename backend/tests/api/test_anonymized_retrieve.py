@@ -27,6 +27,7 @@ def _make_dataset() -> AnonymizedDataset:
     ds = MagicMock(spec=AnonymizedDataset)
     ds.id = uuid.uuid4()
     ds.payload = {"original_user_type": "PATIENT"}
+    ds.clinical_entries = None
     return ds
 
 

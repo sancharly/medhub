@@ -20,6 +20,7 @@ from app.db.repositories.account_repo import AccountRepository
 from app.db.repositories.anonymized_dataset_repo import AnonymizedDatasetRepository
 from app.db.repositories.audit_repo import AuditRepository
 from app.db.repositories.consent_repo import ConsentRepository
+from app.db.repositories.erasure_repo import ErasureRepository
 from app.db.repositories.password_history_repo import PasswordHistoryRepository
 from app.db.repositories.session import DbSession
 from app.identity.erasure import ErasureService
@@ -51,6 +52,7 @@ def _get_erasure_service(
         password_svc,
         audit_svc,
         authz_svc,
+        ErasureRepository(db),
     )
 
 

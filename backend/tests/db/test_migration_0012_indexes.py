@@ -203,6 +203,13 @@ def test_without_the_0012_indexes_the_same_lookups_scan(engine, cfg):
             assert f"Seq Scan on {table}" in _explain(conn, stmt), table
 
 
+def _is_0013_item(d: tuple) -> bool:
+    """``add_table pending_object_deletion``, ``add_column anonymized_dataset.clinical_entries``."""
+    if d[0] == "add_table":
+        return d[1].name == "pending_object_deletion"
+    return d[0] == "add_column" and d[2] == "anonymized_dataset" and d[3].name == "clinical_entries"
+
+
 def test_orm_drift_at_head_and_at_0011(engine, cfg):
     """At head the ORM and the migrations agree; at 0011 exactly the two add_index diffs remain."""
 
@@ -210,10 +217,11 @@ def test_orm_drift_at_head_and_at_0011(engine, cfg):
         with engine.connect() as conn:
             return compare_metadata(MigrationContext.configure(conn), Base.metadata)
 
-    command.upgrade(cfg, "0012")
+    command.upgrade(cfg, "head")
     assert _diff() == []
     command.downgrade(cfg, "0011")
-    diff = _diff()
+    # 0013 is also missing at 0011: remove exactly its two items, assert the rest
+    diff = [d for d in _diff() if not _is_0013_item(d)]
     assert sorted((d[0], d[1].name) for d in diff) == [
         ("add_index", "ix_attachment_clinical_entry_id"),
         ("add_index", "ix_consent_grant_doctor_id_active"),

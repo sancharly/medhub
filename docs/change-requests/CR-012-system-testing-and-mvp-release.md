@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.3"
+version: "1.4"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-11"
+updated: "2026-12-12"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -117,6 +117,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-9 | Plan gate: RISK-008 at 3 × 2, ALARP, is accepted. The record itself is approved in MedTrace. |
 | D-10 | Plan gate: SR-032 AC 7, SR-033 AC 9 and SR-034 AC 8 name the account identifier instead of the e-mail address; the three are re-approved in MedTrace. |
 | D-11 | Plan gate: PRB-088 is corrected now (TASK-260), reversing D-4 for it. No attempt limit. |
+| D-12 | 2026-12-12, TASK-116: erasing an account that is already erased is refused (not found) once its row is locked, so a concurrent second request creates no empty dataset and sends no e-mail. |
 
 ## Scope
 
@@ -195,6 +196,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 
 ## Version history
 
+- 1.4 (2026-12-12) — D-12 added (human decision during TASK-116). `in_progress`.
 - 1.3 (2026-12-11) — PRB-106 (infra test broken by TASK-251, found in TASK-252) added as resolved by this CR. `in_progress`.
 - 1.2 (2026-12-11) — PRB-105 (log-secrets-check step 5, found in TASK-251) added as resolved by this CR. `in_progress`.
 - 1.1 (2026-12-11) — Plan approved by the human: D-7 to D-11 added, TASK-260 planned, `in_progress`.

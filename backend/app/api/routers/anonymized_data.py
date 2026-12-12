@@ -18,9 +18,10 @@ from app.db.repositories.account_repo import AccountRepository
 from app.db.repositories.anonymized_dataset_repo import AnonymizedDatasetRepository
 from app.db.repositories.audit_repo import AuditRepository
 from app.db.repositories.consent_repo import ConsentRepository
+from app.db.repositories.erasure_repo import ErasureRepository
 from app.db.repositories.password_history_repo import PasswordHistoryRepository
 from app.db.repositories.session import DbSession
-from app.identity.erasure import ErasureService
+from app.identity.erasure import ErasureService, retrieval_payload
 
 router = APIRouter(prefix="/anonymized-data", tags=["anonymized-data"])
 
@@ -60,6 +61,7 @@ def _get_erasure_service(
         password_svc,
         audit_svc,
         authz_svc,
+        ErasureRepository(db),
     )
 
 
@@ -75,5 +77,5 @@ def retrieve_anonymized_data(
     dataset = svc.retrieve_anonymized(body.retrieval_code)
     return AnonymizedRetrieveResponse(
         dataset_id=dataset.id,
-        payload=dataset.payload or {},
+        payload=retrieval_payload(dataset),
     )

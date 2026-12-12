@@ -2,15 +2,11 @@
 id: ADD-008
 type: architecture-doc
 title: Identity & Account Lifecycle (SI-IDENTITY)
-status: approved
-version: "1.4"
+status: in_review
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-14"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-14"
-approved_digest: eb73f7f57fa75bdeefa685c926cd32683cd576ca6dd8e88f96c2d597e7d3eab4
-approval_note: self-approved
+updated: "2026-12-12"
 links:
   - target: SR-003
     relation: implements
@@ -58,6 +54,19 @@ Account CRUD, role-constrained creation, activation, deactivate/reactivate/delet
   task sends the e-mail only after reading the `anonymized_dataset` row with that id, which is visible to its
   own session only once the erasure's transaction has committed, and drops the code if the row never appears
   (ADD-017; SR-024 AC 6, PRB-083). The enqueue itself stays before `invalidate_all`, inside the transaction.
+  **CR-012 (TASK-116, D-1, D-2, ADR-0027):** for a PATIENT the erasure also re-keys the clinical data, in the same
+  transaction and in this order: lock the account row (`FOR UPDATE`; a second erasure then finds the account
+  erased, and no entry can be added meanwhile); read the entries by `occurred_at`; add the dataset with the
+  entries in its encrypted column `clinical_entries` (JSON: per entry the UTC month, the full text, and per file
+  only content type, size and `removed: true`); record every storage key in `pending_object_deletion`; delete
+  the attachment rows, then the entries; then, for every account type, delete the `in_app_notification` rows of
+  the appointments where the account is patient or doctor and its `password_history` rows; then enqueue the
+  e-mail, audit, and end the sessions last (Redis cannot be rolled back: a failure of that step, or of the commit, leaves every database row as it was but logs the user out). Any failure raises and `get_db`
+  rolls the transaction back, so nothing changes (SR-024 AC 7 to AC 9, SR-022 AC 2, SR-034 AC 5). A doctor's
+  authored entries belong to their patients and stay; appointment, consent and audit rows that still point at
+  the renamed account are left (D-2). The files are deleted after the commit by TASK-253. Retrieval adds
+  `clinical_entries` to the returned payload (`retrieval_payload`); the API schema is unchanged. Rows come
+  from `ErasureRepository`. Only the media type of a file's content type is kept (parameters of the client's header are dropped, anything that is not `type/subtype` becomes `application/octet-stream`), and `account.fhir_extensions` is cleared with the other personal fields.
 
 Class B requires decomposition down to software units, not per-unit detailed design
 (§5.4.2–5.4.4 are class C). Each unit above is independently unit-testable and is the granularity
@@ -90,3 +99,5 @@ Participates in RISK-002, RISK-008 (see `docs/risks/`); the control measures are
 - 1.2 (2026-11-13) — CR-006 Plan stage (Software Architect role): `U-ID-Erasure` fails and rolls back when its code e-mail cannot be enqueued (SR-024 AC 6), marked "CR-006 (planned)". Content change, so the 1.1 approval record is cleared and the record returns to review.
 - 1.3 (2026-11-14) — TASK-141 (CR-006): the "planned" marker of `U-ID-Erasure` removed; the erasure enqueue, the 503 problem and its log are implemented (SR-024 AC 6). Approval record cleared; `in_review`.
 - 1.4 (2026-11-14) — TASK-228 (CR-006 D-30, PRB-083): `U-ID-Erasure` passes the dataset id to the e-mail task, which sends only for a committed erasure. Approval record cleared; `in_review`.
+- 1.5 (2026-12-11) — TASK-116 (CR-012 D-1, D-2, ADR-0027): `U-ID-Erasure` re-keys a patient's clinical entries into the dataset and deletes the originals, and deletes notifications and password history of every erased account. Approval record cleared; `in_review`.
+- 1.6 (2026-12-12) — TASK-116 QA round 1 (M-2, L-2, L-5): content type reduced to its media type, `fhir_extensions` cleared, session behaviour on a failed commit stated. `in_review`.

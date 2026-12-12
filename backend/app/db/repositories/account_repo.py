@@ -16,6 +16,16 @@ class AccountRepository(Repository[Account]):
     def get_by_id(self, id: uuid.UUID) -> Account | None:
         return self.get(id)
 
+    def get_by_id_for_update(self, id: uuid.UUID) -> Account | None:
+        """The account row, locked until the transaction ends (blocks writes that reference it)."""
+        result = self._session.execute(
+            select(Account)
+            .where(Account.id == id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
     def get_by_email(self, email: str) -> Account | None:
         result = self._session.execute(select(Account).where(Account.email == email))
         return result.scalar_one_or_none()

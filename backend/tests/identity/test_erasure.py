@@ -43,7 +43,7 @@ def _make_account(user_type: UserType = UserType.PATIENT) -> Account:
 
 def _build_svc(account: Account | None) -> ErasureService:
     mock_repo = MagicMock()
-    mock_repo.get_by_id.return_value = account
+    mock_repo.get_by_id_for_update.return_value = account
 
     mock_dataset_repo = MagicMock()
 
@@ -59,7 +59,15 @@ def _build_svc(account: Account | None) -> ErasureService:
     pw_svc = PasswordService()
     mock_audit = MagicMock()
 
-    return ErasureService(mock_repo, mock_dataset_repo, session_svc, pw_svc, mock_audit, _authz())
+    return ErasureService(
+        mock_repo, mock_dataset_repo, session_svc, pw_svc, mock_audit, _authz(), _erasure_repo()
+    )
+
+
+def _erasure_repo() -> MagicMock:
+    repo = MagicMock()
+    repo.entries_with_attachments.return_value = []
+    return repo
 
 
 def _authz() -> AuthorizationService:
@@ -108,7 +116,7 @@ def test_erase_stores_argon2id_hash_not_plaintext() -> None:
     actor = _make_account(UserType.SYSADMIN)
     target = _make_account(UserType.PATIENT)
     mock_repo = MagicMock()
-    mock_repo.get_by_id.return_value = target
+    mock_repo.get_by_id_for_update.return_value = target
     mock_dataset_repo = MagicMock()
     stored_datasets: list[AnonymizedDataset] = []
 
@@ -121,7 +129,13 @@ def test_erase_stores_argon2id_hash_not_plaintext() -> None:
 
     r = fakeredis.FakeRedis()
     svc = ErasureService(
-        mock_repo, mock_dataset_repo, SessionService(r), PasswordService(), MagicMock(), _authz()
+        mock_repo,
+        mock_dataset_repo,
+        SessionService(r),
+        PasswordService(),
+        MagicMock(),
+        _authz(),
+        _erasure_repo(),
     )
 
     result = svc.delete(actor, target.id)
@@ -137,7 +151,7 @@ def test_erase_audits_deletion_and_anonymization() -> None:
     actor = _make_account(UserType.SYSADMIN)
     target = _make_account(UserType.PATIENT)
     mock_repo = MagicMock()
-    mock_repo.get_by_id.return_value = target
+    mock_repo.get_by_id_for_update.return_value = target
     mock_dataset_repo = MagicMock()
 
     def fake_add(dataset):
@@ -149,7 +163,13 @@ def test_erase_audits_deletion_and_anonymization() -> None:
     r = fakeredis.FakeRedis()
     mock_audit = MagicMock()
     svc = ErasureService(
-        mock_repo, mock_dataset_repo, SessionService(r), PasswordService(), mock_audit, _authz()
+        mock_repo,
+        mock_dataset_repo,
+        SessionService(r),
+        PasswordService(),
+        mock_audit,
+        _authz(),
+        _erasure_repo(),
     )
 
     svc.delete(actor, target.id)
@@ -190,7 +210,13 @@ def test_retrieve_anonymized_valid_code() -> None:
 
     r = fakeredis.FakeRedis()
     svc = ErasureService(
-        MagicMock(), mock_dataset_repo, SessionService(r), pw_svc, MagicMock(), _authz()
+        MagicMock(),
+        mock_dataset_repo,
+        SessionService(r),
+        pw_svc,
+        MagicMock(),
+        _authz(),
+        _erasure_repo(),
     )
 
     result = svc.retrieve_anonymized(raw_code)
@@ -210,7 +236,13 @@ def test_retrieve_anonymized_wrong_code_raises() -> None:
 
     r = fakeredis.FakeRedis()
     svc = ErasureService(
-        MagicMock(), mock_dataset_repo, SessionService(r), pw_svc, MagicMock(), _authz()
+        MagicMock(),
+        mock_dataset_repo,
+        SessionService(r),
+        pw_svc,
+        MagicMock(),
+        _authz(),
+        _erasure_repo(),
     )
 
     with pytest.raises(UnauthenticatedError):
@@ -235,7 +267,13 @@ def test_retrieve_anonymized_expired_deadline_raises() -> None:
 
     r = fakeredis.FakeRedis()
     svc = ErasureService(
-        MagicMock(), mock_dataset_repo, SessionService(r), pw_svc, MagicMock(), _authz()
+        MagicMock(),
+        mock_dataset_repo,
+        SessionService(r),
+        pw_svc,
+        MagicMock(),
+        _authz(),
+        _erasure_repo(),
     )
 
     with pytest.raises(NotFoundError):
@@ -338,7 +376,7 @@ def test_retrieval_code_not_in_audit_log() -> None:
     actor = _make_account(UserType.SYSADMIN)
     target = _make_account(UserType.PATIENT)
     mock_repo = MagicMock()
-    mock_repo.get_by_id.return_value = target
+    mock_repo.get_by_id_for_update.return_value = target
     mock_dataset_repo = MagicMock()
 
     def fake_add(dataset):
@@ -350,7 +388,13 @@ def test_retrieval_code_not_in_audit_log() -> None:
     r = fakeredis.FakeRedis()
     mock_audit = MagicMock()
     svc = ErasureService(
-        mock_repo, mock_dataset_repo, SessionService(r), PasswordService(), mock_audit, _authz()
+        mock_repo,
+        mock_dataset_repo,
+        SessionService(r),
+        PasswordService(),
+        mock_audit,
+        _authz(),
+        _erasure_repo(),
     )
 
     from unittest.mock import patch  # noqa: PLC0415

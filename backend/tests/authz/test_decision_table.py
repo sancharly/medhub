@@ -268,6 +268,7 @@ def _erasure_service(repo: MagicMock) -> ErasureService:
         PasswordService(),
         MagicMock(),
         _real_authz(),
+        MagicMock(**{"entries_with_attachments.return_value": []}),
     )
 
 
@@ -436,7 +437,7 @@ def test_delete_by_role_and_relation(role: UserType, relation: str, expected: st
     actor = _account(role)
     target = _target_for(actor, relation)
     repo = MagicMock()
-    repo.get_by_id.return_value = target
+    repo.get_by_id_for_update.return_value = target
     svc = _erasure_service(repo)
 
     # The erasure enqueues its code e-mail inside the call (SR-024 AC 6): no broker here.

@@ -22,3 +22,6 @@ from app.db.models.module import GroupModuleEnablement as GroupModuleEnablement
 from app.db.models.module import ModuleRegistry as ModuleRegistry
 from app.db.models.notification import InAppNotification as InAppNotification
 from app.db.models.password_history import PasswordHistory as PasswordHistory
+from app.db.models.pending_object_deletion import (
+    PendingObjectDeletion as PendingObjectDeletion,
+)

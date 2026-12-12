@@ -123,7 +123,10 @@ def _run(engine: Engine, *argv: str) -> tuple[int, str]:
 
 
 def test_discovery_finds_every_encrypted_string_column_of_the_models():
-    assert discover() == [Column("clinical_entry", "id", "description")]
+    assert discover() == [
+        Column("anonymized_dataset", "id", "clinical_entries"),  # TASK-116, ADR-0027
+        Column("clinical_entry", "id", "description"),
+    ]
 
 
 def test_discovery_covers_a_future_column_without_a_change_to_the_command():
@@ -607,7 +610,8 @@ def test_a_write_committed_while_apply_waits_for_the_lock_is_not_overwritten(
 
     def spy(conn, column, **kwargs):
         found = real_scan(conn, column, **kwargs)
-        scanned.setdefault("counts", dict(found.counts))
+        if column.table == "clinical_entry":
+            scanned.setdefault("counts", dict(found.counts))
         return found
 
     monkeypatch.setattr(reencrypt, "scan", spy)
