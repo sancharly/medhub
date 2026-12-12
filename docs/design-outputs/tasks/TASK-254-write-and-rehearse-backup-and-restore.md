@@ -3,7 +3,7 @@ id: "TASK-254"
 type: task
 title: "Write and rehearse the backup and restore procedure"
 status: approved
-version: "1.2"
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
 updated: "2026-12-12"
@@ -115,8 +115,95 @@ Findings (none blocking; carried):
 
 Records (not edited by QA): RISK-008's row "Later erasures applied again after a restore" can cite this task's and QA's rehearsals instead of "planned"; RISK-007's backup row (line 107, "Backup part not met") and its ALARP paragraph, and RISK-011's "What remains: the loss path" and the key-custody row (line 79, `none yet`; RISK-011 has no TASK-254 row although TASK-254 `mitigates` it) need re-scoring from this evidence, which is the human's re-scoring at TASK-258. PRB-057: the procedure exists and is rehearsed; it can be `resolved` by CR-012, with the SR question open. No SR states a backup requirement (SR-028 is records and traceability; TASK-254 `implements` it only by the precedent of RISK-007's deployment row): the human decides whether to add one (for example an SR with an RPO stated by the operator, a rehearsed restore and the erasure re-application), or to record the decision not to in PRB-057.
 
+## Follow-up round (Developer, 2026-12-12): QA round 1 findings
+
+All eight fixed in `infra/DEPLOY.md` (and ADR-0018 for L-5); no code touched. Verified on two throwaway Compose projects (`t254c` source, `t254d` restore; subnets 10.85.85 and 10.86.86; `infra-backend:latest` and `infra-frontend:latest` with `backend/app` mounted read-only, `pull_policy: never`; secrets generated outside the repository), with the guide's code blocks extracted from the document and run as they are (the one edit: `--build` left out, and the e-mail of the example in the password block). The block extraction found that step 2 of the restore is run before PostgreSQL is healthy when pasted straight after `up -d postgres`: the `pg_restore` then fails and changes nothing (single transaction); the guide already says "wait until it is healthy" and the rehearsal waited.
+
+- **M-1** (unpack over the old volume). Fix: step 3 chains the unpack to the empty check with `&&` and prints `attachments restored` or `STOP: volume ... is not empty`; the "Restore" intro now restricts the restore to a new host or to this host after the old stack's containers, network and volumes are removed (including the volume named by `OBJECT_STORE_VOLUME`), and says a second stack beside a running one is not supported (fixed subnet and `ip_range`, ports 80/443, `OBJECT_STORE_VOLUME`); the rehearsal's other-subnet set-up is called a test set-up. Why restrict instead of listing conditions: each condition is a manual change to the compose file or to `infra/.env`, and a wrong one is the data-loss path. Evidence: `OLD-DATA` file planted in `t254d_object_store_data`; the block printed `STOP: volume t254d_object_store_data is not empty ...` and the volume held only `OLD-DATA` (archive not unpacked); after removing it, the same block printed `attachments restored`, and the stack started (`db-migrate`, preflight and init exit 0, backend healthy). Not re-run: the old block on a non-empty volume (QA showed it unpacks).
+- **M-2** (revocations come back). Fix: "What you get back" names them (revoked consent active again, deactivated accounts, passwords changed after a compromise and the password history, group members and modules; lock-outs are not restored because they live in Redis, sessions are gone); new section "Review revocations before reopening" (restore step 6, check 4): where to find them (audit log of the lost database if readable, operations records, users), an audit query, and the redo for each: **Deactivate** (account list, `POST /accounts/{id}/deactivate`), passwords (the application has no force-change command: ageing `account.password_changed_at` past the 180-day expiry makes the next sign-in answer `mustChangePassword`, stated as a direct column update that writes no audit row), group members and modules (`DELETE /groups/{id}/members/{account_id}`, `PUT /groups/{id}/modules/{key}`), consents (only the patient can revoke: no administrator function; the guide says to deactivate the doctor until the patient has revoked). Features checked in code: `backend/app/api/routers/lifecycle.py`, `consents.py` (patient-only), `groups.py`, `auth/password.py` (`MAX_AGE_DAYS = 180`, `is_expired`), `auth/lockout.py` (Redis), `frontend/src/core/admin/accounts/LifecycleActions.tsx`, `frontend/src/auth/ForcedPasswordGate.tsx`. Evidence: after the backup, on the source: a system administrator deactivated the doctor, a patient revoked a consent, another changed the password (all 204); the audit query (block extracted from the guide, time from `MANIFEST`) listed exactly `ACCOUNT_DEACTIVATED`, `CONSENT_REVOKED`, `PASSWORD_CHANGED` with actor and target. After the restore: the doctor `ACTIVE`, both consents active (the revoked one is back). The password block (one e-mail) answered `UPDATE 1`; sign-in then answered `mustChangePassword` true for that account and false for the others (before: false for all).
+- **L-1** (incomplete MANIFEST). Fix: the checksum and the read-only step run only when `grep -c .` finds four lines; otherwise `MANIFEST incomplete or checksum failed ...`. Evidence: with `GIT_DIR=/nonexistent` the block wrote a three-line MANIFEST, printed the message and wrote no `SHA256SUMS` (files left writable); the normal run printed `set complete`, four lines, `shasum -c` all `OK`.
+- **L-2** (`touch`). Fix: step 2 has `touch "$ERASURES"`. Evidence: the first backup of `t254c` (no list before) ran step 2 with no error from `cat`; `erasures.txt` present in the set (0 bytes).
+- **L-3** (dump and passwords). Fix: the keys list says the dump holds the account password hashes and the password history but no database credential.
+- **L-4** (own id last). Fix: the re-apply script reads the signed-in account's id (`lower(email)`) and sorts it last; the text says why. Evidence: list `[sysadmin's own id, patient, unknown id]` with the e-mail typed in upper case: output `patient erased`, `unknown: not in this database`, `own id erased`, exit 0 (own last, no 401).
+- **L-5** (ADR-0018). Fix: the Consequences bullet restored from `f7001fe`; a dated "Notes" entry "2026-12-12 (TASK-254, CR-012), no change to the decision" added, as in ADR-0010. Evidence: `git diff` of the file against `f7001fe` shows only the added section.
+- **L-6** (retired key). Fix: "Keys" says that a restore with a backup-time `infra/.env` puts that file's keys back in service, and to rotate again afterwards when the key was retired since (for example after a compromise), pointing to "Field-encryption key rotation". Documentation only.
+
+Other checks: `python3 -m unittest discover -s infra/tests` 189 OK; `python3 infra/check_image_pins.py` exit 0. Cleanup: both projects removed with `down -v` (16 and 13 objects), no `t254*` volume, network or container left, scratch trees and secrets deleted; `infra/.env`, the `infra_*` volumes, the `infra-*` containers, `jovial_bassi` and `optimistic_goldwasser` untouched. Not rehearsed: the full re-apply with mail and file deletion (unchanged since round 0), the proxy, `smoke-test.sh`.
+
+### Round 2 (QA review round 2: H-1, L-7 to L-9)
+
+`infra/DEPLOY.md` only; no code touched. Verified on two new throwaway projects (`t254e` the old stack, `t254f` the restored one; same substitutions as above; the guide's blocks extracted from the document). The old stack held three accounts (a system administrator, a doctor, a patient); after its backup the doctor was deactivated and the patient changed their password.
+
+- **H-1** (ageing is no barrier). Fix: "Review revocations before reopening" now says that a password changed after a suspected compromise is handled by **deactivating the account** and keeping it deactivated until the legitimate user is present; reactivating makes the restored (old) password valid again, so reactivate only with the user present, who changes it at once (the change asks for the current password; the new one cannot be in the restored history); there is no administrator password reset. The ageing `UPDATE` stays only as a prompt for honest users, and the text says plainly it is not a barrier (the API only reports the expiry, the change asks for the current password). The closing paragraph also says to deactivate any account whose password cannot be vouched for. Evidence, on `t254f`: the patient signed in with the restored password (200, `GET /me` 200); the administrator deactivated the account (204); the existing token then answered `GET /me` 401 and a new sign-in with the restored password 401; after reactivation (204) the same password signed in again (200), as the text warns. The expiry-not-enforced behaviour (QA's probe) was reproduced: aged account, sign-in 200 with `mustChangePassword` true, `GET /me` 200, `GET /me/consents` 200, `POST /consents` 201 (PRB-109).
+- **L-7** (wait for health). Fix: `dc up -d --wait postgres` and the sentence now says `--wait` returns when it is healthy. Evidence: the restore on `t254f` run straight after it: `exit=0`, `row counts equal` (the first attempt of round 1 had run before the server was ready; this one did not). Compose 2.20.2 accepts the flag.
+- **L-8** (availability cost). Fix: the consent paragraph says that deactivating a doctor blocks that doctor for every patient until the patient revokes, an availability cost (RISK-007), that nothing else is changed (no consent or appointment is touched), and asks the patient to revoke at once when the system reopens. Documentation only.
+- **L-9** (audit query against the old stack). Fix: the query is shown with `OLD` and `OLD_COMPOSE` (`docker compose -p "$OLD" -f "$OLD_COMPOSE" exec -T postgres ...`), no longer through `dc`; the text says an empty result from the restored database proves nothing, and that the old database is started as its own project with its own compose file. Evidence: the block (placeholders and the `MANIFEST` time filled in) against `t254e` listed `ACCOUNT_DEACTIVATED` (doctor) and `PASSWORD_CHANGED` (patient); the same SQL through `dc` on the restored `t254f` listed 0 rows.
+
+Problem reports raised, not fixed, criticality proposed and to be set by the human, each linked to CR-012 and TASK-254 (`relates_to`, no `resolves`): **PRB-109** (`major`: password expiry enforced only in the web app, no administrator password reset; against SR-025 AC 7 and its description "server-side at every point", with AC 5/AC 6 naming an administrator reset that does not exist) and **PRB-110** (`minor`: `POST /consents` with an unknown `doctorId` answers 500 on `fk_consent_grant_doctor_id`, reproduced: 500 twice, 201 for an existing doctor).
+
+Checks: `python3 -m unittest discover -s infra/tests` 189 OK; `python3 infra/check_image_pins.py` exit 0. Cleanup: both projects removed with `down -v` (16 and 13 objects); no `t254*` container, volume or network left; scratch trees and secrets deleted; `infra/.env`, the `infra_*` volumes, the `infra-*` containers, `jovial_bassi` and `optimistic_goldwasser` untouched.
+
+## QA review — round 2 (2026-12-12): CHANGES REQUESTED
+
+Re-run by QA, using the guide's own blocks extracted from `infra/DEPLOY.md` (throwaway projects `qa254c`/`qa254d`, secrets in the scratchpad, removed afterwards):
+- M-1, non-empty volume: a file was planted in `qa254c_object_store_data`. The step-3 block printed `STOP: volume qa254c_object_store_data is not empty ...` and the volume held only the planted file. Empty `qa254d`: `attachments restored`. A failed `dc create` also ends in `STOP`, which fails safe. Side observation: `dc create object-store` also creates the `medhub` network, so a second project on an overlapping subnet stops at `create` (`Pool overlaps`). This confirms the restriction now in the guide.
+- L-1: the step-6 block run from a non-git directory wrote a three-line MANIFEST, printed `MANIFEST incomplete ...` and wrote no `SHA256SUMS`. From the repository it printed `set complete`, wrote four lines and a read-only `SHA256SUMS`.
+- `python3 -m unittest discover -s infra/tests`: OK (189). `python3 infra/check_image_pins.py`: exit 0. `git diff --stat HEAD -- backend frontend`: empty (no code touched).
+- L-2 to L-6: checked against the text. L-4: the `ids.sort` key puts the account's own id last and is stable; an unknown e-mail gives `own = None`, so the order is unchanged. L-5: the ADR-0018 bullet is restored and a dated "Notes" entry is added, as in ADR-0010. All resolved.
+
+Findings:
+
+- **H-1 (HIGH)** `infra/DEPLOY.md:1464-1473`: ageing `password_changed_at` does not undo a password changed after a suspected compromise, which is the case M-2 named and the case this paragraph claims to cover ("for the accounts whose password changed after the recovery point").
+  - (a) The expiry is enforced only by the web app (`frontend/src/auth/ForcedPasswordGate.tsx`). The API only reports it (`routers/auth.py:87`, `routers/me.py:40`). QA probe: after the guide's UPDATE (`UPDATE 1`), sign-in answered 200 with `mustChangePassword` true, then `GET /me` 200, `GET /me/consents` 200, and a write (`POST /consents`) was processed.
+  - (b) Even in the web app, the forced change asks for the current password. Whoever holds the restored, compromised password completes the change and keeps the account.
+  - So the step is a prompt for honest users, not a barrier, and the text says "the sign-in then forces a change".
+  - Fix:
+    - For an account whose password was changed because of a suspected compromise, deactivate it (server-enforced: sessions killed, sign-in refused) and keep it deactivated until the legitimate user can take it back. Say that reactivating makes the old password valid again, so reactivate only with the user present to change it at once.
+    - Keep ageing only as "prompt every user to choose a new password", and state that it does not lock out someone who knows the old password.
+    - Recommend a PRB, for the human: no administrator password reset exists, and SR-025 AC 7 ("required to change their password at next login after expiry") is enforced only client-side. This is pre-existing, not this task's to fix.
+- **L-7 (LOW)** `infra/DEPLOY.md:1323-1324`: you asked whether the block should wait for health. Yes. When pasted straight after `dc up -d postgres`, `pg_restore` can run before the server is ready. A first-start container also runs a temporary socket-only server during init, which can accept the restore and then shut down under it. `--single-transaction` makes either case harmless but confusing. Fix: `dc up -d --wait postgres` (Compose 2.20 supports `--wait`, which waits for the healthcheck).
+- **L-8 (LOW)** `infra/DEPLOY.md:1476-1479`: the consent answer is sound. Deactivation is reversible and has no cascade (`app/identity/lifecycle.py:42-100`: status, session kill and audit row only; no consent or appointment change). But it blocks the doctor for every patient until the one patient revokes. Fix: say so (an availability cost, RISK-007), and suggest the patient revokes immediately at reopening so the doctor is reactivated the same day.
+- **L-9 (LOW)** `infra/DEPLOY.md:1455-1456`: the audit query uses `dc exec -T postgres`, which is the restored stack, with a trailing comment "run against the old database". Pasted as is, it queries the restored database and finds nothing, which looks like "no revocations". Fix: show it with the old database's own project and compose (`docker compose -p <old project> ...`), or say explicitly to change `dc` first, and that an empty result from the restored database proves nothing.
+
+Your three open questions:
+1. **The direct UPDATE (no audit row):** acceptable as a documented operator step. The owner role `medhub` (`POSTGRES_USER`) is correct and sufficient. SR-023 covers application events, the guide tells the operator to record it in the operations records, and the user's next change writes `PASSWORD_CHANGED`. SR-025 AC 7 is not broken by the UPDATE. Its limit is H-1.
+2. **Consent:** sound, with L-8.
+3. **Wait for health:** yes (L-7).
+
+Pre-existing, not blocking: `POST /consents` with a `doctorId` that does not exist answers 500 (an `IntegrityError` on `fk_consent_grant_doctor_id` reaches the handler); it should be 404 or 422. Recommend a PRB.
+
+## QA review — round 3 (2026-12-12): APPROVED
+
+Re-run by QA on throwaway projects (`qa254e`, `qa254f`; secrets in the scratchpad; removed afterwards):
+- **H-1 resolved.**
+  - A patient signed in (200, `GET /me` 200) and a system administrator deactivated the account (204).
+  - The existing token was then refused: `GET /me` 401, `GET /me/consents` 401.
+  - A new sign-in with the same, restored password was refused: 401.
+  - After reactivation (204) the same password signed in again (200), as the guide warns.
+  - A password change ends the account's other sessions (`routers/auth.py:147`, `:195`), so the "user present, changes at once" step also ends any session opened in the window.
+  - The text now calls ageing a prompt for honest users, not a barrier, and sends compromised or unvouched accounts to deactivation.
+- **L-7 resolved.** `dc up -d --wait postgres` on a fresh project returned exit 0, and `psql` answered at once.
+- **L-8 resolved.** The availability cost (RISK-007) and the no-cascade statement are both stated, and match `app/identity/lifecycle.py:42-100`.
+- **L-9 resolved.** The query uses `OLD`/`OLD_COMPOSE`, not `dc`, and the guide says an empty result from the restored database proves nothing.
+- Checks: `python3 -m unittest discover -s infra/tests` 189 OK; `python3 infra/check_image_pins.py` exit 0; `git diff --stat HEAD -- backend frontend` empty. `traceability-check` on TASK-254, PRB-109, PRB-110 and SR-025 plus the CR-012 records: 0 errors; the 8 warnings predate this round (W5 on ADD-008 `in_review`, and older W5/W6).
+
+Nothing blocking is open on TASK-254.
+
+PRB-109 and PRB-110 are valid records: frontmatter complete, `relates_to` links resolve, and the sections match PRB-107/108. QA did not set their criticality or status. Notes for the human, not blocking:
+- **PRB-109, SR-025 AC 7: I agree it is a defect against the approved requirement.** The description says rules are enforced server-side, and the API serves an expired account normally.
+- **PRB-109, AC 5/6:** I agree they are the human's decision. Both are worded as conditions: rules apply at an administrator reset, and a system-assigned password must be changed. Since SR-033, accounts get activation links, so no system-assigned password exists. A missing reset is therefore not by itself a defect against AC 5/6, unless they are read as requiring the feature.
+- **PRB-109, "Safety evaluation":** it says "not evaluated beyond the above". It should state the evaluation itself:
+  - Harm path: a holder of an expired or old credential reads and writes PHI through the API, a privacy harm under RISK-005. No direct physical harm.
+  - No released version, so no notification.
+- **PRB-109, "Investigation":** it should name the verification records that overstate SR-025. TS-001 line 61 says every SR-025 AC maps to a case, but AC 5 to AC 7 have none. TR-002 counts SR-025 as verified. Both need correcting when the PRB is worked.
+- **PRB-110:** honest and sufficient. A `relates_to` SR-008 (consent grants) would place it.
+
 ## Version history
 
 - 1.0 (2026-12-11) — Created at the Plan stage of CR-012 (GitHub sancharly/medhub#30).
 - 1.1 (2026-12-12) — Build stage (Developer): section written and rehearsed; criteria ticked with evidence; handed to QA (`draft` to `in_review`). Also carries the TASK-115 QA follow-ups M-1, L-1, L-2, L-3.
 - 1.2 (2026-12-12) — QA review round 1: APPROVED (M-1, M-2, L-1 to L-6 carried, see above); `approved`.
+- 1.3 (2026-12-12) — Follow-up round (Developer): QA round 1 findings M-1, M-2, L-1 to L-6 fixed (`infra/DEPLOY.md`, ADR-0018 note), evidence above; `approved` to `in_review` for QA.
+  Same version, QA review round 2: CHANGES REQUESTED (H-1, L-7 to L-9, see above); `in_review` to `draft`.
+  Same version, Developer follow-up to QA round 2: H-1, L-7 to L-9 fixed (`infra/DEPLOY.md`), PRB-109 and PRB-110 raised, evidence in "Round 2" of the follow-up section; `draft` to `in_review` for QA.
+  Same version, QA review round 3: APPROVED (H-1, L-7 to L-9 resolved; notes on PRB-109/110 for the human); `in_review` to `approved`.

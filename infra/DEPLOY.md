@@ -1151,6 +1151,16 @@ Back up as often as the data you can afford to lose; the interval you choose is 
 (the last backup, and nothing newer). The recovery time is not stated: it is the time of the
 restore steps below plus the transfer of the archive.
 
+**Revocations come back too.** The restore is also a return to the *settings* of that moment, and
+the change that made someone safer after the backup is as lost as a new entry. Restored as they were
+at the backup: a consent a patient revoked is active again (a doctor can read that patient's record
+again); an account a system administrator deactivated is active again; a password changed after a
+suspected compromise is the old password again (and the history of earlier passwords with it); a
+doctor removed from a group, or a module disabled, is back. A lock-out after failed sign-ins is not
+restored (it lives in Redis, which is not backed up), and an erasure is the case treated in "The
+erasure rule". Redis is empty, so every session is gone: users sign in again. "Review revocations
+before reopening" below says how to find and redo them.
+
 **What a backup holds and what it does not.**
 
 | Part | Where | In the backup set |
@@ -1180,8 +1190,14 @@ backup ran:
   500 and `object-store-init` refuses to open the stack.
 - The rest of `infra/.env` (bucket name, `OBJECT_STORE_VOLUME`, the database and object-store
   credentials, SMTP): not tied to the data, except the bucket name, which must be the same. The dump
-  holds no password and `db-migrate` creates the runtime role from `DATABASE_URL`, so other
-  credentials should work, but a restore with them was not rehearsed: keep the whole file.
+  holds the account password hashes and the password history, but no database credential;
+  `db-migrate` creates the runtime role from `DATABASE_URL`, so other credentials should work, but a
+  restore with them was not rehearsed: keep the whole file.
+
+A restore with the `infra/.env` of the backup puts that file's keys back in service. If the
+current key at the time of the backup has been retired since (for example after a compromise),
+**rotate again after the restore** ("Field-encryption key rotation"): a key that was retired
+because it was exposed must not stay in service because an old `infra/.env` brought it back.
 
 Write down, next to each backup set, the date, the release (git tag or commit) and the key id it
 needs. Take a new copy of `infra/.env` into the secret store at every change of any key setting, and
@@ -1231,8 +1247,8 @@ HELPER=alpine@sha256:ee16d92f96db08d9d2d07da48555a27f3a69d8f0759021dbc601195ed0d
 ```
 
 1. **Keys.** Check the secret store holds the current `infra/.env` (see above); do not start without it.
-2. **Update the erasure list.** Create the set (`mkdir -p "$BK" && chmod 700 "$BK"`), run the two
-   commands of the erasure rule, then `cp "$ERASURES" "$BK/erasures.txt"`.
+2. **Update the erasure list.** Create the set and the list if this is the first backup (`mkdir -p
+   "$BK" && chmod 700 "$BK"; touch "$ERASURES"`), run the two commands of the erasure rule, then `cp "$ERASURES" "$BK/erasures.txt"`.
 3. **Stop what writes, and let the queue empty.** Stop the proxy (no new requests), the API and the
    scheduler. Redis is not backed up, so a task still queued would be lost with it: wait until both
    counters answer `0` with the worker still running, then stop the worker.
@@ -1270,10 +1286,14 @@ HELPER=alpine@sha256:ee16d92f96db08d9d2d07da48555a27f3a69d8f0759021dbc601195ed0d
    dc up -d
    { date -u +%FT%TZ; git rev-parse HEAD; dc exec -T backend printenv AT_REST_ENCRYPTION_KEY_ID; \
      printf "SELECT version_num FROM alembic_version;\n" | dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'; } > "$BK/MANIFEST"
-   ( cd "$BK" && shasum -a 256 medhub.dump object_store_data.tar row-counts.txt MANIFEST erasures.txt > SHA256SUMS && chmod a-w * )
+   [ "$(grep -c . "$BK/MANIFEST")" -eq 4 ] && \
+     ( cd "$BK" && shasum -a 256 medhub.dump object_store_data.tar row-counts.txt MANIFEST erasures.txt > SHA256SUMS && chmod a-w * ) \
+     && echo "set complete" || echo "MANIFEST incomplete or checksum failed: this set is not usable; fix the cause and write it again"
    ```
-   `MANIFEST` lines: time (UTC), git commit, current key id, migration head. Move the set to the
-   place the backups are kept (not the secret store).
+   `MANIFEST` has four lines: time (UTC), git commit, current key id, migration head. A command that
+   failed inside the braces leaves a line out and the shell goes on, so the set is checksummed and
+   made read-only only when all four are there. Move the set to the place the backups are kept (not
+   the secret store).
 
 A dump and an archive are one set: **never restore a dump with an archive from another set**. A
 newer archive leaves files that no row names (kept for ever, and they can hold an erased person's
@@ -1281,19 +1301,26 @@ data); an older one leaves rows whose file is missing.
 
 ### Restore
 
-Into an **empty** stack: a new host, or a new project name with no volumes (`docker volume ls`
-shows none of its names). Never restore over a database or a volume that holds data.
+Into an **empty** stack, on **a new host**, or on the host of the lost stack after its containers,
+network and volumes were removed (`docker volume ls` shows none of its names, and neither does the
+`OBJECT_STORE_VOLUME` of the `infra/.env` you restore). Never restore over a database or a volume
+that holds data. A second stack beside a running one on the same host is **not** a restore this
+guide supports: the `medhub` network has a fixed subnet and `ip_range` ("Trusted proxy and the
+Compose subnet"), the proxy takes ports 80 and 443, and a set `OBJECT_STORE_VOLUME` in the backup's
+`infra/.env` names the running stack's volume. (The rehearsal below did it with another subnet,
+other ports and no `OBJECT_STORE_VOLUME`, which is a test set-up, not a procedure.) That is why the
+unpack in step 3 runs only after the empty check has passed.
 
 1. **Release and keys.** Check out the release named in `MANIFEST` or a later one (a later one
    migrates the restored database when it starts; an earlier one cannot read it). Put the `infra/.env` of the
    backup (from the secret store, not from the backup set) and `infra/certs/` in place, and set
    the variables of "Back up" (`P`, `dc`, `BK` = the set to restore, `ERASURES`, `HELPER`).
    Verify the set: `( cd "$BK" && shasum -a 256 -c SHA256SUMS )`; every line must say `OK`.
-2. **Restore the database.** Start only PostgreSQL, wait until it is healthy, restore in one
+2. **Restore the database.** Start only PostgreSQL (`--wait` returns when it is healthy), restore in one
    transaction (an error leaves nothing) without the grants (the runtime role does not exist yet;
    `db-migrate` creates it and grants every table), and compare the row counts before anything runs:
    ```bash
-   dc up -d postgres
+   dc up -d --wait postgres
    dc exec -T postgres sh -c 'pg_restore --single-transaction --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$BK/medhub.dump"; echo "exit=$?"
    printf "SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %%I.%%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1;\n" | \
      dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' | diff - "$BK/row-counts.txt" && echo "row counts equal"
@@ -1302,13 +1329,17 @@ shows none of its names). Never restore over a database or a volume that holds d
    and use another set.
 3. **Restore the attachments** into the store's volume before the store starts. `create` makes the
    volume without starting the store; the store image puts one empty directory (`filerldb2`) in it, so
-   the check is for files, and `empty-check exit=0` is required before the archive is unpacked:
+   the check is for files. The archive is unpacked only when the volume is empty (the second command
+   runs after `&&`); a volume that holds files is left as it was:
    ```bash
    dc create object-store
    OBJ_VOL=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(dc ps -aq object-store)")
-   docker run --rm --network none -v "$OBJ_VOL":/dst "$HELPER" sh -c 'test -z "$(find /dst -type f)"'; echo "empty-check exit=$?"
-   docker run --rm --network none -v "$OBJ_VOL":/dst -v "$BK":/in:ro "$HELPER" tar -C /dst -xpf /in/object_store_data.tar
+   docker run --rm --network none -v "$OBJ_VOL":/dst "$HELPER" sh -c 'test -z "$(find /dst -type f)"' \
+     && docker run --rm --network none -v "$OBJ_VOL":/dst -v "$BK":/in:ro "$HELPER" tar -C /dst -xpf /in/object_store_data.tar \
+     && echo "attachments restored" || echo "STOP: volume $OBJ_VOL is not empty (or the unpack failed): do not go on"
    ```
+   `attachments restored` is required. After `STOP`, find out why the volume holds files (an old
+   installation, or `OBJECT_STORE_VOLUME` naming one) and start again in a stack that is empty.
 4. **Start the stack closed to users.** `db-migrate` (migrates to the head, creates the runtime role,
    and refuses with `stored values need a key that is not configured` when a key is missing),
    `object-store-init` (refuses when `OBJECT_STORE_SSE_KEY` is not the volume's key), the API and the
@@ -1322,7 +1353,8 @@ shows none of its names). Never restore over a database or a volume that holds d
    dump (erasures that were committed before the dump, whose files were not yet deleted; a file that
    is already gone counts as deleted).
 5. **Re-apply the erasures** (next section).
-6. **Check** (the section after next), then **reopen**: `dc up -d --build`, `bash infra/smoke-test.sh`.
+6. **Review revocations** ("Review revocations before reopening", after the next section).
+7. **Check** ("Checks after a restore"), then **reopen**: `dc up -d --build`, `bash infra/smoke-test.sh`.
 
 ### Re-apply the erasures
 
@@ -1376,6 +1408,10 @@ if status != 200:
 jar = {name: morsel.value for line in cookies for name, morsel in http.cookies.SimpleCookie(line).items()}
 failed = 0
 with get_engine().connect() as connection:
+    own = connection.execute(
+        text("SELECT id::text FROM account WHERE lower(email) = lower(:e)"), {"e": admin}
+    ).scalar()
+    ids.sort(key=lambda account_id: account_id.lower() == own)  # own id last: its erasure ends this session
     for account_id in ids:
         row = connection.execute(
             text("SELECT email, user_type, status FROM account WHERE id = :id"), {"id": account_id}
@@ -1397,12 +1433,71 @@ printf '%s\n' "$PW" | dc exec -T backend python -c "$REAPPLY" "$SYSADMIN" $(awk 
 unset PW
 ```
 
-Exit 0 means every listed account is erased in the restored database. Otherwise read the line that
+The signed-in administrator's own id, if it is on the list, is processed last: erasing it ends the
+session, and every id after it would answer 401. Exit 0 means every listed account is erased in the
+restored database. Otherwise read the line that
 says `FAILED` (HTTP 404: the id is not an account; 503: the e-mail could not be queued, nothing was
 changed, retry), fix the cause and run it again: it skips what is done. Then check that the files
 are gone: `SELECT count(*) FROM pending_object_deletion` answers `0` (the API works the rows off
 within about a minute), and the count of objects in the bucket (the script in "Bucket
 administration") equals `SELECT count(*) FROM attachment`.
+
+### Review revocations before reopening
+
+The audit rows written after the backup are gone with the database, so the restored system cannot
+say what was revoked, deactivated or changed after the recovery point. **An empty result from the
+restored database proves nothing**: its audit log ends at the backup. Find it from, in this order:
+the audit log of the lost database if it can still be read (a copy of its `postgres_data` volume or
+disk, started as its own Compose project with its own compose file, never over the restored stack),
+the operators' own records and tickets, and the users: ask every system administrator and every
+patient who was told a consent was revoked.
+
+On the old database, this lists the changes after the `MANIFEST` time (replace the time). Note that
+it does **not** use `dc`, which is the restored stack: `OLD` is the old project's name and
+`OLD_COMPOSE` the compose file it was started from:
+
+```bash
+OLD=<old project name>; OLD_COMPOSE=/path/to/the/old/infra/docker-compose.yml
+printf "SELECT to_char(\"timestamp\" AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), action, actor_id, target_id FROM audit_log WHERE \"timestamp\" > '2026-12-12T16:18:10Z' AND outcome = 'SUCCESS' AND action IN ('CONSENT_REVOKED', 'ACCOUNT_DEACTIVATED', 'PASSWORD_CHANGED', 'USER_TYPE_CHANGE', 'GROUP_MEMBER_REMOVE', 'MODULE_DISABLE') ORDER BY \"timestamp\";\n" | \
+  docker compose -p "$OLD" -f "$OLD_COMPOSE" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Then redo each one through the application, before reopening where the application allows it:
+
+- **Deactivated accounts**: a system administrator deactivates them again (account list,
+  **Deactivate**; `POST /api/v1/accounts/<id>/deactivate`). Deactivation is enforced by the server:
+  the account's sessions are ended and its sign-in is refused.
+- **Passwords changed after a suspected compromise**: **deactivate the account** (above) and keep
+  it deactivated until the legitimate user can take it back. The restored password is the old one,
+  the one the attacker may know, and **reactivating makes it valid again**: reactivate only with
+  the user present, who changes the password at once (the change asks for the current password,
+  so the user types the old one and chooses a new one; the new one cannot be in the restored
+  history). There is no administrator password reset in the application.
+- **Passwords changed for any other reason**: the users sign in with the restored password and
+  change it again. To prompt every user to do it, age the stored date; the web application then asks
+  for a new password at the next sign-in. **This is not a barrier**: the API only reports the
+  expiry, the change asks for the current password, and so anyone who knows the old password still
+  signs in and can complete it. Use it as a prompt for honest users, never for a compromised account:
+  ```bash
+  printf "UPDATE account SET password_changed_at = now() - interval '181 days' WHERE status = 'ACTIVE' AND email IN ('a@example.org', 'b@example.org');\n" | \
+    dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+  ```
+  (Drop the `AND email IN (...)` for every active account.) It is a direct update of one column,
+  not an application function; it writes no audit row, so note it in the operations records.
+- **Group members and modules**: removed again from the groups administration (`DELETE
+  /api/v1/groups/<id>/members/<account_id>`, `PUT /api/v1/groups/<id>/modules/<key>`).
+- **Revoked consents**: only the patient can revoke a consent; no administrator function does it. The
+  patient revokes it again after the system reopens, and until then the doctor can read the record.
+  When that is not acceptable for a patient, deactivate the doctor's account first (above) and
+  reactivate it once the patient has revoked. Deactivating a doctor blocks that doctor for **every**
+  patient until then, an availability cost (RISK-007) to weigh against the exposure; the account is
+  not otherwise changed (no consent or appointment is touched). Ask the patient to revoke again
+  as soon as the system reopens, so the doctor is back the same day.
+
+If nothing can be found (no old database, no records), treat every revocation since the backup as
+possibly lost: tell the users that a consent they revoked and a change they made after the recovery
+point must be made again, and deactivate any account whose password you cannot vouch for until its
+user is present.
 
 ### Checks after a restore
 
@@ -1448,6 +1543,7 @@ PY
 ```
 
 **4. The erasures are done**: the re-apply command exited 0 and `pending_object_deletion` is empty.
+Revocations were reviewed and redone, or the decision not to is in the operations records.
 
 **5. After reopening**: `bash infra/smoke-test.sh`, then a doctor opens a clinical entry and an
 attachment that existed before the backup. Write down the recovery point (the time in `MANIFEST`),

@@ -88,9 +88,8 @@ same day by the Software Architect role. It refines
 - Two data migrations touch production data: migration 0010 (fields) and the object copy
   (attachments). Each is a CR-004 "ask first" step and is rehearsed on a backup copy first.
 - The operator now holds two keys plus, during a rotation, a retired key. DEPLOY.md documents
-  generation and custody. Losing a key still loses the data it protects, and so does a backup made
-  without it: the backup and restore procedure (TASK-254, 2026-12-12) keeps the keys apart from
-  the backup set.
+  generation and custody. No backup procedure exists yet (PRB-057), so losing a key still loses
+  the data it protects.
 - Each ciphertext grows by the prefix (about 10 bytes).
 
 ### Neutral
@@ -111,3 +110,7 @@ single-host deployment does not carry.
 - Risks: RISK-011, RISK-007
 - SOUP: SOUP-011 (cryptography), SOUP-036 (SeaweedFS)
 - Related: ADR-0011, ADR-0015, ADR-0017; ADD-016, ADD-025, ADD-026
+
+## Notes
+
+- **2026-12-12 (TASK-254, CR-012), no change to the decision:** the Negative consequence "No backup procedure exists yet (PRB-057), so losing a key still loses the data it protects" was true when this ADR was accepted and is now incomplete. `infra/DEPLOY.md`, "Backup and restore", documents a backup and restore. Losing a key still loses the data it protects, and so does a backup made without it: the procedure keeps the keys (the whole `infra/.env`, including a retired key for as long as a backup that needs it exists) apart from the backup set.
