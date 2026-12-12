@@ -117,6 +117,42 @@ def test_upgrade_and_downgrade_0013_on_a_populated_database(migrated_url: str, c
         engine.dispose()
 
 
+def test_upgrade_and_downgrade_0014_on_a_populated_table(migrated_url: str, cfg: Config):
+    """TASK-253 (QA M-1): ``attempts`` is added with default 0 to the rows already pending, and
+    the downgrade drops it and keeps the keys."""
+    engine = create_engine(migrated_url)
+    try:
+        command.upgrade(cfg, "0013")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM pending_object_deletion"))
+            conn.execute(
+                text(
+                    "INSERT INTO pending_object_deletion (id, storage_key) "
+                    "VALUES (gen_random_uuid(), 'attachments/x/y/z.dcm')"
+                )
+            )
+        assert "attempts" not in _columns(engine, "pending_object_deletion")
+
+        command.upgrade(cfg, "0014")
+        assert "attempts" in _columns(engine, "pending_object_deletion")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT attempts FROM pending_object_deletion")).scalar() == 0
+
+        command.downgrade(cfg, "0013")
+        assert "attempts" not in _columns(engine, "pending_object_deletion")
+        with engine.connect() as conn:
+            keys = conn.execute(text("SELECT storage_key FROM pending_object_deletion")).scalars()
+            assert list(keys) == ["attachments/x/y/z.dcm"]
+
+        command.upgrade(cfg, "head")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
+        with engine.begin() as conn:  # the database is shared with the tests that follow
+            conn.execute(text("DELETE FROM pending_object_deletion"))
+    finally:
+        engine.dispose()
+
+
 def test_the_orm_and_the_migrations_agree_at_head(migrated_url: str, cfg: Config):
     command.upgrade(cfg, "head")
     engine = create_engine(migrated_url)

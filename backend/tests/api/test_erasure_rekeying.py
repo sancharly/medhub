@@ -50,6 +50,7 @@ from app.db.repositories.anonymized_dataset_repo import AnonymizedDatasetReposit
 from app.db.repositories.erasure_repo import ErasureRepository
 from app.main import create_app
 from postgres_image import POSTGRES_IMAGE
+from tests.fake_key_store import FakeKeyStore
 
 _TABLES = (
     "audit_log",
@@ -98,6 +99,8 @@ class World:
     patient_entries: list[uuid.UUID] = field(default_factory=list)
     patient_attachments: list[uuid.UUID] = field(default_factory=list)
     patient_keys: list[str] = field(default_factory=list)
+    other_keys: list[str] = field(default_factory=list)
+    store: FakeKeyStore = field(default_factory=FakeKeyStore)
     patient_notifications: list[uuid.UUID] = field(default_factory=list)
     doctor_notifications: list[uuid.UUID] = field(default_factory=list)
     patient_appointments: list[uuid.UUID] = field(default_factory=list)
@@ -286,6 +289,11 @@ def world(factory, pg_engine, monkeypatch, request) -> World:
             for i in range(2):
                 s.add(PasswordHistory(account_id=who.id, password_hash=f"$argon2id$h{i}"))
         s.commit()
+        w.other_keys = list(
+            s.scalars(
+                select(Attachment.storage_key).where(Attachment.patient_id == other_patient.id)
+            )
+        )
         for acct in (admin, patient, doctor, other_patient, other_doctor):
             s.refresh(acct)
             s.expunge(acct)
@@ -334,6 +342,13 @@ def world(factory, pg_engine, monkeypatch, request) -> World:
         "dicom key": "studyinstanceuid",
         "checksum": "c" * 64,
     }
+
+    # TASK-253: the background deletion after the response reaches this store, not a real one. It
+    # starts down, so the rows of TASK-116's tests stay pending; the deletion tests bring it up.
+    w.store = FakeKeyStore(
+        [*w.patient_keys, *w.other_keys, "attachments/earlier-erasure/old.bin"], down=True
+    )
+    monkeypatch.setattr("app.identity.object_deletion._default_store", lambda: w.store)
 
     sessions = SessionService(w.redis)
     w.sessions = sessions  # type: ignore[attr-defined]
@@ -781,6 +796,7 @@ def test_the_month_is_taken_in_utc(world: World) -> None:
         ('application/pdf; name="Jane Doe 1980-05-17.pdf"', "application/pdf"),
         (" application/dicom ;x=1", "application/dicom"),
         ("Jane Doe", "application/octet-stream"),
+        ("application/pdf Jane Doe", "application/octet-stream"),
         ("", "application/octet-stream"),
         ("/pdf", "application/octet-stream"),
         ("application/", "application/octet-stream"),

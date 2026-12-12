@@ -26,6 +26,19 @@ class AccountRepository(Repository[Account]):
         )
         return result.scalar_one_or_none()
 
+    def get_by_id_for_key_share(self, id: uuid.UUID) -> Account | None:
+        """The account row, ``FOR KEY SHARE`` until the transaction ends, and as committed now.
+
+        Waits for a running erasure's ``FOR UPDATE``; ``populate_existing`` then shows its status.
+        """
+        result = self._session.execute(
+            select(Account)
+            .where(Account.id == id)
+            .with_for_update(key_share=True)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
     def get_by_email(self, email: str) -> Account | None:
         result = self._session.execute(select(Account).where(Account.email == email))
         return result.scalar_one_or_none()

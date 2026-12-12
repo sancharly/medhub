@@ -141,7 +141,7 @@ def test_appointment_notification_failure_logs_no_address(worker_log) -> None:
         patch.object(apr.AppointmentRepository, "__init__", return_value=None),
         patch.object(apr.AppointmentRepository, "get", return_value=appt),
         patch.object(ar.AccountRepository, "__init__", return_value=None),
-        patch.object(ar.AccountRepository, "get_by_id", return_value=patient),
+        patch.object(ar.AccountRepository, "get_by_id_for_key_share", return_value=patient),
         patch.object(et, "_send_smtp", _refused),
     ):
         et.send_appointment_notification.run(appointment_id)  # type: ignore[attr-defined]

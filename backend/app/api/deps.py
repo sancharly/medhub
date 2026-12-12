@@ -145,7 +145,6 @@ def get_platform_services(
     from app.authz.service import AuthorizationService  # noqa: PLC0415
     from app.clinical.service import ClinicalDataService  # noqa: PLC0415
     from app.core.object_storage import ObjectStorageClient  # noqa: PLC0415
-    from app.db.repositories.account_repo import AccountRepository  # noqa: PLC0415
     from app.db.repositories.attachment_repo import AttachmentRepository  # noqa: PLC0415
     from app.db.repositories.audit_repo import AuditRepository  # noqa: PLC0415
     from app.db.repositories.clinical_repo import ClinicalRepository  # noqa: PLC0415
@@ -155,9 +154,7 @@ def get_platform_services(
     audit_svc = AuditService(AuditRepository(db))
     consent_svc = ConsentService(ConsentRepository(db), audit_svc)
     authz_svc = AuthorizationService(consent_svc, audit_svc)
-    clinical_svc = ClinicalDataService(
-        ClinicalRepository(db), AccountRepository(db), audit_svc, authz_svc
-    )
+    clinical_svc = ClinicalDataService(ClinicalRepository(db), audit_svc, authz_svc)
     attachment_svc = AttachmentService(
         AttachmentRepository(db),
         ClinicalRepository(db),

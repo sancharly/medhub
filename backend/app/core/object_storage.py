@@ -8,7 +8,7 @@ instantiation time if boto3 is missing, rather than at module import time.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from app.core.config import get_settings
 
@@ -20,7 +20,8 @@ class ObjectChangedError(Exception):
 
 
 class ObjectStorageClient:
-    def __init__(self) -> None:
+    def __init__(self, config: Any | None = None) -> None:
+        """``config``: an optional ``botocore.config.Config`` (timeouts, retries) for the client."""
         try:
             import boto3  # noqa: PLC0415
         except ImportError as exc:
@@ -34,6 +35,7 @@ class ObjectStorageClient:
             endpoint_url=settings.object_store_endpoint,
             aws_access_key_id=settings.object_store_access_key.get_secret_value(),
             aws_secret_access_key=settings.object_store_secret_key.get_secret_value(),
+            config=config,
         )
         self._bucket = settings.object_store_bucket
 
@@ -90,3 +92,17 @@ class ObjectStorageClient:
             self._client.delete_object(Bucket=self._bucket, Key=key)
         except Exception:
             pass
+
+    def delete_object_or_raise(self, key: str) -> None:
+        """Delete an object; raise when the store fails. A missing object counts as deleted.
+
+        For the erasure's file deletion (TASK-253), which must know whether the file is gone.
+        The exception text can carry the endpoint URL and so the key: callers log its class only.
+        """
+        try:
+            self._client.delete_object(Bucket=self._bucket, Key=key)
+        except Exception as exc:
+            error = getattr(exc, "response", {}).get("Error", {})
+            if error.get("Code") in ("NoSuchKey", "NotFound", "404"):
+                return
+            raise

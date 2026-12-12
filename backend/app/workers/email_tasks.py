@@ -298,6 +298,9 @@ def send_erasure_code_email(
 )
 def send_appointment_notification(self: object, appointment_id: str) -> None:
     """Load appointment, render email with doctor name/datetime/link, send."""
+    from sqlalchemy import update  # noqa: PLC0415
+
+    from app.db.models.account import AccountStatus  # noqa: PLC0415
     from app.db.repositories.account_repo import AccountRepository  # noqa: PLC0415
     from app.db.repositories.appointment_repo import AppointmentRepository  # noqa: PLC0415
     from app.db.repositories.session import get_db  # noqa: PLC0415
@@ -313,9 +316,20 @@ def send_appointment_notification(self: object, appointment_id: str) -> None:
             )
             return
 
+        # Lock both accounts FOR KEY SHARE first: this waits for a running erasure of either, and
+        # the status read afterwards is the committed one (TASK-116 QA L-6). The insert below takes
+        # the same locks but would only store the notification after the erasure deleted them.
         acct_repo = AccountRepository(db)
-        patient = acct_repo.get_by_id(appt.patient_id)
-        doctor = acct_repo.get_by_id(appt.doctor_id)
+        patient = acct_repo.get_by_id_for_key_share(appt.patient_id)
+        doctor = acct_repo.get_by_id_for_key_share(appt.doctor_id)
+        if (patient is not None and patient.status == AccountStatus.DELETED) or (
+            doctor is not None and doctor.status == AccountStatus.DELETED
+        ):
+            logger.info(
+                "send_appointment_notification: an account of appointment %s is erased; skipped",
+                appointment_id,
+            )
+            return
         if patient is None:
             logger.warning(
                 "send_appointment_notification: patient not found for appointment %s",
@@ -347,21 +361,31 @@ def send_appointment_notification(self: object, appointment_id: str) -> None:
             status="QUEUED",
         )
         db.add(in_app)
-        db.flush()  # assign id but don't commit yet
+        db.flush()
+        in_app_id = in_app.id
+        # Commit before the send (TASK-253, QA M-3): this releases the account locks, so a send
+        # that stalls on SMTP never holds up an erasure of the patient or the doctor.
+        db.commit()
 
-        # Attempt SMTP send (best-effort)
+        # Attempt SMTP send (best-effort), outside any transaction
         try:
             _send_smtp(notification)
             notification.mark_sent()
-            in_app.status = "SENT"
+            final_status = "SENT"
         except Exception:
             notification.mark_failed()
-            in_app.status = "FAILED"
+            final_status = "FAILED"
             logger.warning(
                 "Appointment notification email failed; in-app notification recorded as FAILED",
                 extra={"appointment_id": appointment_id},
             )
 
+        # A second, short transaction. No row to update when an erasure deleted it meanwhile.
+        db.execute(
+            update(InAppNotification)
+            .where(InAppNotification.id == in_app_id)
+            .values(status=final_status)
+        )
         db.commit()
         logger.info("Appointment notification sent", extra={"appointment_id": appointment_id})
     except Exception:

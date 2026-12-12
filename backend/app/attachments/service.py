@@ -70,6 +70,12 @@ class AttachmentService:
             ),
         )
 
+        # Before anything is written to the store: lock the patient's account and refuse an erased
+        # patient, so a refused upload leaves no object, and an erasure waits for this upload and
+        # then deletes its file too (TASK-253, TASK-116 QA H-1).
+        if not self._clinical_repo.lock_patient_for_write(entry.patient_id):
+            raise NotFoundError(f"Clinical entry {entry_id} not found.")
+
         # Size validation and checksum in one bounded pass (SR-013 AC 6): read in chunks, hash
         # incrementally, refuse as soon as the count passes the maximum.
         max_bytes = get_settings().attachment_max_bytes

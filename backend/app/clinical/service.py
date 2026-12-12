@@ -12,7 +12,6 @@ from app.authz.service import AuthorizationService, Resource
 from app.db.models.account import Account
 from app.db.models.audit import AuditOutcome
 from app.db.models.clinical import ClinicalEntry
-from app.db.repositories.account_repo import AccountRepository
 from app.db.repositories.clinical_repo import ClinicalRepository
 from app.db.repositories.consent_repo import ConsentRepository
 
@@ -21,13 +20,11 @@ class ClinicalDataService:
     def __init__(
         self,
         clinical_repo: ClinicalRepository,
-        account_repo: AccountRepository,
         audit_svc: AuditService,
         authz_svc: AuthorizationService,
         consent_repo: ConsentRepository | None = None,
     ) -> None:
         self._repo = clinical_repo
-        self._account_repo = account_repo
         self._audit_svc = audit_svc
         self._authz_svc = authz_svc
         self._consent_repo = consent_repo
@@ -50,9 +47,9 @@ class ClinicalDataService:
         if not trimmed:
             raise ValidationProblem("Description must not be blank.")
 
-        # Verify patient exists
-        patient = self._account_repo.get_by_id(patient_id)
-        if patient is None:
+        # The patient exists and is not erased: the account row is locked until the commit, so an
+        # erasure waits for this entry and then includes it (TASK-253, TASK-116 QA H-1)
+        if not self._repo.lock_patient_for_write(patient_id):
             raise NotFoundError(f"Patient {patient_id} not found.")
 
         entry = ClinicalEntry(

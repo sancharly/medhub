@@ -65,3 +65,29 @@ def test_get_object_stream_maps_precondition_failed_to_object_changed() -> None:
             client.get_object_stream("k", if_match='"old"')
         with pytest.raises(ClientError):
             client.get_object_stream("k", if_match='"old"')
+
+
+def test_delete_object_or_raise_raises_where_delete_object_swallows() -> None:
+    """TASK-253: the erasure's deletion must know a failure; the other callers keep best-effort."""
+    client, stub = _client_with_stub()
+    for _ in range(2):
+        stub.add_client_error(
+            "delete_object",
+            service_error_code="InternalError",
+            http_status_code=500,
+            expected_params={"Bucket": "medhub", "Key": "k"},
+        )
+    with stub:
+        client.delete_object("k")  # best-effort: nothing raised
+        with pytest.raises(ClientError):
+            client.delete_object_or_raise("k")
+
+
+def test_delete_object_or_raise_counts_a_missing_object_as_deleted() -> None:
+    """TASK-253: a key that is not there (a repeated pass, a crash after the delete) is fine."""
+    client, stub = _client_with_stub()
+    stub.add_client_error("delete_object", service_error_code="NoSuchKey", http_status_code=404)
+    stub.add_response("delete_object", {}, {"Bucket": "medhub", "Key": "k"})
+    with stub:
+        client.delete_object_or_raise("k")
+        client.delete_object_or_raise("k")

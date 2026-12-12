@@ -39,7 +39,6 @@ def _get_clinical_service(db: DbSession) -> ClinicalDataService:
     authz_svc = AuthorizationService(consent_svc, audit_svc)
     return ClinicalDataService(
         ClinicalRepository(db),
-        AccountRepository(db),
         audit_svc,
         authz_svc,
         consent_repo,

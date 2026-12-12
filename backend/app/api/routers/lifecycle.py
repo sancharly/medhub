@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from app.api.deps import get_current_user, get_session_service
 from app.api.errors import NotFoundError, ValidationProblem
@@ -25,6 +25,7 @@ from app.db.repositories.password_history_repo import PasswordHistoryRepository
 from app.db.repositories.session import DbSession
 from app.identity.erasure import ErasureService
 from app.identity.lifecycle import LifecycleService
+from app.identity.object_deletion import request_drain
 
 router = APIRouter(prefix="/accounts", tags=["lifecycle"])
 
@@ -92,6 +93,7 @@ def delete_account(
     db: DbSession,
     account_id: uuid.UUID,
     body: DeleteConfirmationRequest,
+    background_tasks: BackgroundTasks,
     actor: Account = Depends(get_current_user),
     svc: ErasureService = Depends(_get_erasure_service),
     _csrf: None = Depends(require_csrf),
@@ -105,6 +107,10 @@ def delete_account(
             "Confirmation email or account type does not match the target account."
         )
     result = svc.delete(actor, account_id)
+    # After the response, i.e. after the request's transaction committed (ADR-0023): wake the
+    # lifespan loop, which deletes the files. An erasure that rolled back raised above and never
+    # gets here; the request thread does no store or database work for it.
+    background_tasks.add_task(request_drain)
     return DeletionResponse(
         dataset_id=result.dataset_id,
         message="Account erased. Retrieval code will be emailed.",

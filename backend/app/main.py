@@ -1,5 +1,6 @@
 """MedHub API application factory."""
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -92,7 +93,15 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             _db.close()
         register_all_modules(app, manifests)
 
+    # TASK-253: delete the files of erased patients, at start-up and every 10 minutes. A task, so
+    # start-up does not wait for the store; a store or database that is down only logs.
+    from app.identity.object_deletion import run_drain_loop, stop_drain_loop  # noqa: PLC0415
+
+    drain_stop = asyncio.Event()
+    drain_task = asyncio.create_task(run_drain_loop(drain_stop))
+
     yield
+    await stop_drain_loop(drain_stop, drain_task)
     from app.db.repositories.session import dispose_independent_engines  # noqa: PLC0415
 
     dispose_independent_engines()

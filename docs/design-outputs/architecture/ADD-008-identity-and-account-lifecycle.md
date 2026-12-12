@@ -2,15 +2,11 @@
 id: ADD-008
 type: architecture-doc
 title: Identity & Account Lifecycle (SI-IDENTITY)
-status: approved
-version: "1.6"
+status: in_review
+version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-12"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: 6d99c6409d38eb007e41b5cc61b61087330b4cd687e1e3ace7592fe5fc5f3d25
-approval_note: self-approved
 links:
   - target: SR-003
     relation: implements
@@ -68,9 +64,10 @@ Account CRUD, role-constrained creation, activation, deactivate/reactivate/delet
   e-mail, audit, and end the sessions last (Redis cannot be rolled back: a failure of that step, or of the commit, leaves every database row as it was but logs the user out). Any failure raises and `get_db`
   rolls the transaction back, so nothing changes (SR-024 AC 7 to AC 9, SR-022 AC 2, SR-034 AC 5). A doctor's
   authored entries belong to their patients and stay; appointment, consent and audit rows that still point at
-  the renamed account are left (D-2). The files are deleted after the commit by TASK-253. Retrieval adds
+  the renamed account are left (D-2). The files are deleted after the commit by `U-ID-ObjectDeletion`. Retrieval adds
   `clinical_entries` to the returned payload (`retrieval_payload`); the API schema is unchanged. Rows come
   from `ErasureRepository`. Only the media type of a file's content type is kept (parameters of the client's header are dropped, anything that is not `type/subtype` becomes `application/octet-stream`), and `account.fhir_extensions` is cleared with the other personal fields.
+- `U-ID-ObjectDeletion` — deletes the files named in `pending_object_deletion` after the erasure committed (SR-024 AC 9, ADR-0027; TASK-253). It runs in the backend process, never in the worker (SR-040 AC 3): in a loop the application lifespan starts (at start-up, every 10 minutes and when the erasure response wakes it; stopped at shutdown), so a request thread does none of it. Each row is claimed `FOR UPDATE SKIP LOCKED`, fewest failed attempts first, its object deleted (a missing object counts as deleted; the store client has short timeouts) and the row removed in the same transaction, so two processes delete an object once; a failure raises the row's `attempts` (migration 0014) and leaves it for a later pass behind the files that have not failed. It uses the independent connection pool (ADR-0016), not the request pool, and logs row ids and counts only, never a storage key. The refusal of new entries, uploads and notifications for an erased patient is in `U-CLIN-EntryCrud` and `U-ATT-Upload` (ADD-011, ADD-012) and `U-WK-Email` (ADD-017; its notification commits before the send); arc42 section 6.7 and 5 describe it.
 
 Class B requires decomposition down to software units, not per-unit detailed design
 (§5.4.2–5.4.4 are class C). Each unit above is independently unit-testable and is the granularity
@@ -105,3 +102,5 @@ Participates in RISK-002, RISK-008 (see `docs/risks/`); the control measures are
 - 1.4 (2026-11-14) — TASK-228 (CR-006 D-30, PRB-083): `U-ID-Erasure` passes the dataset id to the e-mail task, which sends only for a committed erasure. Approval record cleared; `in_review`.
 - 1.5 (2026-12-11) — TASK-116 (CR-012 D-1, D-2, ADR-0027): `U-ID-Erasure` re-keys a patient's clinical entries into the dataset and deletes the originals, and deletes notifications and password history of every erased account. Approval record cleared; `in_review`.
 - 1.6 (2026-12-12) — TASK-116 QA round 1 (M-2, L-2, L-5): content type reduced to its media type, `fhir_extensions` cleared, session behaviour on a failed commit stated. `in_review`.
+- 1.7 (2026-12-12) — TASK-253 (CR-012 D-1, ADR-0027): new unit `U-ID-ObjectDeletion` (the deletion of an erased patient's files after the commit, SR-024 AC 9). Content change on an approved record: approval fields cleared, `in_review`.
+- 1.8 (2026-12-12) — TASK-253 QA round 1 (M-1, M-2, M-3): the deletion runs only in the lifespan loop, a failed row goes to the back by `attempts`, the store client is bounded. Still `in_review`, no approval.

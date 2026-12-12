@@ -39,9 +39,7 @@ def _build_svc(
     )
     mock_clinical_repo.add.return_value = new_entry
     mock_clinical_repo.list_for_patient_ordered.return_value = entries or []
-
-    mock_account_repo = MagicMock()
-    mock_account_repo.get_by_id.return_value = patient
+    mock_clinical_repo.lock_patient_for_write.return_value = patient is not None
 
     mock_audit = MagicMock()
 
@@ -49,7 +47,7 @@ def _build_svc(
     mock_consent.has_active_grant.return_value = effective_access
     authz_svc = AuthorizationService(mock_consent, MagicMock())
 
-    svc = ClinicalDataService(mock_clinical_repo, mock_account_repo, mock_audit, authz_svc)
+    svc = ClinicalDataService(mock_clinical_repo, mock_audit, authz_svc)
     return svc, mock_clinical_repo, mock_audit
 
 
