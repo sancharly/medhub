@@ -29,12 +29,15 @@ npm run dev
 
 ```bash
 cp infra/.env.example infra/.env
-# Edit infra/.env with real values
-docker compose -f infra/docker-compose.yml up
+# Fill in every secret setting (the template holds none) and put a TLS certificate in infra/certs/:
+# steps 1 and 2 of infra/DEPLOY.md
+docker compose -f infra/docker-compose.yml up -d
 # App available at https://localhost (HTTPS via reverse proxy)
+# A new installation has no account: create the first system administrator with
+docker compose -f infra/docker-compose.yml run --rm backend python -m app.identity.bootstrap_sysadmin
 ```
 
-See `infra/DEPLOY.md` for production deployment instructions.
+See `infra/DEPLOY.md` for the deployment guide, from a new installation to the first login.
 
 ## Development
 

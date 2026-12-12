@@ -3,10 +3,14 @@
 ## Prerequisites
 
 - Docker Engine 24+ and Docker Compose v2
-- A TLS certificate and key for your domain (see "Cert Provisioning" below)
+- A TLS certificate and key for your domain (see step 2 below)
 - A completed `infra/.env` file (copy from `.env.example`)
 
 ## Bring-Up Instructions
+
+A new installation follows steps 1 to 4, then "First system administrator and first login" (which
+follows step 4), and ends in a successful sign-in. Steps 5 and 6 and the sections after them explain
+parts of the stack and what to do on an upgrade; a new installation does not need them to start.
 
 ### 1. Configure the environment
 
@@ -300,6 +304,79 @@ of the module, then restart the backend. This is a known defect (PRB-075).
 **What the in-app viewer shows.** The viewer in the browser decodes the whole stored object and shows nine transfer syntaxes (`frontend/src/modules/dicom-viewer/transferSyntaxes.ts`): the five of the per-frame path above plus JPEG Lossless (`1.2.840.10008.1.2.4.57` and `.4.70`), JPEG-LS Lossless (`.4.80`) and JPEG 2000 Lossless Only (`.4.90`). A lossy or any other syntax is refused in the viewer with a message naming its UID and stays downloadable from the entry. The viewer needs a browser with WebGL 2; without it, it says so and shows no image. Nothing needs installing: the viewer code, its decode worker and its WebAssembly codecs are part of the frontend image and are loaded from the same origin, never from a CDN.
 
 **Headers the frontend must keep.** The viewer runs only under the SPA's `Content-Security-Policy`, which allows `'wasm-unsafe-eval'` for scripts (WebAssembly), `worker-src 'self'` and `img-src 'self' blob:`, and a `Referrer-Policy`. They are set by `frontend/nginx.conf` and repeated by `infra/reverse-proxy/nginx.conf`, which hides the frontend's copy so one of each reaches the browser. If you put another proxy or CDN in front, let these headers through unchanged and add no stricter policy of its own: it would block the decode worker or the codecs and the viewer would fail to load. The frontend nginx must serve `.wasm` files as `application/wasm` (the nginx image's `mime.types` does; verified in TASK-102 and, through the reverse proxy, in TASK-247). `infra/tests/test_spa_csp.py` checks that the configuration files carry the same policy.
+
+### First system administrator and first login
+
+A new installation has no account, and every way to create one through the application needs a
+system administrator, so one host command creates the first (SR-032 AC 8). No default or built-in
+administrator or password exists: you choose the password when you run it. Run it once, when
+step 3 has started the stack (`backend` is up and `db-migrate` has exited 0):
+
+```bash
+docker compose -f infra/docker-compose.yml run --rm backend python -m app.identity.bootstrap_sysadmin
+```
+
+- It asks for the **first name**, **surname** and **e-mail address**, then for the **password**
+  twice (typing is hidden). All four are mandatory. The password must meet SR-025: at least 12
+  characters, with an upper-case letter, a lower-case letter, a digit and a special character, and
+  not containing the e-mail address. A rejected value is named by rule ("TOO_SHORT",
+  "MISSING_DIGIT", ...), the password is never shown, and nothing is written.
+- It needs a terminal. `docker compose run` gives it one: do not add `-T`, and do not pipe or
+  redirect its input (a password is never read from an argument, an environment variable or a
+  file, so it cannot be scripted, and it stays out of the process list and the shell history).
+  Without a terminal it prints a message and exits with code 2.
+- It runs only on the host, inside a one-off `backend` container with the runtime database role
+  (`DATABASE_URL`, ADR-0017). It publishes no port and there is no HTTP route for it.
+- It creates one account of type system administrator, already **active** (so it can sign in at
+  once), with its password history and any group set to receive system administrators
+  automatically, and writes the audit entry `ACCOUNT_CREATED` with no acting user. The audit entry
+  names the new account's identifier, never the e-mail address or the password. It prints that
+  identifier.
+- Exit code 0: created. Exit code 1: refused, and nothing was changed: a system administrator
+  account already exists (in any state, a deleted one included), the e-mail address is already
+  registered or malformed, a field is empty, the passwords differ, or the password does not meet
+  the policy. Exit code 2: no terminal, or you interrupted it. Run it again after a refusal for a
+  value; it can run again at any time, and two runs at once create one account (the second is
+  refused).
+
+**Keep at least two system administrators.** The command refuses while any system administrator
+account exists, whatever its state. If the only system administrator is erased (deleted), the
+account stays in the database as an erased record, the command still refuses, and no one can sign
+in as a system administrator, so no account, group or module can be managed through the
+application. There is then no supported way to get an administrator back; it takes direct work on
+the database by someone with the owner credentials, outside this guide. Create a second system
+administrator from the application (SR-032 AC 5) as soon as the first works, and do not erase,
+deactivate or lock out the last active one.
+
+**First login.** Open `https://<your host>/` and sign in with the e-mail address and password you
+just typed (a self-signed certificate from step 2 makes the browser show a warning; accept it only
+for local or staging use). To check from a shell without the browser, the password stays off the
+command line when it is typed at a hidden prompt and piped (bash; replace `localhost` with your host):
+
+```bash
+read -r -p "E-mail: " EMAIL; read -rs -p "Password: " PW; echo
+printf '{"email":"%s","password":"%s"}' "$EMAIL" "$PW" | \
+  curl -sk -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
+       --data-binary @- https://localhost/api/v1/auth/login
+unset PW
+```
+
+`200` is a successful sign-in; `401` means the credentials were not accepted. Create the other
+accounts from the application; each new account is inactive and receives an activation e-mail
+(SR-033), so `SMTP_HOST` must be reachable from the `celery-worker`.
+
+### Monitoring
+
+Nothing here is a separate service; these are the checks the stack offers.
+
+| What | Command | Healthy |
+|---|---|---|
+| Containers | `docker compose -f infra/docker-compose.yml ps -a` | `postgres`, `redis`, `object-store`, `backend`, `frontend`, `reverse-proxy`, `celery-worker` and `celery-beat` running (healthy where a health check exists); `db-migrate`, `object-store-preflight` and `object-store-init` exited with code 0 |
+| Liveness through the proxy | `curl -sk https://localhost/healthz` | `{"status":"ok"}` (the API process answers; it does not check the database) |
+| Whole stack | `bash infra/smoke-test.sh` | every check passes; run it after each start, upgrade or change of `infra/.env` |
+| Logs | `docker compose -f infra/docker-compose.yml logs --tail 200 backend celery-worker` | application lines are JSON (Gunicorn's own start-up lines are not); look for `"level": "ERROR"`. The logs hold identifiers, never passwords, tokens or e-mail addresses (SR-043) |
+| Audit | the `audit_log` table, read with the owner user, for example `docker compose -f infra/docker-compose.yml exec postgres psql -U medhub -d medhub -c "SELECT timestamp, action, outcome FROM audit_log ORDER BY timestamp DESC LIMIT 20"` | the row of the first administrator is `ACCOUNT_CREATED` with no actor. `LOGIN_FAILURE` rows that repeat point to a guessing attempt |
+| Disk | free space under Docker's data root | see "Attachment size" for the upload spool; the volumes (`postgres_data`, `redis_data`, the object-store volume) grow with use and are what a backup must cover |
 
 ### 5. Check the object store
 

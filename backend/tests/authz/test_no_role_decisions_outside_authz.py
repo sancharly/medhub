@@ -72,6 +72,11 @@ ALLOWED: dict[tuple[str, str, str], str] = {
         "GroupRepository.list_auto_groups_for_type",
         "Group.auto_user_type == user_type",
     ): "query filter selecting the automatic groups of a type (membership data, SR-013)",
+    (
+        "app/identity/bootstrap_sysadmin.py",
+        "_sysadmin_exists",
+        "Account.user_type == UserType.SYSADMIN",
+    ): "SR-032 AC 8 data rule: query whether a system administrator account exists, no actor",
 }
 
 

@@ -3,10 +3,10 @@ id: TS-003
 type: test-specification
 title: Identity, account creation, activation and lifecycle verification
 status: approved
-version: "1.6"
+version: "1.7"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-07"
+updated: "2026-12-12"
 links:
   - target: SR-003
     relation: verifies
@@ -50,6 +50,7 @@ Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 | TC-003.5 | SR-025, SR-033 | `frontend/src/auth/ChangePasswordPage.test.tsx`, `frontend/src/auth/ForcedPasswordGate.test.tsx` | A forced password change cannot be bypassed | Gate asserted against the real `/me` contract |
 | TC-003.6 | SR-032 AC 1, AC 4, AC 5; SR-034 AC 1 | `backend/tests/authz/test_decision_table.py` (identity tables: `test_create_by_role_and_target`, `test_create_denied_for_actor_with_no_known_role`, `test_deactivate_by_role_and_relation`, `test_reactivate_by_role_and_relation`, `test_lifecycle_refusal_precedes_the_lookup`, `test_lifecycle_denied_for_actor_with_no_known_role`, `test_delete_by_role_and_relation`, `test_delete_denied_for_actor_with_no_known_role`, `test_resend_activation_by_role`, `test_resend_activation_denied_for_actor_with_no_known_role`), `backend/tests/identity/` | Account creation (creator role x target type), deactivate, reactivate, delete (actor role x self/other) and activation resend are decided in `AuthorizationService`; the table written against the old role comparisons stays green after the move, with every status code and `detail` message unchanged | 67 identity table cases pass before and after the move; the table fails if a moved rule is weakened |
 | TC-003.7 | SR-033 AC 7; SR-034 AC 2 | `backend/tests/workers/test_celery_results.py` (`test_task_ignore_result_is_set`, `test_no_code_reads_a_task_result`, `test_enqueue_with_unreachable_redis_fails_fast`); `backend/tests/identity/test_lifecycle.py::test_deactivate_logs_a_warning_when_enqueue_fails` | Dispatching a task never waits on a result store: `task_ignore_result` is set, no code reads a task result, and `.delay()` with Redis unreachable ends within 5 s (19.88 s without the setting); a failed session-kill enqueue is logged with the account id and the deactivation still succeeds | Removing `task_ignore_result` fails the setting test and the fast-fail test; replacing the warning with `pass` fails the warning test |
+| TC-003.8 | SR-032 AC 8; SR-025 AC 1 to 3; SR-023 AC 6 | `backend/tests/identity/test_bootstrap_sysadmin.py` *(real DB; two tests run the real process on a pseudo-terminal)* | On an empty database the host command creates one ACTIVE system administrator with its password history and automatic group, auditing `ACCOUNT_CREATED` with no actor and no address; a weak or unconfirmed password, an empty or malformed field and a registered address write nothing; a system administrator in any state (deleted included), or a second simultaneous run, changes nothing and exits non-zero; no terminal exits 2 without a traceback; the password is in no output, log, audit row, stored value or process argument; the runtime database role is enough | Every refusal leaves the row counts of `account`, `password_history`, `group_membership` and `audit_log` unchanged; exactly one account exists after two simultaneous runs |
 
 ## Acceptance criteria (class B unit level, §5.5.3)
 
@@ -72,3 +73,5 @@ TC-003.1 partly depends on real-DB tests, which were blocked in TR-001 (no Docke
 - 1.5 (2026-11-07) — QA review of TASK-206: `approved` (status only; content unchanged).
 - 1.6 (2026-11-07) — TASK-207 (TASK-206 QA finding 1, PRB-013 call site): TC-003.7 added (dispatch does not wait on a result store; a failed session-kill enqueue is logged). Approval cleared, `in_review`.
 - 1.6 (2026-11-08) — QA review of TASK-207 and TASK-206 re-approval: `approved` (status only; content unchanged).
+- 1.7 (2026-12-12) — TASK-115 (CR-012, SR-032 AC 8): TC-003.8 added (the first system administrator command). Content change on an approved record: approval cleared, `in_review`.
+- 1.7 (2026-12-12) — QA review of TASK-115: `approved` (status only; content unchanged).
