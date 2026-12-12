@@ -19,7 +19,8 @@ without an acting user. ``AccountService.create`` needs an acting user and creat
 INACTIVE, so the command uses the services and repositories below it.
 
 Exit codes: 0 created; 1 refused (a system administrator exists, a field or the password is
-rejected, the passwords differ, the e-mail is taken, the database failed); 2 no terminal, or
+rejected, the passwords differ, the e-mail is taken, the database failed, with a hint when it
+cannot be reached); 2 no terminal, or
 interrupted. A refusal changes nothing.
 """
 
@@ -34,7 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import Engine, exists, select, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.audit.actions import AuditAction
@@ -186,6 +187,12 @@ def main(argv: Sequence[str] | None = None, *, engine: Engine | None = None) -> 
     except SQLAlchemyError as exc:
         # Only the class: a database error text can carry statement parameters.
         print(f"Failed: {type(exc).__name__}. Nothing was changed.", file=sys.stderr)
+        if isinstance(exc, OperationalError):
+            print(
+                "The database cannot be reached. Is the stack started "
+                "(`docker compose up -d`, then `db-migrate` exited 0)?",
+                file=sys.stderr,
+            )
         return EXIT_REFUSED
 
     print(f"Created the system administrator account {account_id}. It can log in now.")

@@ -88,8 +88,9 @@ same day by the Software Architect role. It refines
 - Two data migrations touch production data: migration 0010 (fields) and the object copy
   (attachments). Each is a CR-004 "ask first" step and is rehearsed on a backup copy first.
 - The operator now holds two keys plus, during a rotation, a retired key. DEPLOY.md documents
-  generation and custody. No backup procedure exists yet (PRB-057), so losing a key still loses
-  the data it protects.
+  generation and custody. Losing a key still loses the data it protects, and so does a backup made
+  without it: the backup and restore procedure (TASK-254, 2026-12-12) keeps the keys apart from
+  the backup set.
 - Each ciphertext grows by the prefix (about 10 bytes).
 
 ### Neutral

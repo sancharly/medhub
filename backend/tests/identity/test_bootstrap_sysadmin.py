@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import Engine, create_engine, func, select, text
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from testcontainers.postgres import PostgresContainer
 
@@ -383,6 +384,48 @@ def test_interrupting_a_prompt_writes_nothing(
     assert bootstrap.main([], engine=owner_engine) == 2
     assert "Aborted" in capsys.readouterr().err
     assert _counts(owner_engine) == (0, 0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("error", "hint"),
+    [
+        (
+            OperationalError("SELECT secret-statement", {"p": "secret-param"}, Exception("boom")),
+            True,
+        ),
+        (SQLAlchemyError("secret-text"), False),
+    ],
+)
+def test_a_database_failure_exits_1_names_only_the_class_and_writes_nothing(
+    owner_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    error: SQLAlchemyError,
+    hint: bool,
+):
+    def failing(*args: object, **kwargs: object) -> bool:
+        raise error
+
+    monkeypatch.setattr(bootstrap, "_sysadmin_exists", failing)
+    assert _run(monkeypatch, owner_engine) == 1
+    err = capsys.readouterr().err
+    assert f"Failed: {type(error).__name__}. Nothing was changed." in err
+    assert "secret" not in err
+    assert ("cannot be reached" in err) is hint
+    assert _counts(owner_engine) == (0, 0, 0, 0)
+
+
+def test_an_unreachable_database_exits_1_with_the_hint(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    engine = create_engine(
+        "postgresql://u:secret-pw@127.0.0.1:1/none", connect_args={"connect_timeout": 2}
+    )
+    assert _run(monkeypatch, engine) == 1
+    err = capsys.readouterr().err
+    assert "Failed: OperationalError. Nothing was changed." in err
+    assert "cannot be reached" in err
+    assert "secret-pw" not in err
 
 
 def _process_env(container: PostgresContainer) -> dict[str, str]:

@@ -355,11 +355,14 @@ command line when it is typed at a hidden prompt and piped (bash; replace `local
 
 ```bash
 read -r -p "E-mail: " EMAIL; read -rs -p "Password: " PW; echo
-printf '{"email":"%s","password":"%s"}' "$EMAIL" "$PW" | \
+printf '%s' "$PW" | python3 -c 'import json, sys; print(json.dumps({"email": sys.argv[1], "password": sys.stdin.read()}))' "$EMAIL" | \
   curl -sk -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
        --data-binary @- https://localhost/api/v1/auth/login
 unset PW
 ```
+
+A JSON encoder (`python3`, any version 3) builds the body, so a password with `"` or `\` is sent as
+typed; it reads the password from standard input, so the password stays out of the process list.
 
 `200` is a successful sign-in; `401` means the credentials were not accepted. Create the other
 accounts from the application; each new account is inactive and receives an activation e-mail
@@ -1008,7 +1011,7 @@ id; if one did, `--check` shows it (exit 3) and `--apply` converts it.
    - Optional, and only with the stack stopped: a copy of the `postgres_data` volume, as in
      "Upgrading an installation that connects as the owner", step 1. Skip it to rotate with the
      application up.
-   - There is no automated backup (PRB-057): the dump is the minimum.
+   - There is no automated backup: the dump is the minimum (see "Backup and restore" for a full backup set).
    - Copy the current `infra/.env` to your secret store. It holds the old key and its id.
    - Run `--check` and keep the output (the count per key id before you start). Expect exit 0.
 2. **Generate the new key and a new id.**
@@ -1131,6 +1134,364 @@ set described there), k1 was rotated to k2 as written, steps 1 to 7, with the ap
 - Step 7: `bash infra/smoke-test.sh` 74 passed, 0 failed.
 - With the shipped file, rotation of the field key therefore leaves the attachments readable at every
   step (TASK-195, on the earlier file, ended with six HTTP 500).
+
+## Backup and restore
+
+Commands only: nothing here runs by itself, and no schedule is installed (PRB-057, UN-008,
+RISK-007, RISK-008, RISK-011). A backup is a **dump of the database**, an **archive of the
+object-store volume** taken in the same window, and the **keys** that open both, kept elsewhere.
+There is no point-in-time recovery, no WAL archive and no replication: the stack does not set them
+up. Rehearse the restore on a copy before you rely on it; the rehearsal result is at the end of this
+section.
+
+**What you get back (the recovery point).** A restore returns the system to the moment the backup
+ran. Everything written after the last backup that completed is lost: clinical entries,
+attachments, accounts, consents, appointments and their audit rows, so the audit log has a gap.
+Back up as often as the data you can afford to lose; the interval you choose is your recovery point
+(the last backup, and nothing newer). The recovery time is not stated: it is the time of the
+restore steps below plus the transfer of the archive.
+
+**What a backup holds and what it does not.**
+
+| Part | Where | In the backup set |
+|---|---|---|
+| Database (`postgres_data`) | `pg_dump -Fc` of `medhub` | `medhub.dump` |
+| Attachments (the object-store volume, files encrypted under `OBJECT_STORE_SSE_KEY`) | tar of the volume | `object_store_data.tar` |
+| Row counts, release and key id at that moment | text | `MANIFEST`, `row-counts.txt` |
+| Erasure list | text | a copy, `erasures.txt` |
+| **Keys and settings** | the secret store, **not** the backup set | never |
+| Redis (`redis_data`: sessions, the Celery queue) | not backed up | users sign in again; queued tasks are lost (below) |
+| TLS certificate and key (`infra/certs/`) | operator's own | not needed to read the data |
+
+### Keys: where they are kept and why apart
+
+A backup is unreadable without these, and a backup set that holds them gives its finder every record
+(RISK-011). They are kept **apart from the backup set**, in a secret store with its own access
+control, in at least two copies that do not fail together (neither on the host that runs the stack,
+neither where the backup sets are). The unit to keep is the whole `infra/.env` as it was when the
+backup ran:
+
+- `AT_REST_ENCRYPTION_KEY` with `AT_REST_ENCRYPTION_KEY_ID`: decrypts `clinical_entry.description`.
+  Without it the dump is unreadable and nothing can recover it.
+- `AT_REST_ENCRYPTION_RETIRED_KEYS`: a value written before a rotation still names its old key.
+  Keep a retired key for as long as any backup made before the rotation exists (the rule at the end
+  of "Field-encryption key rotation", step 6, applies to backups too).
+- `OBJECT_STORE_SSE_KEY`: the key of the volume. With another value every attachment answers HTTP
+  500 and `object-store-init` refuses to open the stack.
+- The rest of `infra/.env` (bucket name, `OBJECT_STORE_VOLUME`, the database and object-store
+  credentials, SMTP): not tied to the data, except the bucket name, which must be the same. The dump
+  holds no password and `db-migrate` creates the runtime role from `DATABASE_URL`, so other
+  credentials should work, but a restore with them was not rehearsed: keep the whole file.
+
+Write down, next to each backup set, the date, the release (git tag or commit) and the key id it
+needs. Take a new copy of `infra/.env` into the secret store at every change of any key setting, and
+before the first backup after it.
+
+### The erasure rule: a restore brings erased people back
+
+A backup made before an erasure still holds the person's account, clinical entries and files. After
+a restore they are there again, readable, although the person was told the data was erased
+(SR-024, RISK-008). Three things keep this bounded:
+
+1. **Bound the age of the backups you keep.** Choose a maximum age (a number of days: your decision as
+   controller, with the legal review of record retention that decision D-2 of CR-012 leaves open) and
+   delete every backup set older than that, together with a copy of the keys that only it needed.
+   Until that review is done, treat the system as not for real patient data.
+2. **Keep an erasure list outside the database**: a text file, one line per erased account, `<account
+   id> <date UTC>` (for example `2f0c6c1e-... 2026-12-12`). It holds no name and no address. Keep the
+   master in your operations records (not on the stack's host, not only inside a backup set), and a
+   copy in each backup set.
+   An erasure is made through the application by a system administrator or by the account's owner
+   for themself (`DELETE /api/v1/accounts/<id>`), so **update the list from the audit log**, which is
+   the complete record while the database lives, at least as often as you back up and at the start of
+   every backup (step 2 below; `dc`, `BK` and `ERASURES` are defined in "Back up"):
+   ```bash
+   printf "SELECT target_id || ' ' || to_char(\"timestamp\" AT TIME ZONE 'UTC', 'YYYY-MM-DD') FROM audit_log WHERE action = 'ACCOUNT_DELETED' AND outcome = 'SUCCESS' ORDER BY \"timestamp\";\n" | \
+     dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' > "$BK/erasures-now.txt"
+   cat "$ERASURES" "$BK/erasures-now.txt" | sort -u -k1,1 > "$ERASURES.new" && mv "$ERASURES.new" "$ERASURES"
+   ```
+   An erasure made after the last update of the list and before a loss of the host is not in it
+   and is not re-applied by this procedure: the list is only as current as its last update, so
+   update it more often than you back up (the mail relay's log of "your account has been erased"
+   messages is a second source). When a system administrator erases an account by hand, add the line
+   that day.
+3. **After every restore, re-apply every erasure on the list before the system reopens** ("Re-apply
+   the erasures" below). The restore steps keep the reverse proxy stopped until then.
+
+### Back up
+
+Variables used in every command below (bash; one project name throughout):
+
+```bash
+P=infra                                  # Compose project of the stack (the default is the directory name)
+dc() { docker compose -p "$P" -f infra/docker-compose.yml "$@"; }
+BK=/secure/path/outside/the/repo/backup-$(date -u +%Y%m%dT%H%M%SZ)   # this backup set; never inside a Docker volume
+ERASURES=/path/in/your/operations/records/erasures.txt              # the erasure list, outside the stack's host
+HELPER=alpine@sha256:ee16d92f96db08d9d2d07da48555a27f3a69d8f0759021dbc601195ed0d2b5bd   # any image pinned by digest
+```
+
+1. **Keys.** Check the secret store holds the current `infra/.env` (see above); do not start without it.
+2. **Update the erasure list.** Create the set (`mkdir -p "$BK" && chmod 700 "$BK"`), run the two
+   commands of the erasure rule, then `cp "$ERASURES" "$BK/erasures.txt"`.
+3. **Stop what writes, and let the queue empty.** Stop the proxy (no new requests), the API and the
+   scheduler. Redis is not backed up, so a task still queued would be lost with it: wait until both
+   counters answer `0` with the worker still running, then stop the worker.
+   ```bash
+   dc stop reverse-proxy backend celery-beat
+   dc exec redis redis-cli llen celery
+   dc exec redis redis-cli hlen unacked
+   dc stop celery-worker
+   ```
+   The worst case is about 17 minutes (see "Draining the e-mail queue before an upgrade from a
+   version older than TASK-251"). A task waiting for a retry is in `unacked`, not in `celery`. If the
+   counters do not reach `0` (the mail relay is down), fix the relay first: a message dropped with
+   the queue is not sent after a restore, and **the retrieval code of an erasure that already
+   committed cannot be recovered**. `postgres` and `object-store` keep running; `pending_object_deletion`
+   rows left by an erasure are in the dump and are worked off after a restore (below).
+4. **Dump the database** and record what it holds. The dump is complete only when the command exits 0:
+   ```bash
+   dc exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$BK/medhub.dump"; echo "exit=$?"
+   dc exec -T postgres pg_restore --list < "$BK/medhub.dump" | tail -n 3        # not empty
+   printf "SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %%I.%%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1;\n" | \
+     dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' > "$BK/row-counts.txt"
+   ```
+5. **Archive the object-store volume** while the store is stopped (a running store writes files; an
+   archive of a running one can be torn):
+   ```bash
+   dc stop object-store
+   OBJ_VOL=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(dc ps -aq object-store)")
+   docker run --rm --network none -v "$OBJ_VOL":/src:ro -v "$BK":/out "$HELPER" tar -C /src -cf /out/object_store_data.tar .
+   ```
+   `OBJ_VOL` is read from the container because an installation that went through "Separating the
+   object-store SSE key" keeps the attachments on the volume named by `OBJECT_STORE_VOLUME`, not on
+   `<project>_object_store_data`.
+6. **Start the stack again, write the manifest and the checksums, and protect the set.**
+   ```bash
+   dc up -d
+   { date -u +%FT%TZ; git rev-parse HEAD; dc exec -T backend printenv AT_REST_ENCRYPTION_KEY_ID; \
+     printf "SELECT version_num FROM alembic_version;\n" | dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'; } > "$BK/MANIFEST"
+   ( cd "$BK" && shasum -a 256 medhub.dump object_store_data.tar row-counts.txt MANIFEST erasures.txt > SHA256SUMS && chmod a-w * )
+   ```
+   `MANIFEST` lines: time (UTC), git commit, current key id, migration head. Move the set to the
+   place the backups are kept (not the secret store).
+
+A dump and an archive are one set: **never restore a dump with an archive from another set**. A
+newer archive leaves files that no row names (kept for ever, and they can hold an erased person's
+data); an older one leaves rows whose file is missing.
+
+### Restore
+
+Into an **empty** stack: a new host, or a new project name with no volumes (`docker volume ls`
+shows none of its names). Never restore over a database or a volume that holds data.
+
+1. **Release and keys.** Check out the release named in `MANIFEST` or a later one (a later one
+   migrates the restored database when it starts; an earlier one cannot read it). Put the `infra/.env` of the
+   backup (from the secret store, not from the backup set) and `infra/certs/` in place, and set
+   the variables of "Back up" (`P`, `dc`, `BK` = the set to restore, `ERASURES`, `HELPER`).
+   Verify the set: `( cd "$BK" && shasum -a 256 -c SHA256SUMS )`; every line must say `OK`.
+2. **Restore the database.** Start only PostgreSQL, wait until it is healthy, restore in one
+   transaction (an error leaves nothing) without the grants (the runtime role does not exist yet;
+   `db-migrate` creates it and grants every table), and compare the row counts before anything runs:
+   ```bash
+   dc up -d postgres
+   dc exec -T postgres sh -c 'pg_restore --single-transaction --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$BK/medhub.dump"; echo "exit=$?"
+   printf "SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %%I.%%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1;\n" | \
+     dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' | diff - "$BK/row-counts.txt" && echo "row counts equal"
+   ```
+   `exit=0` and `row counts equal`. A difference means the dump is not what the backup counted: stop
+   and use another set.
+3. **Restore the attachments** into the store's volume before the store starts. `create` makes the
+   volume without starting the store; the store image puts one empty directory (`filerldb2`) in it, so
+   the check is for files, and `empty-check exit=0` is required before the archive is unpacked:
+   ```bash
+   dc create object-store
+   OBJ_VOL=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(dc ps -aq object-store)")
+   docker run --rm --network none -v "$OBJ_VOL":/dst "$HELPER" sh -c 'test -z "$(find /dst -type f)"'; echo "empty-check exit=$?"
+   docker run --rm --network none -v "$OBJ_VOL":/dst -v "$BK":/in:ro "$HELPER" tar -C /dst -xpf /in/object_store_data.tar
+   ```
+4. **Start the stack closed to users.** `db-migrate` (migrates to the head, creates the runtime role,
+   and refuses with `stored values need a key that is not configured` when a key is missing),
+   `object-store-init` (refuses when `OBJECT_STORE_SSE_KEY` is not the volume's key), the API and the
+   worker. Not the proxy and not the scheduler:
+   ```bash
+   dc up -d --build backend celery-worker
+   dc ps -a
+   ```
+   `db-migrate`, `object-store-preflight` and `object-store-init` exited 0; `backend` healthy. As soon
+   as the API starts it deletes the files of every `pending_object_deletion` row restored with the
+   dump (erasures that were committed before the dump, whose files were not yet deleted; a file that
+   is already gone counts as deleted).
+5. **Re-apply the erasures** (next section).
+6. **Check** (the section after next), then **reopen**: `dc up -d --build`, `bash infra/smoke-test.sh`.
+
+### Re-apply the erasures
+
+The erasure list holds every account erased since the oldest backup you keep. Restored as it was,
+such an account is **active, with its name, address, password, clinical entries, files and
+consents**: the restore did not erase it. The erasure is made again through the application, exactly
+as the first time (`DELETE /api/v1/accounts/<id>`, system administrator): it needs an active
+system administrator account (the restored ones are, with their passwords) and the confirmation of
+the account's address and type, which the command below reads from the database, so no address is
+copied by hand. The command skips an id that is already erased in the restored database and an id
+that does not exist in it (an account created and erased after the backup).
+
+What each re-applied erasure does: the account is erased and its clinical entries are re-keyed into a
+**new** anonymized dataset with a new retrieval code, e-mailed to the address on the restored account
+by the worker (the mail relay must work: the code is not stored anywhere else). The code the person
+received at the first erasure no longer exists (its dataset was lost with the data after the
+backup), so the new e-mail replaces it. Retention (5 years) runs from the new erasure. The original
+entries are deleted, the files are deleted by the API (within about a minute), and the audit log
+gets `ACCOUNT_DELETED` and `DATA_ANONYMIZED` rows with the system administrator as actor.
+
+Run it from the host, while the proxy is stopped. It talks to the API inside the `backend`
+container, so nothing is exposed and no user can reach the system. The password is typed hidden and
+passed on standard input (never in the process list or the shell history):
+
+```bash
+read -r -d '' REAPPLY <<'PY'
+import http.cookies, json, sys, urllib.error, urllib.request
+from sqlalchemy import text
+from app.db.repositories.session import get_engine
+
+BASE = "http://localhost:8000/api/v1"
+admin, ids = sys.argv[1], sys.argv[2:]
+password = sys.stdin.readline().rstrip("\n")
+
+def call(method, path, body=None, jar=None):
+    headers = {"Content-Type": "application/json"}
+    if jar:
+        headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in jar.items())
+        headers["X-CSRF-Token"] = jar["medhub_csrf"]
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+    try:
+        response = urllib.request.urlopen(request, timeout=120)
+    except urllib.error.HTTPError as error:
+        response = error
+    return response.status, response.headers.get_all("Set-Cookie") or []
+
+status, cookies = call("POST", "/auth/login", {"email": admin, "password": password})
+if status != 200:
+    sys.exit(f"sign-in refused: HTTP {status}")
+jar = {name: morsel.value for line in cookies for name, morsel in http.cookies.SimpleCookie(line).items()}
+failed = 0
+with get_engine().connect() as connection:
+    for account_id in ids:
+        row = connection.execute(
+            text("SELECT email, user_type, status FROM account WHERE id = :id"), {"id": account_id}
+        ).first()
+        if row is None:
+            print(account_id, "not in this database: nothing to do")
+        elif row.status == "DELETED":
+            print(account_id, "already erased: nothing to do")
+        else:
+            status, _ = call("DELETE", f"/accounts/{account_id}", {
+                "confirmEmail": row.email, "confirmAccountType": row.user_type}, jar)
+            print(account_id, "erased" if status == 200 else f"FAILED: HTTP {status}")
+            failed += status != 200
+call("POST", "/auth/logout", None, jar)
+sys.exit(1 if failed else 0)
+PY
+read -r -p "System administrator e-mail: " SYSADMIN; read -rs -p "Password: " PW; echo
+printf '%s\n' "$PW" | dc exec -T backend python -c "$REAPPLY" "$SYSADMIN" $(awk '{print $1}' "$ERASURES"); echo "exit=$?"
+unset PW
+```
+
+Exit 0 means every listed account is erased in the restored database. Otherwise read the line that
+says `FAILED` (HTTP 404: the id is not an account; 503: the e-mail could not be queued, nothing was
+changed, retry), fix the cause and run it again: it skips what is done. Then check that the files
+are gone: `SELECT count(*) FROM pending_object_deletion` answers `0` (the API works the rows off
+within about a minute), and the count of objects in the bucket (the script in "Bucket
+administration") equals `SELECT count(*) FROM attachment`.
+
+### Checks after a restore
+
+Run these before reopening. None of them prints a value, a key or a file name.
+
+**1. Row counts** equal the backup's: step 2 of the restore, done before the erasures are re-applied
+(the re-applied erasures then change the tables of the erased people, as expected).
+
+**2. Every stored field value decrypts** with the keys now configured. Exit 0 (all under the current
+key) or 3 (readable, rotation pending) passes; exit 1 names a key id that is missing (put the retired
+key back) or a value that does not decrypt (the wrong `AT_REST_ENCRYPTION_KEY`):
+
+```bash
+dc run --rm --no-deps -T --entrypoint python db-migrate -m app.db.reencrypt --check; echo "exit=$?"
+```
+
+**3. Every attachment's file exists and its SHA-256 equals the stored checksum.** The last line is
+`N attachments, 0 bad`; a wrong `OBJECT_STORE_SSE_KEY` makes every line `ClientError`:
+
+```bash
+dc exec -T backend python - <<'PY'
+import hashlib
+from sqlalchemy import text
+from app.core.object_storage import ObjectStorageClient
+from app.db.repositories.session import get_engine
+
+store, bad, total = ObjectStorageClient(), 0, 0
+with get_engine().connect() as connection:
+    rows = connection.execute(text("SELECT id, storage_key, checksum FROM attachment")).all()
+for attachment_id, key, checksum in rows:
+    total += 1
+    try:
+        ok = hashlib.sha256(store.get_object(key)).hexdigest() == checksum
+    except Exception as error:
+        ok = False
+        print(attachment_id, type(error).__name__)
+    if not ok:
+        bad += 1
+        print(attachment_id, "does not match")
+print(total, "attachments,", bad, "bad")
+raise SystemExit(1 if bad else 0)
+PY
+```
+
+**4. The erasures are done**: the re-apply command exited 0 and `pending_object_deletion` is empty.
+
+**5. After reopening**: `bash infra/smoke-test.sh`, then a doctor opens a clinical entry and an
+attachment that existed before the backup. Write down the recovery point (the time in `MANIFEST`),
+tell the users that anything entered after it must be entered again, and open a problem report if
+the loss touches patient care (IEC 62304 section 9).
+
+### Rehearsal result (TASK-254, 2026-12-12)
+
+Two throwaway Compose projects (`t254a` for the source, `t254b` for the restore), throwaway secrets
+generated outside the repository, synthetic data only: five accounts (one system administrator, one
+doctor, three patients), five clinical entries and three PDF attachments of about 400 KB, created
+through the API. The commands above were run as written (substitutions in TASK-254: no registry, so
+the images already on the host; `--build` left out). One patient (B) was erased before the backup,
+with the object store stopped, so its file was still in the volume and its `pending_object_deletion`
+row was in the dump.
+
+- **Backup** (steps 2 to 6): `pg_dump` exit 0 (38,218 bytes), archive 1,289,216
+  bytes, `SHA256SUMS` written, 15 tables in `row-counts.txt` (5 accounts, 5 clinical entries, 2
+  attachments, 49 audit rows, 1 pending file deletion).
+- **After the backup**, on the source: patient C was erased (system administrator, `DELETE`), line
+  added to the erasure list, and a new clinical entry written for patient A. Then the source was
+  stopped.
+- **Restore** into the empty project: checksums `OK`; `pg_restore` exit 0; **row counts equal** (no
+  difference in 15 tables); `empty-check exit=0`; `db-migrate`, `object-store-preflight` and
+  `object-store-init` exit 0; the API deleted the restored pending file (`Pending file deletions: 1
+  deleted, 0 failed`), so the bucket held 2 objects.
+- **Readable**: through the API as the doctor, patient A's three entries gave the same SHA-256 over
+  their sorted texts as before the backup (the entry written after the backup is gone: the recovery
+  point), and its attachment downloaded with the SHA-256 of the file that was uploaded. Check 2
+  (`--check`) exit 0, check 3 `1 attachments, 0 bad` after the re-apply, `bash infra/smoke-test.sh`
+  75 passed, 0 failed.
+- **Wrong field key**: `--check` with another `AT_REST_ENCRYPTION_KEY` exited 1 naming every row
+  (2 datasets, 3 entries); a second API container with the wrong key answered `500` for the entry
+  list (the right key: `200`, 3 entries) and still downloaded the attachment, because the object
+  store has its own key. Not rehearsed again: a wrong `OBJECT_STORE_SSE_KEY` (the initialiser's
+  refusal is rehearsed in "Separating the object-store SSE key").
+- **Erasure re-apply**: before it, patient C was `ACTIVE` with its two entries (5 entries in the
+  database); the command printed `already erased: nothing to do` for B and `erased` for C, exit 0;
+  C became `DELETED`, the entries went from 5 to 3, `pending_object_deletion` was 0 within 5
+  seconds, the bucket held 1 object (patient A's), a second anonymized dataset existed, and the
+  mail relay received one message (the new retrieval code). C's entries and attachment answered
+  empty and `404` through the proxy after reopening.
+- A second backup taken from the restored stack ran with the same commands, output kept (both counters `0`, dump
+  exit 0, erasure list merged from the audit log: two ids).
 
 ## Data Residency Note
 
