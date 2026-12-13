@@ -4,8 +4,14 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Alert from "@mui/material/Alert";
 import { apiClient } from "../../../api";
+import { ApiError } from "../../../api/client";
 import type { AccountSummary } from "../../../api/generated/types";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
+
+// The server's reason (for example that this is the only active system administrator) is shown.
+function refusalMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.problem.detail ? error.problem.detail : fallback;
+}
 
 interface LifecycleActionsProps {
   account: AccountSummary;
@@ -32,6 +38,8 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       setShowDeleteDialog(false);
     },
+    // Close the dialog so the reason shows beside the row
+    onError: () => setShowDeleteDialog(false),
   });
 
   const resendActivationMutation = useMutation({
@@ -87,6 +95,16 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
           onConfirm={() => deleteMutation.mutate()}
           onCancel={() => setShowDeleteDialog(false)}
         />
+      )}
+      {deactivateMutation.isError && (
+        <Alert severity="error" sx={{ py: 0 }}>
+          {refusalMessage(deactivateMutation.error, "The account could not be deactivated.")}
+        </Alert>
+      )}
+      {deleteMutation.isError && (
+        <Alert severity="error" sx={{ py: 0 }}>
+          {refusalMessage(deleteMutation.error, "The account could not be deleted.")}
+        </Alert>
       )}
       {resendActivationMutation.isSuccess && (
         <Alert severity="success" sx={{ py: 0 }}>

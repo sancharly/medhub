@@ -48,6 +48,7 @@ from app.db.models.clinical import ClinicalEntry
 from app.db.repositories.account_repo import AccountRepository
 from app.db.repositories.anonymized_dataset_repo import AnonymizedDatasetRepository
 from app.db.repositories.erasure_repo import ErasureRepository
+from app.identity.sysadmin_guard import refuse_removing_last_active_sysadmin
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +139,17 @@ class ErasureService:
         return self._erase(account_id, requested_by=actor.id)
 
     def _erase(self, account_id: uuid.UUID, requested_by: uuid.UUID) -> ErasureResult:
+        # The last active system administrator is refused before any lock on its row and before
+        # any change (SR-034 AC 9); the advisory lock is taken here, ahead of the row lock below.
+        target = self._account_repo.get_by_id(account_id)
+        if target is not None:
+            refuse_removing_last_active_sysadmin(
+                self._account_repo,
+                self._audit_svc,
+                actor_id=requested_by,
+                target=target,
+                action=AuditAction.ACCOUNT_DELETED,
+            )
         # The lock also holds back a concurrent insert of an entry for this patient, so none can
         # appear between the read below and the delete. A second erasure waits here and then finds
         # the account erased.

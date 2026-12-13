@@ -13,6 +13,7 @@ from app.authz.service import AuthorizationService, Resource
 from app.db.models.account import Account, AccountStatus
 from app.db.models.audit import AuditOutcome
 from app.db.repositories.account_repo import AccountRepository
+from app.identity.sysadmin_guard import refuse_removing_last_active_sysadmin
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,13 @@ class LifecycleService:
 
             raise NotFoundError(f"Account {account_id} not found.")
 
+        refuse_removing_last_active_sysadmin(
+            self._repo,
+            self._audit_svc,
+            actor_id=actor.id,
+            target=account,
+            action=AuditAction.ACCOUNT_DEACTIVATED,
+        )
         account.status = AccountStatus.DEACTIVATED
 
         # Flush status change to DB before killing Redis sessions; ensures the account

@@ -53,6 +53,17 @@ ALLOWED: dict[tuple[str, str, str], str] = {
         "account.user_type == UserType.PATIENT",
     ): "SR-024 AC 7 data rule: only a patient has entries to re-key, not an access decision",
     (
+        "app/db/repositories/account_repo.py",
+        "AccountRepository.active_sysadmin_ids",
+        "Account.user_type == UserType.SYSADMIN",
+    ): "SR-034 AC 9 data rule: the query lists the active system administrators, no decision",
+    (
+        "app/identity/sysadmin_guard.py",
+        "refuse_removing_last_active_sysadmin",
+        "target.user_type != UserType.SYSADMIN",
+    ): "SR-034 AC 9 data rule: the last-administrator invariant applies to SYSADMIN targets only; "
+    "who may deactivate or erase is still decided by AuthorizationService",
+    (
         "app/auth/session.py",
         "SessionService._inactivity_ttl",
         "role in _CLINICAL_ROLES",

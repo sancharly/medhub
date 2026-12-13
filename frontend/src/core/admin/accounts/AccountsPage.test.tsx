@@ -296,6 +296,68 @@ describe("AccountsPage", () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
+  it("SR-034 AC 9: the refusal to deactivate the last active administrator is shown", async () => {
+    const detail = "This is the only active system administrator. Nothing was changed.";
+    server.use(
+      http.get(`${BASE}/accounts`, () => HttpResponse.json(accountsResponse)),
+      http.post(`${BASE}/accounts/u1/deactivate`, () =>
+        HttpResponse.json(
+          {
+            type: "https://medhub.example/errors/last-active-system-administrator",
+            title: "Conflict",
+            status: 409,
+            detail,
+            instance: "/api/v1/accounts/u1/deactivate",
+            errors: [],
+          },
+          { status: 409, headers: { "content-type": "application/problem+json" } }
+        )
+      )
+    );
+
+    renderPage(sysadminMe);
+    await waitFor(() => {
+      expect(screen.getByText(/Alice/)).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: /deactivate/i }));
+
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+  });
+
+  it("SR-034 AC 9: the refusal to delete the last active administrator is shown", async () => {
+    const detail = "This is the only active system administrator. Nothing was changed.";
+    server.use(
+      http.get(`${BASE}/accounts`, () => HttpResponse.json(accountsResponse)),
+      http.delete(`${BASE}/accounts/u1`, () =>
+        HttpResponse.json(
+          {
+            type: "https://medhub.example/errors/last-active-system-administrator",
+            title: "Conflict",
+            status: 409,
+            detail,
+            instance: "/api/v1/accounts/u1",
+            errors: [],
+          },
+          { status: 409, headers: { "content-type": "application/problem+json" } }
+        )
+      )
+    );
+
+    renderPage(sysadminMe);
+    await waitFor(() => {
+      expect(screen.getByText(/Alice/)).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getAllByRole("button", { name: /delete/i })[0]);
+    await userEvent.click(await screen.findByRole("button", { name: /delete permanently/i }));
+
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
   it("SR-034.1: Deactivate disabled for acting sysadmin's own row", async () => {
     const selfAccount = {
       id: "sys-1",

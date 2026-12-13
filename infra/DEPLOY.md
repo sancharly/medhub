@@ -340,13 +340,14 @@ docker compose -f infra/docker-compose.yml run --rm backend python -m app.identi
   refused).
 
 **Keep at least two system administrators.** The command refuses while any system administrator
-account exists, whatever its state. If the only system administrator is erased (deleted), the
-account stays in the database as an erased record, the command still refuses, and no one can sign
-in as a system administrator, so no account, group or module can be managed through the
-application. There is then no supported way to get an administrator back; it takes direct work on
-the database by someone with the owner credentials, outside this guide. Create a second system
-administrator from the application (SR-032 AC 5) as soon as the first works, and do not erase,
-deactivate or lock out the last active one.
+account exists, whatever its state. The application refuses to deactivate or erase the last active
+system administrator (SR-034 AC 9), so that cannot happen from the screens or the API. Two
+administrators are still needed: if the only one loses its password (there is no administrator
+password reset), no one can sign in as a system administrator, no account, group or
+module can be managed through the application, and the command still refuses because the account
+exists. There is then no supported way to get an administrator back; it takes direct work on the
+database by someone with the owner credentials, outside this guide. Create a second system
+administrator from the application (SR-032 AC 5) as soon as the first works.
 
 **First login.** Open `https://<your host>/` and sign in with the e-mail address and password you
 just typed (a self-signed certificate from step 2 makes the browser show a warning; accept it only

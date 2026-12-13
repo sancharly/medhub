@@ -109,6 +109,31 @@ class ConflictError(ProblemError):
         super().__init__(detail)
 
 
+class LastActiveSystemAdministratorProblem(ProblemError):
+    """The change would leave the installation with no active system administrator (SR-034 AC 9).
+
+    Nothing was changed. The message names no account and no address.
+    """
+
+    status = 409
+    title = "Conflict"
+    type_slug = "last-active-system-administrator"
+
+    def __init__(
+        self,
+        detail: str = "This is the only active system administrator. Activate or create another "
+        "system administrator first. Nothing was changed.",
+    ) -> None:
+        super().__init__(
+            detail,
+            errors=[
+                ProblemDetail(
+                    field="account_id", rule="last-active-system-administrator", message=detail
+                )
+            ],
+        )
+
+
 class RateLimitedError(ProblemError):
     status = 429
     title = "Too Many Requests"

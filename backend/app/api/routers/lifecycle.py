@@ -57,7 +57,19 @@ def _get_erasure_service(
     )
 
 
-@router.post("/{account_id}/deactivate", status_code=status.HTTP_204_NO_CONTENT)
+_LAST_SYSADMIN_409 = {
+    "description": (
+        "The account is the only active system administrator (problem type "
+        "last-active-system-administrator); nothing was changed."
+    )
+}
+
+
+@router.post(
+    "/{account_id}/deactivate",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={409: _LAST_SYSADMIN_409},
+)
 def deactivate_account(
     account_id: uuid.UUID,
     actor: Account = Depends(get_current_user),
@@ -81,12 +93,13 @@ def reactivate_account(
     "/{account_id}",
     response_model=DeletionResponse,
     responses={
+        409: _LAST_SYSADMIN_409,
         503: {
             "description": (
                 "The retrieval-code e-mail could not be queued; the erasure was rolled back and "
                 "nothing changed. Retry after the Retry-After interval."
             )
-        }
+        },
     },
 )
 def delete_account(

@@ -703,6 +703,10 @@ def test_other_account_types_lose_notifications_and_password_history_only(
     the appointments stay (they belong to the patients, CR-012 D-2); the dataset has no clinical
     list; the account's notifications (as patient or doctor) and password history go."""
     target = world.doctor if who == "doctor" else world.admin
+    if who == "sysadmin":  # SR-034 AC 9: another active system administrator must remain
+        with world.factory() as s:
+            _account(s, UserType.SYSADMIN)
+            s.commit()
     before = _snapshot(world.factory)
 
     _, body, _ = _erase_and_retrieve(world, target)

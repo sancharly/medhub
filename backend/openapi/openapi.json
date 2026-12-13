@@ -553,6 +553,9 @@
               }
             }
           },
+          "409": {
+            "description": "The account is the only active system administrator (problem type last-active-system-administrator); nothing was changed."
+          },
           "503": {
             "description": "The retrieval-code e-mail could not be queued; the erasure was rolled back and nothing changed. Retry after the Retry-After interval."
           },
@@ -924,6 +927,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The account is the only active system administrator (problem type last-active-system-administrator); nothing was changed."
           },
           "422": {
             "description": "Validation Error",
