@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.4"
+version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-12"
+updated: "2026-12-13"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -59,6 +59,8 @@ links:
   - target: TASK-250
     relation: relates_to
   - target: TASK-260
+    relation: relates_to
+  - target: TASK-261
     relation: relates_to
   - target: TASK-251
     relation: relates_to
@@ -118,13 +120,14 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-10 | Plan gate: SR-032 AC 7, SR-033 AC 9 and SR-034 AC 8 name the account identifier instead of the e-mail address; the three are re-approved in MedTrace. |
 | D-11 | Plan gate: PRB-088 is corrected now (TASK-260), reversing D-4 for it. No attempt limit. |
 | D-12 | 2026-12-12, TASK-116: erasing an account that is already erased is refused (not found) once its row is locked, so a concurrent second request creates no empty dataset and sends no e-mail. |
+| D-13 | 2026-12-13, TASK-115 review: the last active system administrator can be neither deactivated nor deleted, by anyone including itself (SR-034 AC 9, re-approved in MedTrace; TASK-261). The first-administrator rule of SR-032 AC 8 is unchanged. |
 
 ## Scope
 
 **In scope**
 
 - Corrections: PRB-085 (TASK-249), PRB-058 and PRB-060 (TASK-250), PRB-088 (TASK-260), PRB-074 (TASK-251), PRB-054 (TASK-252), PRB-057 (TASK-254), PRB-103 (TASK-113), PRB-105 (TASK-251, the step-5 fix of `infra/log-secrets-check.sh`).
-- SR-024 AC 7 to AC 9 (TASK-116, TASK-253) and SR-032 AC 8 (TASK-115).
+- SR-024 AC 7 to AC 9 (TASK-116, TASK-253), SR-032 AC 8 (TASK-115) and SR-034 AC 9 (TASK-261).
 - Verification and release records (the other tasks below).
 
 **Out of scope**
@@ -143,6 +146,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | Encrypted task arguments (TASK-251) | A wrong key prevents an activation or retrieval e-mail; logged, resend exists for activation only | Removes plain credentials and addresses from Redis | RISK-005, RISK-008 |
 | Seeder removed from the image (TASK-252) | None | Removes known-password accounts | RISK-005 |
 | First-administrator command (TASK-115) | An operator with host access can create one administrator; only while none exists | No network route; audited; no default password | RISK-005 |
+| Last administrator protected (TASK-261) | None new: a refusal where an action used to succeed | Prevents a permanent loss of account management | RISK-005, RISK-007 |
 | Backup and restore procedure (TASK-254) | A restore brings erased personal data back | Reduces permanent loss | RISK-007, RISK-008 |
 | Verification, CI and records | None | Verifies existing controls | RISK-003, RISK-010, RISK-012 |
 
@@ -165,6 +169,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | | **Checkpoint B** | Erasure demonstrated on a started stack; human looks at the result | | |
 | 7 | TASK-115 | First administrator and guide | M | |
 | 8 | TASK-254 | Backup and restore | S | |
+| 8a | TASK-261 | Keep one active system administrator | S | SR-034 re-approved |
 | | **Checkpoint C** | All corrections in; QA approved; first push | | push |
 | 9 | TASK-110 | Integration flows | M | |
 | 10 | TASK-111 | End-to-end specs | M | |
@@ -196,6 +201,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 
 ## Version history
 
+- 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.
 - 1.4 (2026-12-12) — D-12 added (human decision during TASK-116). `in_progress`.
 - 1.3 (2026-12-11) — PRB-106 (infra test broken by TASK-251, found in TASK-252) added as resolved by this CR. `in_progress`.
 - 1.2 (2026-12-11) — PRB-105 (log-secrets-check step 5, found in TASK-251) added as resolved by this CR. `in_progress`.

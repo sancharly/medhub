@@ -3,13 +3,13 @@ id: SR-034
 type: software-requirement
 title: Account deactivation and deletion by system administrator
 status: approved
-version: "1.3"
+version: "1.4"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-12"
+updated: "2026-12-13"
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: 4dd7c6084deb752b226d2dc54de11424bd29e12d05b3e0a7e4a48b79ba947e83
+approved_on: "2026-12-13"
+approved_digest: 66dfa11af4d6e72fe6bc51536e580ea3d090134bc98dca9d39b1b77fb0137108
 approval_note: self-approved
 links:
   - target: RR-002
@@ -45,6 +45,7 @@ Access revocation is as critical as access provisioning. When a user leaves an o
 6. Before permanent deletion the system presents a confirmation step that displays the account's email address and type and requires explicit confirmation; deletion cannot be undone.
 7. A deleted account's email address is released and can be registered to a new account.
 8. Deactivation, reactivation, and deletion events are recorded in the audit log (per SR-023) with: acting administrator's identity, affected account's identifier, operation performed, and timestamp. The account record gives the type, also after deletion; the log does not contain the email address.
+9. The system refuses to deactivate or delete a system administrator account when no other system administrator account is active, whoever requests it (another system administrator or the account itself). The refusal changes nothing and is recorded in the audit log as a failure (SR-023). Two concurrent requests cannot together leave no active system administrator.
 
 ## Origin Requirement
 
@@ -69,6 +70,7 @@ Failure to revoke access promptly when a user leaves is a leading cause of unaut
 - Self-deactivation is blocked (criterion 1) to prevent administrators from accidentally locking themselves out or being socially engineered into doing so.
 - Permanent deletion anonymizes rather than erases clinical records (criterion 5), preserving clinical integrity while removing personal identifying information as required by GDPR.
 - Explicit confirmation step (criterion 6) prevents accidental irreversible deletions.
+- At least one active system administrator always remains (criterion 9): once the last one is deactivated or deleted, no one can manage accounts, and the first-administrator command (SR-032 AC 8) refuses because an administrator account still exists.
 - Audit logging (criterion 8) provides a complete chain of custody for all lifecycle events, supporting both security forensics and regulatory audit.
 
 ## Version history
@@ -79,3 +81,4 @@ Failure to revoke access promptly when a user leaves is a leading cause of unaut
 - 1.2 (2026-10-31) — Added `mitigates` links to RISK-001 and RISK-005. Traceability only: the requirement content is unchanged, so the
   existing approval stands (CR-004 Q-7, approved by the human at the plan gate).
 - 1.3 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (CR-012 Plan gate decision, GitHub sancharly/medhub#30). AC 8: the log records the affected account's identifier instead of its email address and type. Reason: an e-mail address in the append-only audit log could not be removed on erasure (SR-024) and breaks SR-023, under which the log holds identifiers only.
+- 1.4 (2026-12-13) — Content change, so the approval is cleared and the record returns to review (CR-012 D-13, GitHub sancharly/medhub#30). AC 9 added: the last active system administrator cannot be deactivated or deleted. Reason: found in the TASK-115 review; any account can delete itself, and the first-administrator command refuses while any administrator account exists, so the installation could be locked out for good.

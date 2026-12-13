@@ -2,11 +2,15 @@
 id: ADD-008
 type: architecture-doc
 title: Identity & Account Lifecycle (SI-IDENTITY)
-status: in_review
+status: approved
 version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-12"
+updated: "2026-12-13"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-13"
+approved_digest: 10f35cbee2d148a4fd2bb4108c5527479a21cd53ee0b3f00d5ea8bb90959d3a8
+approval_note: self-approved
 links:
   - target: SR-003
     relation: implements
