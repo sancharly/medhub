@@ -3,7 +3,7 @@ id: TS-006
 type: test-specification
 title: Appointments and notification verification
 status: approved
-version: "1.2"
+version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-14"
@@ -54,5 +54,9 @@ Delivery is best effort by design (no proof of delivery at MVP), so TC-006.3 ver
 
 ## Version history
 
+- 1.0 (2026-09-17): added with TS-001..013 (verification records); approved 2026-10-21.
+- 1.1 (2026-10-29): TASK-162 (PRB-035). Frontend build and CI run on Node 24 LTS: the build note names Node 24. Approval cleared, `in_review`; approved 2026-10-30.
 - 1.2 (2026-12-14): TASK-110 (CR-012 plan row 9). TC-006.5 added (confirm and decline through HTTP on real PostgreSQL and Redis). Content change on an approved record: the 1.1 approval record is cleared, `in_review`.
 - 1.2 (2026-12-14): QA review of TASK-110: `approved` (status only; content unchanged).
+- 1.3 (2026-12-14) — TASK-110 QA round 1 (L-6). Version history completed with the 1.0 and 1.1 lines. Content change on a record with no approval: `in_review`.
+- 1.3 (2026-12-14): QA review of TASK-110 (round 2): `approved` (status only; content unchanged).

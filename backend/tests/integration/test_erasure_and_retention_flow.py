@@ -40,6 +40,8 @@ def test_erase_retrieve_deadline_passes_sweep_retrieval_refused(stack: Stack) ->
     patient = stack.signed_in(patient_account)
     doctor = stack.signed_in(doctor_account)
     pid = str(patient_account.id)
+    patient_cookie = patient.session_cookie
+    assert patient_cookie and stack.redis.exists(f"session:{patient_cookie}") == 1
 
     # a patient with entries and files, all through the API (a doctor the patient granted access)
     for who in (patient_account, other_patient_account):
@@ -93,6 +95,7 @@ def test_erase_retrieve_deadline_passes_sweep_retrieval_refused(stack: Stack) ->
 
     # the person is gone (SR-024 AC 2, SR-034 AC 5, AC 7): no session, no sign-in, no row left
     assert patient.get("/me").status_code == 401
+    assert stack.redis.exists(f"session:{patient_cookie}") == 0
     assert stack.anonymous().login(patient_account.email).status_code == 401
     with stack.db() as s:
         account = s.get(Account, patient_account.id)

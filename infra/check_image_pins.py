@@ -51,8 +51,10 @@ line-based, so these are not seen: an ``npx`` or a ``pip install uv`` reached th
 a ``uses:`` or ``run:`` assembled by a YAML anchor or template expression, and composite actions
 under .github/actions/; for the test images, a job ``container:`` or ``uses: docker://`` image
 (checked by the image rule only: a digest is present, not equality with Compose), a container class
-other than ``PostgresContainer`` (the one that occurs is the ``DockerContainer`` Redis call in
-backend/tests/auth/test_session_cap_concurrency.py, which reads the Compose image at run time), a
+other than ``PostgresContainer`` (the ones that occur are the two ``DockerContainer`` Redis calls, in
+backend/tests/auth/test_session_cap_concurrency.py and backend/tests/integration/conftest.py;
+both take the image from ``pinned_redis_image()`` in backend/redis_image.py, which reads the
+Compose image at run time), a
 ``PostgresContainer`` reached under another name without ``import ... as``
 (``PC = PostgresContainer``, ``getattr``, ``import *``), a ``POSTGRES_IMAGE`` rebound through
 ``setattr(...)``, ``sys.modules`` or ``vars()`` in a file other than the definition file (inside it,

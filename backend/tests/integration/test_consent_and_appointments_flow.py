@@ -262,3 +262,15 @@ def test_each_grant_and_revocation_is_audited(world: World) -> None:
     added = world.stack.audit_actions()[len(before) :]
     assert added.count("CONSENT_GRANTED") == 1 and added.count("CONSENT_REVOKED") == 1
     assert "APPOINTMENT_CONFIRM" in added and "APPOINTMENT_DECLINE" in added
+
+    # who acted and on what: the patient, on the appointment and on the grant it made
+    grant_id = next(g["id"] for g in world.grants() if g["appointmentId"] == appointment)
+    patient_id = world.patient_account.id
+    for action, target_type, target_id in (
+        ("APPOINTMENT_CONFIRM", "appointment", appointment),
+        ("APPOINTMENT_DECLINE", "appointment", appointment),
+        ("CONSENT_GRANTED", "consent_grant", grant_id),
+        ("CONSENT_REVOKED", "consent_grant", grant_id),
+    ):
+        (row,) = [r for r in world.stack.audit_rows(action) if r.target_id == target_id]
+        assert (row.actor_id, row.target_type) == (patient_id, target_type), action

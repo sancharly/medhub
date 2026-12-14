@@ -13,19 +13,20 @@ substitutes:
   that the object-store job runs (``-m object_store``) and this suite does not start;
 * the clock: a flow that needs a deadline in the past moves the stored deadline (SQL ``UPDATE``).
 
-Nothing in ``app/`` is patched except those three seams.
+Nothing in ``app/`` is patched except those three seams. Two things do not run: the
+``TestClient`` is never entered, so the application's start-up (module registry sync, the file
+deletion loop) does not run; the file deletion is called directly (``Stack.drain``) and the Celery
+tasks a flow runs are executed in-process with ``.apply()``.
 """
 
 from __future__ import annotations
 
 import hashlib
 import io
-import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -47,10 +48,10 @@ from app.db.models.base import Base
 from app.identity.object_deletion import DrainResult, drain_pending_deletions
 from app.main import create_app
 from postgres_image import POSTGRES_IMAGE
+from redis_image import pinned_redis_image
 
 PASSWORD = "Correct-Horse-Battery-9!"
 
-_COMPOSE = Path(__file__).resolve().parents[3] / "infra" / "docker-compose.yml"
 _TABLES = (
     "audit_log",
     "pending_object_deletion",
@@ -66,12 +67,6 @@ _TABLES = (
 )
 
 
-def _pinned_redis_image() -> str:
-    match = re.search(r"^\s+image:\s+(redis:\S+)\s*$", _COMPOSE.read_text(), re.MULTILINE)
-    assert match, "no redis image in infra/docker-compose.yml"
-    return match.group(1)
-
-
 @pytest.fixture(scope="session")
 def pg_engine() -> Iterator[Engine]:
     with PostgresContainer(POSTGRES_IMAGE) as container:
@@ -85,7 +80,7 @@ def pg_engine() -> Iterator[Engine]:
 @pytest.fixture(scope="session")
 def redis_url() -> Iterator[str]:
     container = (
-        DockerContainer(_pinned_redis_image())
+        DockerContainer(pinned_redis_image())
         .with_exposed_ports(6379)
         .waiting_for(LogMessageWaitStrategy("Ready to accept connections"))
     )
@@ -235,6 +230,12 @@ class Stack:
         with self.db() as s:
             rows = s.execute(select(AuditLog).order_by(AuditLog.timestamp)).scalars()
             return [r.action for r in rows if r.outcome.name == outcome]
+
+    def audit_rows(self, action: str) -> list[AuditLog]:
+        """The successful rows of ``action``, oldest first (actor, target type and id as stored)."""
+        with self.db() as s:
+            rows = s.execute(select(AuditLog).order_by(AuditLog.timestamp)).scalars().all()
+            return [r for r in rows if r.action == action and r.outcome.name == "SUCCESS"]
 
     def drain(self) -> DrainResult:
         """One pass of the file deletion the lifespan loop runs after an erasure."""

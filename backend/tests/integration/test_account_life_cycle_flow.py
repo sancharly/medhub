@@ -43,6 +43,14 @@ def test_create_activate_log_in_deactivate_reactivate_log_in(stack: Stack) -> No
     account_id = created.json()["id"]
     assert created.json()["state"] == "INACTIVE"
     assert stack.anonymous().login(email, PASSWORD).status_code == 401
+    # nobody without an administrator's session creates one (SR-032 AC 1)
+    body = {"email": f"x.{email}", "userType": "DOCTOR"}
+    # (an anonymous client is stopped by the CSRF check before the session check: 403)
+    assert stack.anonymous().post("/accounts", json=body).status_code in (401, 403)
+    doctor = stack.signed_in(stack.seed(UserType.DOCTOR))
+    assert doctor.post("/accounts", json=body).status_code == 403
+    with stack.db() as s:
+        assert s.execute(select(Account).where(Account.email == body["email"])).first() is None
 
     # activate (SR-033 AC 1, 3 to 5): the e-mail holds the token, once; the password is confirmed
     assert len(stack.sent("workers.send_activation_email")) == 1
@@ -54,6 +62,11 @@ def test_create_activate_log_in_deactivate_reactivate_log_in(stack: Stack) -> No
         json={"accountId": account_id, "password": PASSWORD, "confirmPassword": PASSWORD + "x"},
     )
     assert mismatch.status_code == 400
+    weak = visitor.post(
+        f"/activation/{token}",
+        json={"accountId": account_id, "password": "short", "confirmPassword": "short"},
+    )
+    assert weak.status_code in (400, 422)  # a password that breaks the SR-025 rules (SR-033 AC 3)
     assert _status(stack, account_id) == AccountStatus.INACTIVE
     activated = visitor.post(
         f"/activation/{token}",
@@ -89,6 +102,9 @@ def test_create_activate_log_in_deactivate_reactivate_log_in(stack: Stack) -> No
 
     propagate_session_kill.apply(args=kill).get()
     assert "SESSION_KILL_PROPAGATED" in stack.audit_actions()
+    assert _status(stack, account_id) == AccountStatus.DEACTIVATED
+    assert stack.redis.exists(f"account_sessions:{account_id}") == 0
+    assert user.get("/me").status_code == 401
 
     # reactivate (SR-034 AC 4): the same credentials, no new activation e-mail
     assert admin.post(f"/accounts/{account_id}/reactivate").status_code == 204
@@ -97,7 +113,8 @@ def test_create_activate_log_in_deactivate_reactivate_log_in(stack: Stack) -> No
     assert back.get("/me").status_code == 200
     assert len(stack.sent("workers.send_activation_email")) == 1
 
-    # every step is audited by identifier, never by address (SR-033 AC 9, SR-034 AC 8)
+    # every step is audited by identifier, never by address (SR-033 AC 9, SR-034 AC 8); the
+    # link-sent row is written by the e-mail worker, which this suite does not run
     actions = stack.audit_actions()
     for expected in (
         "ACCOUNT_CREATED",

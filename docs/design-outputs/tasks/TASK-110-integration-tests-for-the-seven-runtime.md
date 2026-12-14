@@ -3,7 +3,7 @@ id: "TASK-110"
 type: task
 title: "Integration tests of the composed runtime flows"
 status: approved
-version: "1.4"
+version: "1.5"
 author: "Carlos Santiago Liceras"
 created: "2026-07-07"
 updated: "2026-12-14"
@@ -161,6 +161,62 @@ Runs (QA, local, macOS, Docker Desktop):
 - OpenAPI export: identical.
 - `traceability-check` (TASK-110, TS-002/003/004/006, SR-006/008/024/032/033/034/035/036 and one hop, 173 records): 0 errors, 32 W5 warnings. Every W5 points at the `in_review` TS records, the `in_review` RISK-008 or the `draft` TASK-111/112/113. None comes from this task's links.
 
+## Developer notes — QA lows (2026-12-14)
+
+All six round-1 findings addressed; no change to `app/`. TS-002, TS-003, TS-004 and TS-006 are back in `in_review` with a new version (1.11, 1.11, 1.10, 1.3).
+
+- **L-1.** `test_erasure_and_retention_flow.py` keeps the patient's session cookie before the erasure and asserts `session:{cookie}` is gone from Redis after it (as flow 2 does). TC-004.16 says so.
+- **L-2.** The `conftest.py` docstring and TC-004.16 say that the `TestClient` is not entered (no start-up: module sync, file-deletion loop), that the file deletion is one direct call of `drain_pending_deletions` and that the Celery tasks run in-process with `.apply()`.
+- **L-3.** Added to flow 2: an anonymous client and a doctor cannot create an account (the anonymous request is stopped by the CSRF middleware with 403, so the test accepts 401 or 403; the doctor gets 403 from authorization; no row is created), and a password that breaks the complexity rules is refused and leaves the account INACTIVE. Added to flow 1: the audit rows of the confirmation, the decline, the grant and the revocation are checked for actor (the patient), target type and target id (`Stack.audit_rows`). Narrowed: SR-033 AC 9 "link sent". The `ACTIVATION_LINK_SENT` row is written by the e-mail worker after the SMTP send (`app/workers/email_tasks.py`), which this suite does not run; TC-003.10 now claims the completion row, the absence of the address, and that the activation e-mail is handed to Celery once. The link-sent row stays with TC-003.3.
+- **L-4.** After `propagate_session_kill.apply()` the flow asserts the status is still DEACTIVATED, `account_sessions:{id}` is empty and the old session still gets 401.
+- **L-5.** `_pinned_redis_image` moved to `backend/redis_image.py` (`pinned_redis_image()`, beside `postgres_image.py`); both users import it. The `check_image_pins.py` docstring names both `DockerContainer` uses and the shared module. `infra/check_image_pins.py` is not formatted by Ruff or Black before or after this change (pre-existing; the repository's tools cover `backend/`).
+- **L-6.** TS-006 version history has the 1.0 and 1.1 lines from `git log`.
+
+Runs: see the Developer report of this round (integration, session-cap, full suite with coverage, `infra/tests`, `check_image_pins.py`, ruff, black, mypy).
+
+## QA review — round 2 (2026-12-14): APPROVED
+
+I checked every round-1 finding against its text, on a fresh scratch copy of the working tree. `app/` in the repository was not touched.
+
+- **L-1 fixed.** Mutant Q16 removes `invalidate_all` from `ErasureService.delete`. It now fails the flow at the new assertion: `exists('session:<cookie>')` returns 1 where 0 is expected. Before the erasure, the flow also asserts that the key exists (== 1), so the check cannot pass vacuously.
+- **L-2 fixed.** The `conftest` docstring and TC-004.16 now name the substitutes: the start-up is not run, the drain is called directly, and the tasks run with `.apply()`.
+- **L-3 fixed, with one carried LOW (L-7 below).**
+  - The audit rows are now checked for actor, target type and target id. The mutants "grant audited with the doctor as actor" (R3) and "confirmation audited with target type `consent_grant`" (R4) are killed.
+  - The weak-password check is real. With `validate_policy` made a no-op (R2) the flow fails; the schema has no length rule that could refuse the password first.
+  - SR-033 AC 9 is narrowed correctly. `ACTIVATION_LINK_SENT` is written only in `app/workers/email_tasks.py:158`.
+- **L-4 fixed.** The new checks are not echoes: if `invalidate_all` keeps the `account_sessions:{id}` set (R5), the flow fails.
+- **L-5 fixed.** `backend/redis_image.py` is wired the same way as `postgres_image.py`:
+  - It is importable through pytest's `pythonpath = ["."]`, which CI uses because its working directory is `backend/`.
+  - It is not in the image: the Dockerfile copies only `app/`, `scripts/` (two files), `modules/` and config files.
+  - It is outside `--cov=app`.
+  - Ruff and Black now cover 318 files, so it is included.
+  - `check_image_pins.py` exits 0.
+
+  CI runs Ruff and Black only in `backend/`. `infra/check_image_pins.py` already failed `black --check` at HEAD, so that failure predates this task. The new docstring lines satisfy `.editorconfig`.
+- **L-6 fixed.** The TS-006 1.0 and 1.1 lines match git: 7d87af0, 3f9048e (approved 2026-10-21), 3eec12a (TASK-162, Node 24 note) and e29894c (approved 2026-10-30).
+
+Mutants: all 26 recorded mutants were rerun, plus the round-2 mutants R2 to R5.
+- All are killed except the ones already explained in round 1:
+  - Q6 is equivalent.
+  - Q8 and Q10 are masked by the status checks of activation and login.
+- Q16 is now killed.
+
+Carried LOWs (not blocking):
+- **L-7 — the anonymous half of the SR-032 AC 1 check never reaches the session check.** `backend/tests/integration/test_account_life_cycle_flow.py:49`. An anonymous POST with no CSRF token is always refused by `CsrfEnforcementMiddleware`, with 403 `forbidden`. A probe that sent a matching double-submit pair (`medhub_csrf` cookie = `X-CSRF-Token` header) got 401 `unauthenticated`. So `in (401, 403)` passes on the CSRF refusal alone. The behaviour is still verified: the doctor's 403 and the authenticated dependency of the route cover it. → Give the anonymous client a matching cookie and header, and assert `== 401`.
+- **L-8 — the TS-006 1.3 history line is inaccurate.** It says "Content change on a record with no approval", but 1.2 had been approved by QA that same day. → Write "Content change on an approved record: approval cleared, `in_review`" when the record is next edited.
+
+Runs (QA, local):
+- `tests/integration`: 4 runs, 14 passed and 13 skipped each, 12.6 to 13.7 s.
+- `tests/auth/test_session_cap_concurrency.py`: 111 passed.
+- Full suite with `--cov=app --cov-fail-under=85`: 1945 passed, 13 skipped, 95.98 %.
+- `modules/dicom_viewer/tests`: 91 passed. `infra/tests`: 189 OK. `check_image_pins.py`: exit 0.
+- `uv lock --check`, `ruff check .`, `black --check .` (318 files) and `mypy app`: all exit 0.
+- `ruff format --check`, `ruff check` and `black --check` on the 6 changed Python files: all exit 0.
+- OpenAPI export: identical.
+- `traceability-check` (same scope as round 1, 173 records): 0 errors. The 32 W5 warnings all point at `in_review` or `draft` targets, as before.
+
+The hosted-CI part of AC 3 is still pending the next push.
+
 ## Version history
 
 - 1.1 (2026-09-17) — Added `mitigates` link to RISK-002 (risk register bootstrap, TASK-147). Traceability only: the requirement content is
@@ -170,3 +226,5 @@ Runs (QA, local, macOS, Docker Desktop):
 - 1.3 (2026-12-11) — Reduced to what is not covered: login and lockout, DICOM access, commit order, erasure rollback and retention already run on a real database. Three composed flows remain. Links to the SRs and tasks of the removed flows dropped.
 - 1.4 (2026-12-14) — Built; handed to QA (`draft` to `in_review`). TS-002, TS-003, TS-004 and TS-006 updated.
 - 1.4 (2026-12-14) — QA review, round 1: `approved` (status only). Hosted-CI part of AC 3 pending the next push.
+- 1.5 (2026-12-14) — QA round 1 lows (L-1 to L-6) fixed; handed to QA again (`approved` to `in_review`). TS-002, TS-003, TS-004 and TS-006 updated.
+- 1.5 (2026-12-14) — QA review, round 2: `approved` (status only). Hosted-CI part of AC 3 pending the next push.

@@ -9,12 +9,10 @@ container, started from the image pinned in ``infra/docker-compose.yml``; needs 
 
 from __future__ import annotations
 
-import re
 import threading
 import time
 import uuid
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 import redis
@@ -28,24 +26,17 @@ from app.auth.session import (
     _session_key,
 )
 from app.db.models.account import Account, AccountStatus, UserType
+from redis_image import pinned_redis_image
 
 CAP = 3
 LOGINS = 10
 REPETITIONS = 20
 
-_COMPOSE = Path(__file__).resolve().parents[3] / "infra" / "docker-compose.yml"
-
-
-def _pinned_redis_image() -> str:
-    match = re.search(r"^\s+image:\s+(redis:\S+)\s*$", _COMPOSE.read_text(), re.MULTILINE)
-    assert match, "no redis image in infra/docker-compose.yml"
-    return match.group(1)
-
 
 @pytest.fixture(scope="module")
 def real_redis() -> Iterator[redis.Redis]:  # type: ignore[type-arg]
     container = (
-        DockerContainer(_pinned_redis_image())
+        DockerContainer(pinned_redis_image())
         .with_exposed_ports(6379)
         .waiting_for(LogMessageWaitStrategy("Ready to accept connections"))
     )
