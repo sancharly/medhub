@@ -1,13 +1,14 @@
 import { readFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BrowserContext, Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 // Shared by the TASK-246 specs. T246_DIR holds `creds.json` (kept outside the repository) and the
 // `map-*.json` files written by the upload step; T246_OUT receives the results.
 
 export const DIR = process.env.T246_DIR ?? "";
 export const OUT = process.env.T246_OUT ?? "";
+export const BASE_URL = process.env.T246_BASE_URL ?? "https://localhost:18443";
 export const REFERENCE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "dicom-reference");
 
 export const creds = () => JSON.parse(readFileSync(join(DIR, "creds.json"), "utf8"));
@@ -92,3 +93,76 @@ export type VerifyHook = {
   grey(points: { x: number; y: number }[]): Promise<number[][] | null>;
   stores(): Record<string, number | boolean>;
 };
+
+// TASK-111: what the workflow specs do on the page, by the labels and names a user sees (SR-027 AC 4).
+
+/** Signs in on the sign-in page, as a person does. Continues past the notice that the oldest session was ended. */
+export async function signInThroughPage(page: Page, who: { email: string; password: string }) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel(/^Password/).fill(who.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const evicted = page.getByRole("button", { name: "Continue" });
+  await Promise.race([
+    page.waitForURL((url) => !url.pathname.startsWith("/login")),
+    evicted.waitFor({ state: "visible" }),
+  ]);
+  if (await evicted.isVisible()) await evicted.click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+export async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/login/);
+}
+
+/** Opens a page from the navigation (the phone and tablet layouts keep it behind the menu button). */
+export async function goTo(page: Page, label: string) {
+  const menu = page.getByRole("button", { name: "open navigation" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("button", { name: label, exact: true }).click();
+}
+
+/** The names of the navigation entries on the desktop layout, where the navigation is always shown. */
+export async function navigationEntries(page: Page): Promise<string[]> {
+  const names = await page
+    .getByRole("navigation", { name: "navigation" })
+    .getByRole("button")
+    .allInnerTexts();
+  return names.map((name) => name.trim());
+}
+
+/** An API call made by the page itself, with its session cookies and CSRF header. */
+export function callFromPage(page: Page, method: string, path: string, body?: unknown) {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const csrf = document.cookie.match(/(?:^|; )medhub_csrf=([^;]*)/)?.[1] ?? "";
+      const response = await fetch(path, {
+        method,
+        credentials: "include",
+        headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await response.text();
+      let detail = "";
+      try {
+        detail = (JSON.parse(text) as { detail?: string }).detail ?? "";
+      } catch {
+        // not a problem document
+      }
+      return { status: response.status, detail };
+    },
+    { method, path, body }
+  );
+}
+
+/** A refusal for lack of permission: 403, and not the 403 of a missing or wrong CSRF token. */
+export function expectForbidden(result: { status: number; detail: string }) {
+  expect(result.status).toBe(403);
+  expect(result.detail).not.toMatch(/csrf/i);
+  expect(result.detail).not.toBe("");
+}
+
+export async function expectNoPageErrors(seen: Watch) {
+  expect(seen.pageErrors).toEqual([]);
+}

@@ -3,10 +3,10 @@ id: TS-012
 type: test-specification
 title: Usability, responsiveness and theming verification
 status: approved
-version: "1.3"
+version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-14"
+updated: "2026-12-14"
 links:
   - target: SR-019
     relation: verifies
@@ -22,6 +22,7 @@ links:
     relation: verifies
 tags:
   - level:unit
+  - level:system
   - class:B
 ---
 
@@ -31,7 +32,7 @@ tags:
 
 Software requirements covered: SR-019, SR-020, SR-027, SR-037, SR-038, SR-039.
 Software items under test: SI-FE-SHELL, SI-FE-CORE.
-Levels: unit.
+Levels: unit (TC-012.1 to TC-012.6) and system (TC-012.7, TASK-111).
 
 ## Preconditions and environment
 
@@ -40,6 +41,8 @@ dependencies locked in `backend/uv.lock`; frontend Node 24 LTS (build stage node
 Unit and service tests run with no external services (jsdom; no browser matrix). Tests marked *real DB* require a
 PostgreSQL 16 container through testcontainers and therefore a working Docker daemon.
 Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
+
+System level (TC-012.7, TASK-111): a started stack (a Compose project of the backend, workers, PostgreSQL, Redis, object store, the frontend image or its `dist/` and the TLS reverse proxy), with a mail sink (`frontend/tests/e2e/mail-sink.py`) as the SMTP server (`SMTP_USE_TLS=false`) so the specs read the activation link, a first system administrator made by `frontend/tests/e2e/bootstrap-admin.py` (the TASK-115 command, password generated per run, `creds.json` mode 0600), and the Playwright 1.65.1 engines Chromium, Firefox and WebKit (Playwright's own builds; Safari is TASK-256) run from Node 20 or later. The account list shows 20 accounts at most (PRB-112), so a full run needs a freshly reset stack.
 
 ## Test cases
 
@@ -51,6 +54,7 @@ Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 | TC-012.4 | SR-039 | `frontend/src/core/theme/ModeToggle.test.tsx` | The mode toggle follows the system default and persists the choice | System, light and dark asserted |
 | TC-012.5 | SR-027 | `frontend/src/core/profile/ProfilePage.test.tsx`, `frontend/src/core/layout/SignOutButton.test.tsx` | Profile and sign-out behave consistently | Rendering and action asserted |
 | TC-012.6 | SR-027 AC 3 (TASK-145) | `frontend/src/core/error/RouteChunkBoundary.test.tsx`: `lazy route renders after its chunk loads`, `failed chunk shows the retry message, retry recovers`, `a retry that fails again offers a page reload` (the "application may have been updated" message and a Reload button calling `window.location.reload()`, mocked), `navigating to a failing route imports its chunk once`, `moving to another route clears the failure`, `an error thrown by the page itself is left to the app boundary`; `frontend/src/core/layout/AppLayout.test.tsx`: `shows an accessible progress indicator while a lazy page loads, shell intact`, `shows the retry message when a lazy page fails to load, shell intact`. Negative control: the retry without `reloadFailedChunks()` | A lazy route waits behind an accessible progress indicator and renders when its chunk arrives; a chunk that fails to import shows "This page could not be loaded." with a Retry that imports it again (the import runs a second time and the page renders); a failed retry offers a page reload (a deployment can remove the old chunks); a failing route met by navigation is imported once; leaving the route clears it; a page's own render error is not reported as a loading failure; the navigation and header stay on screen throughout | All listed tests pass; without the rebuild on retry the recovery test fails (page never loads) and the second test sees one import instead of two |
+| TC-012.7 | SR-019 AC 1, SR-020 AC 1 to AC 3, SR-027 (TASK-111, system level) | `frontend/tests/e2e/auth.pw.ts`, `profile.pw.ts`, `appointments.pw.ts`, `clinical.pw.ts`, `responsive.pw.ts` (support: `helpers.ts`, `seed.ts`, `mail-sink.py`, `bootstrap-admin.py`). Run only these five files (the Playwright projects are the three engines and `prb113`, which is listed last and so runs after them): `cd frontend && T246_DIR=<dir> T111_MAIL_DIR=<dir> npx playwright test -c tests/e2e/playwright.config.ts auth.pw.ts profile.pw.ts appointments.pw.ts clinical.pw.ts responsive.pw.ts` on Chromium, Firefox and WebKit. The viewer specs (`series`, `controls`, `csp`, `purge`, `reference`: TC-020.11 to TC-020.13, TC-021.6, TC-021.7) are not part of this command: they run in their own groups as TS-020 describes (a `--mode verify` build, a 20 s clinical inactivity timeout for purge, the production build and `T246_CT150` for the 150-slice cases, uploads by `dicom-reference/upload.py` and another `creds.json`) | Sign-in and activation: a system administrator creates an account on the page, the owner opens the mailed link, a weak password and a mismatch are refused, activation, a reused link is refused, sign-in, change of password, sign-out; wrong password and unknown address give the same message; an unauthenticated visit goes to the sign-in page. Profile and role data: each role lands on its page, sees only its navigation, and a page of another role redirects; a system administrator creates a group, adds a member by account id, switches a module, deactivates and deletes an account (the delete sends its confirmation, TASK-262; Cancel sends nothing). Appointments and consent: a doctor schedules, the patient confirms and declines (behind a dialog with Cancel focused), grants and revokes consent, and the doctor is let in and refused accordingly. Clinical entries: the doctor opens a patient, adds an entry, attaches a DICOM file, downloads it unchanged and opens the viewer from the entry (rendered, no CSP violation); the patient reads the same entry and cannot write. A call the page itself sends that the role may not make (patient: `GET /accounts`, `POST /appointments`, `GET /clinical-entries/patients`, `POST` of a clinical entry; doctor: `GET /groups`, `GET /me/consents`, `POST /consents`) is answered 403 with a permission detail, not the CSRF refusal (the helper returns the problem detail and the spec rejects a CSRF one). Responsive: at 375, 768 and 1280 px every key page of each role has no horizontal scroll, no control outside the viewport or covered by another, and no target under 24 px next to another control. The account-list case is judged on a fixed list of 12 accounts served to the page (an unbreakable 30-letter surname, three erased addresses), so the stack's contents do not decide it (assumption, stated for the human: SR-020 AC 3 gives no size; 24 px is the WCAG 2.2 SC 2.5.8 minimum and 44 px, SC 2.5.5, is the usual alternative: an open question for an SR-020 change); and at each width a doctor opens a patient and adds a clinical entry (SR-020 AC 2 for that workflow; the others of AC 2 are checked at 1280 px by the specs above and by TASK-256) | All five specs pass on the three browsers. Known product defects are stated as correct behaviour under `test.fail` naming the PRB, and the annotation goes when the PRB is fixed: PRB-113 (activation mails: up to six bursts of three accounts made at the same time, tag `@prb113`, project `prb113` listed last; first lost mail within 8 s fails the test; 55 of 55 repeats failed as expected), PRB-114, PRB-115, PRB-116, PRB-117, PRB-118, PRB-119, PRB-120 (account list at 375 and 768 px on every engine, and at 1280 px in Firefox on the fixed list: 12 of 12 repeats overflow in Firefox and fit in Chromium and WebKit) and PRB-121 (open menu at 375 and 768 px) |
 
 ## Acceptance criteria (class B unit level, §5.5.3)
 
@@ -59,7 +63,7 @@ Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 
 ## Notes
 
-SR-019 cross-browser support cannot be verified in jsdom; it needs the browser matrix run of TASK-111 and is reported as unverified in TR-001.
+SR-019 cross-browser support cannot be verified in jsdom; TC-012.7 (TASK-111) runs the workflows on Chromium, Firefox and WebKit locally. The matrix in hosted CI is TASK-255 and Safari is TASK-256, so the TR reports SR-019 as verified locally only until those are done.
 
 ## Version history
 
@@ -68,3 +72,7 @@ SR-019 cross-browser support cannot be verified in jsdom; it needs the browser m
 - 1.2 (2026-11-14): QA review of TASK-145 (round 1): `approved` (status only; content unchanged).
 - 1.3 (2026-11-14): TASK-145 QA round 1 fixes. TC-012.6: a failed retry offers a reload; a failing route met by navigation is imported once. Content change, so the approval record is removed. `in_review`.
 - 1.3 (2026-11-14): QA review of TASK-145 (round 2): `approved` (status only; content unchanged).
+- 1.4 (2026-12-14): TASK-111. Added TC-012.7 (system level: the end-to-end workflow specs on three browsers, the 403 check and the responsive check) and the `level:system` tag; the Notes line on SR-019 now points to it. Content change, so the approval record is removed. `in_review`.
+- 1.4 (2026-12-14): TASK-111 QA round 1 fixes. TC-012.7 names the five spec files and says the viewer specs run in the TS-020 groups; the account list is judged on a fixed list served to the page (Firefox overflows at 1280 px, PRB-120); a clinical entry is added at each width; the 403 checks reject a CSRF refusal; PRB-113 is stated under `test.fail`; the environment paragraph and the target-size assumption are stated.
+- 1.5 (2026-12-14): TASK-111 QA round 2 fixes. The account-list case is judged on a fixed list served to the page, so Firefox at 1280 px is a stable expected failure (PRB-120); the PRB-113 test runs several bursts in its own project and states its measured loss rate. Content change. `in_review`.
+- 1.5 (2026-12-14): QA review of TASK-111 (round 3): `approved` (status only; content unchanged).

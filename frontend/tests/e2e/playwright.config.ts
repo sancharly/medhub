@@ -5,6 +5,13 @@ import { defineConfig, devices } from "@playwright/test";
 // shipped and not SOUP (decision H-5). Credentials and the ids of the uploaded objects are read from the
 // directory named by T246_DIR; results are written to T246_OUT (see helpers.ts). Run, from `frontend/`:
 //   T246_DIR=<dir> T246_OUT=<dir> npx playwright test -c tests/e2e/playwright.config.ts <spec>
+//
+// TASK-111 adds the workflow specs (auth, profile, appointments, clinical, responsive). They need, besides the
+// stack: a mail sink as its SMTP server (`mail-sink.py`, with SMTP_HOST, SMTP_PORT and SMTP_USE_TLS=false on the
+// backend and the workers; its directory is T111_MAIL_DIR), and a first administrator made by
+// `bootstrap-admin.py` (it runs the TASK-115 command and writes T246_DIR/creds.json with a password generated
+// per run). The other accounts are made through the API and cached in T246_DIR/world.json. The account list
+// shows 20 accounts at most (PRB-112): reset the stack between full runs.
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.pw.ts",
@@ -21,15 +28,25 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      grepInvert: /@prb113/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
     },
     {
       name: "firefox",
+      grepInvert: /@prb113/,
       use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 900 } },
     },
     {
       name: "webkit",
+      grepInvert: /@prb113/,
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 900 } },
+    },
+    {
+      // A backend check made through the API, listed last so that it runs after the browsers (one worker runs the
+      // projects in this order) because it makes many accounts (auth.pw.ts).
+      name: "prb113",
+      grep: /@prb113/,
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
 });
