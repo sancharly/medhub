@@ -3,14 +3,10 @@ id: TS-006
 type: test-specification
 title: Appointments and notification verification
 status: approved
-version: "1.1"
+version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-10-30"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-10-30"
-approved_digest: 9f28bca152793c970369a3aafe616a0eecfd68ba25086917667bdb59fbc7bb46
-approval_note: self-approved
+updated: "2026-12-14"
 links:
   - target: SR-010
     relation: verifies
@@ -45,6 +41,7 @@ Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 | TC-006.2 | SR-035 | `backend/tests/appointments/test_appointment_state.py`, `backend/tests/appointments/test_state_table.py` | Only the patient confirms or declines; transitions follow the state table | Every illegal transition rejected |
 | TC-006.3 | SR-035 | `backend/tests/appointments/test_notify.py`, `backend/tests/workers/test_email_tasks.py` | In-app and email notifications are dispatched on the relevant transitions | Both channels asserted; failures are logged |
 | TC-006.4 | SR-011, SR-035 | `frontend/src/core/appointments/AppointmentsPage.test.tsx` | The patient sees the appointment and can confirm or decline | Confirm and decline both asserted |
+| TC-006.5 | SR-035 AC 1, 5 to 7, 9 | `backend/tests/integration/test_consent_and_appointments_flow.py` *(real PostgreSQL and Redis, the application through HTTP; TASK-110; the same module as TC-002.11)* | An appointment created through the API is Pending; the patient confirms it, or declines it (Pending or Confirmed); the doctor's own confirmation is refused with 403 and creates no grant; declining an appointment already declined is refused with 409 and changes no access | The tests named in TC-002.11 pass; the access consequences are verified there (SR-036), not repeated here |
 
 ## Acceptance criteria (class B unit level, §5.5.3)
 
@@ -54,3 +51,8 @@ Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 ## Notes
 
 Delivery is best effort by design (no proof of delivery at MVP), so TC-006.3 verifies dispatch, not receipt.
+
+## Version history
+
+- 1.2 (2026-12-14): TASK-110 (CR-012 plan row 9). TC-006.5 added (confirm and decline through HTTP on real PostgreSQL and Redis). Content change on an approved record: the 1.1 approval record is cleared, `in_review`.
+- 1.2 (2026-12-14): QA review of TASK-110: `approved` (status only; content unchanged).
