@@ -33,7 +33,11 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => apiClient.deleteAccount(account.id),
+    mutationFn: () =>
+      apiClient.deleteAccount(account.id, {
+        confirmEmail: account.email,
+        confirmAccountType: account.userType,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       setShowDeleteDialog(false);

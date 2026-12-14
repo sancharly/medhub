@@ -21,6 +21,7 @@ export type CreateAppointmentRequest = components["schemas"]["AppointmentCreate"
 export type ConsentGrant = components["schemas"]["ConsentGrantResponse"];
 export type AccountSummary = components["schemas"]["AccountResponse"];
 export type CreateAccountRequest = components["schemas"]["AccountCreateRequest"];
+export type DeleteConfirmationRequest = components["schemas"]["DeleteConfirmationRequest"];
 export type Group = components["schemas"]["GroupResponse"];
 export type InstalledModule = components["schemas"]["ModuleResponse"];
 export type GroupMember = components["schemas"]["GroupMemberResponse"];

@@ -2,8 +2,8 @@
 id: PRB-111
 type: problem-report
 title: The web app's Delete account request carries no confirmation body, so the API refuses it
-status: investigating
-version: "1.2"
+status: resolved
+version: "1.4"
 author: Carlos Santiago Liceras
 created: "2026-12-13"
 updated: "2026-12-14"
@@ -49,10 +49,12 @@ No clinical decision or stored data is affected, and nothing is erased wrongly. 
 
 ## Resolution
 
-Planned: CR-012 (which `resolves` this report), plan row 8b, **TASK-262**, before Checkpoint C and the first push. The web client sends `{confirmEmail, confirmAccountType}` typed from the generated schema, with the target row's address and type; the web test asserts the body; a real-PostgreSQL test on `create_app()` shows the API accepts the values the account list returns. TASK-262 also corrects TASK-095, TS-003 TC-003.4 and RISK-008's control row. Not yet fixed.
+Fixed in TASK-262 (CR-012 plan row 8b), approved by QA on 2026-12-14. `ApiClient.deleteAccount(id, confirmation)` sends `{confirmEmail, confirmAccountType}` as the JSON body, typed by the `DeleteConfirmationRequest` alias of the generated schema; `LifecycleActions` builds it from the row the dialog shows. Evidence: the web delete tests in `AccountsPage.test.tsx` assert the body and content type for a PATIENT and a SYSADMIN row and fail on the previous client (shown in a scratch copy); `backend/tests/api/test_last_sysadmin.py::test_the_delete_confirmation_built_from_the_account_list_is_accepted` shows, on `create_app()` with real PostgreSQL, that the API accepts the values the account list returns and refuses a DELETE without a body with 400. TASK-262 also corrects TASK-095, TS-003 TC-003.4 and RISK-008's control row. Closing is for the human, in MedTrace.
 
 ## Version history
 
 - 1.0 (2026-12-13) — Raised during TASK-261. `open`; criticality proposed `minor`, to be set by the human.
 - 1.1 (2026-12-13) — TASK-261 QA round 1 (M-2): reproduction added; impact widened to SR-034 AC 5/6 and SR-024 AC 1; verification records named; criticality now proposed `major`, to be set by the human.
 - 1.2 (2026-12-14) — Human approved planning the fix in CR-012 (TASK-262); `open` to `investigating`; Resolution names the plan. Criticality unchanged, for the human.
+- 1.3 (2026-12-14) — TASK-262 implemented: Resolution filled with the fix and its evidence. Status stays `investigating` until QA approves the task; criticality unchanged, for the human.
+- 1.4 (2026-12-14) — QA approved TASK-262 (the web body test fails on the pre-fix client in a scratch copy; the real-PostgreSQL test passes): `investigating` to `resolved` (CR-012 `resolves` it). Criticality unchanged, for the human; closing is done by the human in MedTrace.

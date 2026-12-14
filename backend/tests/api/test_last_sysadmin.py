@@ -267,6 +267,37 @@ def test_other_account_types_are_unaffected_and_take_no_lock(
     assert _failure_rows(factory) == []
 
 
+def test_the_delete_confirmation_built_from_the_account_list_is_accepted(
+    factory, sessions, monkeypatch
+) -> None:
+    """TASK-262 AC 4 (PRB-111): the body the web app builds from a listed row erases the account;
+    a DELETE without a body is refused as a validation error and changes nothing."""
+    sysadmin = _account(factory, UserType.SYSADMIN)
+    patient = _account(factory, UserType.PATIENT)
+    client = _client(monkeypatch, sysadmin, sessions)
+
+    listed = client.get("/api/v1/accounts")
+    assert listed.status_code == 200
+    row = next(r for r in listed.json()["items"] if r["id"] == str(patient.id))
+
+    with patch("app.workers.email_tasks.send_erasure_code_email.delay"):
+        refused = client.request("DELETE", f"/api/v1/accounts/{patient.id}")
+        assert refused.status_code == 400
+        assert refused.json()["type"].endswith("/validation-error")
+        assert _status(factory, patient) == AccountStatus.ACTIVE
+
+        response = client.request(
+            "DELETE",
+            f"/api/v1/accounts/{patient.id}",
+            json={"confirmEmail": row["email"], "confirmAccountType": row["userType"]},
+        )
+
+    assert response.status_code == 200
+    with factory() as s:
+        assert s.get(Account, patient.id).status == AccountStatus.DELETED
+        assert len(s.execute(select(AnonymizedDataset)).scalars().all()) == 1
+
+
 def test_two_administrators_removing_each_other_at_once_leave_one_active(factory) -> None:
     """AC 3: A deactivates B while B deactivates A, on two connections. The first holds its
     transaction open after its check; the second starts then. Without the advisory lock the

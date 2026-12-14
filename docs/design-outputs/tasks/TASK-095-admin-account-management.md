@@ -3,10 +3,10 @@ id: "TASK-095"
 type: task
 title: "Admin account management"
 status: approved
-version: "1.0"
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-07-07"
-updated: "2026-07-07"
+updated: "2026-12-14"
 links:
   - target: "SR-009"
     relation: implements
@@ -43,7 +43,7 @@ apiClient.listAccounts();                          // GET /accounts — non-clin
 apiClient.createAccount({ firstName, surname, email, userType });  // POST /accounts (SR-032)
 apiClient.deactivateAccount(id);                   // POST /accounts/{id}/deactivate (sysadmin, SR-034.1/2)
 apiClient.reactivateAccount(id);                   // POST /accounts/{id}/reactivate (SR-034.4)
-apiClient.deleteAccount(id);                       // DELETE /accounts/{id} (sysadmin, confirm, SR-034.5/6)
+apiClient.deleteAccount(id, confirmation);         // DELETE /accounts/{id} (sysadmin, confirm, SR-034.5/6)
 apiClient.resendActivation(id);                    // POST /accounts/{id}/resend-activation (SR-033.7)
 shell.confirmDialog({...});                        // delete + deactivate confirmation (SR-027.2, SR-034.6)
 ```
@@ -111,3 +111,12 @@ TASK-029a (backend non-clinical projection) is merged on main; `AccountsPage.tsx
 resend-activation control) — see that task file. All AC above are now genuinely met and covered by
 `AccountsPage.test.tsx` (11 tests, including the new ADR-0013 copy assertion and resend-activation
 assertion).
+
+## Correction (PRB-111, TASK-262)
+
+The criteria "System administrators can deactivate, reactivate, and delete accounts" and "Delete shows a confirmation with the account email + type ... (SR-034.6 ...)" were ticked from tests that mocked the DELETE endpoint without checking the request body. The API requires `{confirmEmail, confirmAccountType}`; the web app sent none, so the delete did not work from the screen from cd25243 until TASK-262. The original ticks stay as the history of what was claimed. The evidence is now TASK-262's tests: the body-asserting web tests in `AccountsPage.test.tsx` and the real-PostgreSQL test in `backend/tests/api/test_last_sysadmin.py` (TS-003 TC-003.4). The interface line for `deleteAccount` is corrected to `apiClient.deleteAccount(id, confirmation)`.
+
+## Version history
+
+- 1.1 (2026-12-14) — TASK-262 (PRB-111): "Correction" section added; `deleteAccount` interface line corrected. Content change on an approved record: `in_review`.
+- 1.1 (2026-12-14) — QA review of TASK-262: correction verified; `approved` (status only).

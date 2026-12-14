@@ -14,6 +14,7 @@ import type {
   ConsentGrant,
   AccountSummary,
   CreateAccountRequest,
+  DeleteConfirmationRequest,
   Group,
   InstalledModule,
   ActivationTokenStatus,
@@ -219,8 +220,8 @@ export class ApiClient {
     return this.request<void>("POST", `/accounts/${id}/reactivate`);
   }
 
-  deleteAccount(id: string): Promise<void> {
-    return this.request<void>("DELETE", `/accounts/${id}`);
+  deleteAccount(id: string, confirmation: DeleteConfirmationRequest): Promise<void> {
+    return this.request<void>("DELETE", `/accounts/${id}`, confirmation);
   }
 
   resendActivation(id: string): Promise<void> {

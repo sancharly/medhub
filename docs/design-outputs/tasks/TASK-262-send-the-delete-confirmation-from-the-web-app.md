@@ -2,7 +2,7 @@
 id: "TASK-262"
 type: task
 title: "Send the delete confirmation from the web app"
-status: draft
+status: approved
 version: "1.0"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
@@ -62,11 +62,11 @@ Not chosen: a Playwright flow (TASK-111 runs later, needs the started stack and 
 
 ## Acceptance criteria
 
-- [ ] AC 1 — Confirming the delete dialog sends `DELETE /api/v1/accounts/{id}` with `Content-Type: application/json` and the body `{"confirmEmail": <row's email>, "confirmAccountType": <row's userType>}`; a web test's handler asserts this for a PATIENT and a SYSADMIN row (SR-034 AC 6).
-- [ ] AC 2 — In the web test, after the API answers 200 the account list is fetched again and the dialog closes; cancelling still sends no request (SR-034 AC 5, SR-027 AC 2).
-- [ ] AC 3 — The request body is typed by the `DeleteConfirmationRequest` alias of `types.ts` (derived from `openapi.ts`); no hand-written body type exists in the web app.
-- [ ] AC 4 — On `create_app()` with real PostgreSQL, a system administrator lists the accounts, builds the body from the listed target's `email` and `userType`, and the DELETE returns 200: the account is erased and a dataset exists. A DELETE without a body returns 400 `validation-error` and changes nothing (the PRB-111 behaviour, kept as the API's contract).
-- [ ] AC 5 — The web body test fails on the code before this task (old `deleteAccount(id)`, body `""`), shown by reverting `LifecycleActions.tsx` and `client.ts` in a scratch copy. (The backend test of AC 4 passes before and after: the API was right; it pins what the screen relies on.)
+- [x] AC 1 — Confirming the delete dialog sends `DELETE /api/v1/accounts/{id}` with `Content-Type: application/json` and the body `{"confirmEmail": <row's email>, "confirmAccountType": <row's userType>}`; a web test's handler asserts this for a PATIENT and a SYSADMIN row (SR-034 AC 6).
+- [x] AC 2 — In the web test, after the API answers 200 the account list is fetched again and the dialog closes; cancelling still sends no request (SR-034 AC 5, SR-027 AC 2).
+- [x] AC 3 — The request body is typed by the `DeleteConfirmationRequest` alias of `types.ts` (derived from `openapi.ts`); no hand-written body type exists in the web app.
+- [x] AC 4 — On `create_app()` with real PostgreSQL, a system administrator lists the accounts, builds the body from the listed target's `email` and `userType`, and the DELETE returns 200: the account is erased and a dataset exists. A DELETE without a body returns 400 `validation-error` and changes nothing (the PRB-111 behaviour, kept as the API's contract).
+- [x] AC 5 — The web body test fails on the code before this task (old `deleteAccount(id)`, body `""`), shown by reverting `LifecycleActions.tsx` and `client.ts` in a scratch copy. (The backend test of AC 4 passes before and after: the API was right; it pins what the screen relies on.)
 
 ## Verification
 
@@ -87,6 +87,15 @@ Made by the Developer in the task's commit; each edited approved record has its 
 - **PRB-111:** Resolution filled with the fix and its evidence; `investigating → resolved` when QA approves this task. Criticality stays with the human; closing is done by the human in MedTrace.
 - Not edited: `TR-002` (a historical report; the UI path is verified again by TR-003 in TASK-258), `SR-034`, `SR-024` (unchanged requirements), ADD-008.
 
+## Developer notes
+
+- Changed: `frontend/src/api/generated/types.ts` (alias, human-approved; `openapi.ts` untouched), `frontend/src/api/client.ts`, `frontend/src/core/admin/accounts/LifecycleActions.tsx`, `frontend/src/core/admin/accounts/AccountsPage.test.tsx` (one `it.each` test, PATIENT and SYSADMIN rows), `backend/tests/api/test_last_sysadmin.py` (one test); records TS-003, TASK-095, RISK-008, PRB-111 (Resolution only; status and criticality untouched).
+- AC 5: in a scratch copy with the pre-task `client.ts` and `LifecycleActions.tsx`, both new web cases fail (2 failed, 13 passed); with the fix 15 passed. The backend test passes before and after, as planned.
+- The web test handler answers 200 with a `DeletionResponse`-shaped JSON and counts the list GETs (2 after the delete).
+- Prettier not run (not in CI); only changed lines formatted by hand.
+
 ## Version history
 
 - 1.0 (2026-12-14) — Created (Software Architect role) for PRB-111, CR-012 plan row 8b, GitHub sancharly/medhub#30. `draft`.
+- 1.0 (2026-12-14) — Implemented (Developer role); `draft` to `in_review`.
+- 1.0 (2026-12-14) — QA review round 1: APPROVED; `in_review` to `approved`; AC 1 to AC 5 ticked (status only).

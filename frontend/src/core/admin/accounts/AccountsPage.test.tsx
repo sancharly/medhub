@@ -296,6 +296,60 @@ describe("AccountsPage", () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["PATIENT", accounts[0]],
+    [
+      "SYSADMIN",
+      {
+        id: "u3",
+        firstName: "Carol",
+        surname: "Root",
+        email: "carol@test.com",
+        userType: "SYSADMIN",
+        state: "ACTIVE",
+        createdAt: "2024-01-01T00:00:00Z",
+      },
+    ],
+  ])(
+    "SR-034 AC 5/6 (PRB-111): confirming the delete of a %s row sends the confirmation body and refreshes the list",
+    async (_type, target) => {
+      let listCalls = 0;
+      const seen: { contentType: string | null; body: unknown }[] = [];
+      server.use(
+        http.get(`${BASE}/accounts`, () => {
+          listCalls += 1;
+          return HttpResponse.json({ items: [target], total: 1, page: 1, pageSize: 20 });
+        }),
+        http.delete(`${BASE}/accounts/${target.id}`, async ({ request }) => {
+          seen.push({
+            contentType: request.headers.get("content-type"),
+            body: await request.json(),
+          });
+          return HttpResponse.json({ datasetId: "d1", message: "Account deleted." });
+        })
+      );
+
+      renderPage(sysadminMe);
+      await waitFor(() => {
+        expect(screen.getByText(new RegExp(target.firstName))).toBeInTheDocument();
+      });
+
+      await userEvent.click(screen.getAllByRole("button", { name: /delete/i })[0]);
+      await userEvent.click(await screen.findByRole("button", { name: /delete permanently/i }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+      expect(seen).toHaveLength(1);
+      expect(seen[0].contentType).toMatch(/application\/json/);
+      expect(seen[0].body).toEqual({
+        confirmEmail: target.email,
+        confirmAccountType: target.userType,
+      });
+      await waitFor(() => expect(listCalls).toBe(2));
+    }
+  );
+
   it("SR-034 AC 9: the refusal to deactivate the last active administrator is shown", async () => {
     const detail = "This is the only active system administrator. Nothing was changed.";
     server.use(
