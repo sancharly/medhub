@@ -2,15 +2,11 @@
 id: ADD-017
 type: architecture-doc
 title: Async Worker (SI-WORKER)
-status: approved
-version: "1.8"
+status: in_review
+version: "1.10"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-12"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: 7696f81ab8884e88c26ec89e71c85c58f8b0c3f63e9161481cddc5707a25c692
-approval_note: self-approved
+updated: "2026-12-14"
 links:
   - target: SR-024
     relation: implements
@@ -60,7 +56,16 @@ Celery tasks: send activation & appointment emails, session-revocation propagati
   field-encryption envelopes (`app.db.crypto.encrypt`, ADR-0018): the three call sites (account creation,
   resend, erasure) encrypt before `.delay(...)`, an encryption failure fails closed (no plaintext fallback:
   the best-effort enqueue logs a WARNING with the account id, the erasure rolls back with the 503), and the
-  identifiers (account id, dataset id) stay plain. Each task attempt decrypts its arguments first
+  identifiers (account id, dataset id) stay plain.
+  **CR-012 (TASK-265, PRB-113, ADR-0028):** the three best-effort mail tasks (activation on creation,
+  activation resend, appointment notification) are queued through `app.workers.dispatch.enqueue_after_commit
+  (session, task, *args)`, which sends from the request session's `after_commit` event and drops the call on
+  `after_rollback`, acting only when the outermost transaction ends (a released or rolled-back savepoint
+  fires both events in SQLAlchemy 2.0 and is ignored); a broker failure inside the hook is logged as a WARNING naming the first argument (the
+  account or appointment id) only, with no `exc_info`, and does not raise, so a committed request keeps its
+  2xx. A worker therefore never reads before the row exists; its "not found" branch now means a row deleted
+  after the commit and stays a WARNING without a retry. Not changed: the erasure code mail (queued before the
+  commit on purpose, SR-024 AC 6) and `propagate_session_kill` (does not read the database). Each task attempt decrypts its arguments first
   (`_open_argument`), so a retry carries the envelope again and no decrypted value reaches retry arguments,
   exception messages or logs; a retired key still decrypts a message queued before a rotation. An argument
   that cannot be decrypted (no envelope, a key id that is not configured, a tampered value, a non-string)
@@ -148,3 +153,5 @@ Participates in RISK-008, RISK-009 (see `docs/risks/`); the control measures are
 - 1.6 (2026-11-14) — TASK-228 (CR-006 D-30, PRB-083, PRB-084): the erasure e-mail task checks the dataset row before sending; the retention sweep locks the dataset row. Approval record cleared; `in_review`.
 - 1.7 (2026-12-11) — TASK-251 (CR-012, PRB-074): credentials and the erased user's address travel as field-encryption envelopes; the "open" item removed. Approval record cleared; `in_review`.
 - 1.8 (2026-12-11) — TASK-251 round 2 (QA H-1): the upgrade precondition is both counters, `llen celery` and `hlen unacked`, with backend and beat stopped; a pending message is dropped and an erasure code cannot be recovered. Approval record stays cleared; `in_review`.
+- 1.9 (2026-12-14) — TASK-265 (CR-012 plan row 10c, PRB-113, ADR-0028): the dispatch rule for the best-effort mail tasks (queued after the commit) and the helper `enqueue_after_commit`. Approval record cleared; `in_review`.
+- 1.10 (2026-12-14) — TASK-265 QA follow-up: the hook acts only for the outermost transaction (savepoints ignored). `in_review`.

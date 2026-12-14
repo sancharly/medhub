@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
+from sqlalchemy.orm import Session
 
 from app.appointments.service import AppointmentService
 from app.authz.service import AuthorizationService
@@ -25,7 +26,8 @@ def _make_account(user_type: UserType) -> Account:
 
 
 def test_create_calls_delay_after_commit() -> None:
-    """create() calls send_appointment_notification.delay(...) after DB commit."""
+    """create() calls send_appointment_notification.delay(...) only once the session commits
+    (PRB-113)."""
     actor = _make_account(UserType.ADMIN)
     doctor = _make_account(UserType.DOCTOR)
     patient = _make_account(UserType.PATIENT)
@@ -39,6 +41,7 @@ def test_create_calls_delay_after_commit() -> None:
         state=AppointmentState.PENDING,
     )
     mock_appt_repo.add.return_value = new_appt
+    mock_appt_repo.session = Session()
     mock_account_repo = MagicMock()
     mock_account_repo.get_by_id.side_effect = lambda id: doctor if id == doctor.id else patient
     mock_audit = MagicMock()
@@ -50,6 +53,8 @@ def test_create_calls_delay_after_commit() -> None:
 
     with patch("app.workers.email_tasks.send_appointment_notification") as mock_task:
         svc.create(actor, doctor.id, patient.id, datetime.now(UTC))
+        mock_task.delay.assert_not_called()
+        mock_appt_repo.session.commit()
 
     # The task must be enqueued exactly once; id may be None in unit tests (no DB flush)
     mock_task.delay.assert_called_once()
@@ -107,28 +112,34 @@ def test_notification_task_email_failure_still_records_in_app() -> None:
 def test_create_logs_a_warning_when_enqueue_fails(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """TASK-207 (PRB-013 call site): a failed enqueue is logged with the appointment id only
-    (no e-mail address, no name) and the appointment is still created."""
+    """TASK-207 (PRB-013 call site), ADR-0028: a failed enqueue, on the commit, is logged with the
+    appointment id only (no e-mail address, no name); the commit does not raise and the
+    appointment is still created."""
     # An Alembic ``fileConfig`` in another test can leave existing loggers disabled.
-    monkeypatch.setattr(logging.getLogger("app.appointments.service"), "disabled", False)
+    monkeypatch.setattr(logging.getLogger("app.workers.dispatch"), "disabled", False)
     actor = _make_account(UserType.ADMIN)
     doctor = _make_account(UserType.DOCTOR)
     patient = _make_account(UserType.PATIENT)
     mock_account_repo = MagicMock()
     mock_account_repo.get_by_id.side_effect = lambda id: doctor if id == doctor.id else patient
+    mock_appt_repo = MagicMock()
+    mock_appt_repo.session = Session()
     mock_consent = MagicMock()
     authz_svc = AuthorizationService(mock_consent, MagicMock())
-    svc = AppointmentService(MagicMock(), mock_account_repo, MagicMock(), authz_svc, mock_consent)
+    svc = AppointmentService(
+        mock_appt_repo, mock_account_repo, MagicMock(), authz_svc, mock_consent
+    )
 
     with (
         patch("app.workers.email_tasks.send_appointment_notification") as mock_task,
-        caplog.at_level(logging.WARNING, logger="app.appointments.service"),
+        caplog.at_level(logging.WARNING, logger="app.workers.dispatch"),
     ):
         mock_task.delay.side_effect = RuntimeError("redis://:hunter2@broker:6379/0 unreachable")
         appointment = svc.create(actor, doctor.id, patient.id, datetime.now(UTC))
+        mock_appt_repo.session.commit()
 
     assert appointment.state == AppointmentState.PENDING
-    records = [r for r in caplog.records if r.name == "app.appointments.service"]
+    records = [r for r in caplog.records if r.name == "app.workers.dispatch"]
     assert len(records) == 1
     assert records[0].levelno == logging.WARNING
     assert str(appointment.id) in records[0].getMessage()

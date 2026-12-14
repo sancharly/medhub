@@ -65,11 +65,15 @@ class AppointmentService:
         )
         self._repo.add(appointment)
 
-        # Enqueue email notification (best-effort)
+        # Email notification, queued after the commit (best-effort)
         try:
+            from app.workers.dispatch import enqueue_after_commit  # noqa: PLC0415
             from app.workers.email_tasks import send_appointment_notification  # noqa: PLC0415
 
-            send_appointment_notification.delay(str(appointment.id))
+            # Queued once the request has committed, so the worker finds the row (PRB-113)
+            enqueue_after_commit(
+                self._repo.session, send_appointment_notification, str(appointment.id)
+            )
         except Exception:
             # Id only: a broker exception can carry the connection URL, so no exc_info.
             logger.warning("Failed to enqueue notification for appointment %s", appointment.id)

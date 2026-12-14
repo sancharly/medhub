@@ -105,10 +105,14 @@ class AccountService:
         # Email delivery is best-effort; admin can resend if queue fails (SR-033.7)
         try:
             from app.db.crypto import encrypt  # noqa: PLC0415
+            from app.workers.dispatch import enqueue_after_commit  # noqa: PLC0415
             from app.workers.email_tasks import send_activation_email  # noqa: PLC0415
 
-            # The token reaches the broker only as a field-encryption envelope (PRB-074)
-            send_activation_email.delay(str(account.id), encrypt(raw_token))
+            # The token reaches the broker only as a field-encryption envelope (PRB-074); the task
+            # is queued once the request has committed, so the worker finds the account (PRB-113)
+            enqueue_after_commit(
+                self._repo.session, send_activation_email, str(account.id), encrypt(raw_token)
+            )
         except Exception:
             logger.warning(
                 "Failed to enqueue activation email for account %s; admin resend required",

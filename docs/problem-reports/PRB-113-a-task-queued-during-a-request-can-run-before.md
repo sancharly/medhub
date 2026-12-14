@@ -2,8 +2,8 @@
 id: "PRB-113"
 type: problem-report
 title: "A task queued during a request can run before the request commits, and the e-mail is dropped"
-status: investigating
-version: "1.3"
+status: resolved
+version: "1.5"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-14"
@@ -42,9 +42,13 @@ Safety-relevant through RISK-009 (activation or appointment notification not del
 
 ## Resolution
 
-Not fixed here: TASK-111 writes tests only. `auth.pw.ts` asserts the correct behaviour in `every activation mail arrives without a resend when accounts are made together (PRB-113)`, tagged `@prb113` and run in its own project listed last (`playwright.config.ts`), under `test.fail`; it goes with the fix. The test makes up to six bursts of three accounts at the same time (API only, Chromium's device profile, no page) and fails at the first activation mail that does not come within 8 s. Measured on throwaway stacks, 55 repeats (30, then 25 on the final code): 55 expected failures, 0 unexpected passes; the first lost mail was in burst 1 in 50 repeats and in burst 2 in 5, so 5 of 60 bursts lost nothing (about 8 %). Taking the less favourable 17 % that QA measured, six lossless bursts in a row happen about 1 time in 40,000 (0.17 to the sixth). Earlier, on bursts of six accounts, 17 of 18 mails were lost and none in two sequences of six. A fix that is correct passes at once and makes eighteen accounts. The other flows still fall back to "Resend activation" when the first mail does not come (`seed.ts` `activationTokenOf`, the first test of `auth.pw.ts`), because they need the link to go on; that fallback is removed with the fix. The appointment notification mail is not asserted. TASK-265 (the fix, queueing after the commit) has its own deterministic backend reproduction, so this browser-side test is not what proves the fix.
+Corrected by TASK-265 in CR-012 (plan row 10c, D-14), following ADR-0028. `AccountService.create`, the activation resend (`ActivationService.resend_activation`) and `AppointmentService.create` no longer call `.delay()` inside the request. They call `enqueue_after_commit(session, task, ...)` (`backend/app/workers/dispatch.py`), which sends from the request session's `after_commit` event, so the task is queued only once the data it reads is committed; a rollback drops it (a rolled-back resend no longer mails a token that was never stored). A broker failure inside the hook is logged as a WARNING with the identifier only and the committed request keeps its 2xx. The erasure code mail (queued before the commit on purpose, SR-024 AC 6) and the session-kill propagation are unchanged; the workers' "not found" branch is unchanged and now means a row deleted after the commit.
 
-Planned resolution: Corrected by TASK-265 in CR-012 (plan row 10c, D-14). The queueing after the commit follows ADR-0028.
+Reproduction (test first): `backend/tests/api/test_mail_after_commit.py` (real PostgreSQL, the application through HTTP) replaces the task's `delay` by a function that reads the account or appointment on its own connection, as a worker does. Before the fix the three worker-view tests, the three rollback tests and the three broker-failure tests failed (9 of 9); with the fix all 9 pass. Browser side: the `test.fail` of the `@prb113` test of `frontend/tests/e2e/auth.pw.ts` is removed and the test passes (project `prb113`); the resend fallback of `seed.ts` and of the first test of `auth.pw.ts` is removed.
+
+Not fixed by this correction, by design (ADR-0028): if the process dies between the commit and the send, or the broker is down at that moment, the mail is lost as before; the WARNING in the log and the administrator's resend (SR-033 AC 7) remain the remedy. No delivery guarantee is added.
+
+QA verification (TASK-265 round 1, 2026-12-14): the reproduction fails 9 of 9 on HEAD 432da79 and passes with the fix. All 12 mutants are caught. On fresh throwaway stacks the five workflow specs pass on Chromium, Firefox, WebKit and prb113 (142 expected, 0 unexpected). prb113 alone passes 20 of 20 repeats, with 364 activation tasks run and 0 "not found" in the worker log. QA follow-up (same day): the hook now acts only for the outermost transaction, so a savepoint in the request neither sends early nor drops the send. Two tests on real PostgreSQL cover this, and the guard mutants are caught.
 
 ## Version history
 
@@ -52,3 +56,6 @@ Planned resolution: Corrected by TASK-265 in CR-012 (plan row 10c, D-14). The qu
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
 - 1.2 (2026-12-14) — TASK-111 QA round 2: the test describes the burst and the loop it really uses, with the loss rate measured on them; TASK-265's own reproduction noted.
 - 1.3 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10c): `open` to `investigating`; Resolution names the planned correction (TASK-265). Criticality unchanged, for the human.
+- 1.4 (2026-12-14) — TASK-265 (CR-012 plan row 10c): Resolution filled (queued after the commit, ADR-0028; reproduction and what is not guaranteed). Status unchanged (`investigating`); QA resolves it when TASK-265 is approved.
+- 1.5 (2026-12-14) — QA approved TASK-265: reproduction, mutants and e2e evidence recorded. Status: `investigating` to `resolved` (CR-012 `resolves` it). Criticality unchanged, for the human; the human closes the PRB in MedTrace.
+- 1.5 (2026-12-14) — QA follow-up of TASK-265: Resolution updated for the savepoint fix (status unchanged, `resolved`).

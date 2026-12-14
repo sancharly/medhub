@@ -6,6 +6,7 @@ import uuid
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy.orm import Session
 
 from app.api.errors import AuthorizationError, ConflictError, NotFoundError
 from app.authz.service import AuthorizationService
@@ -33,6 +34,7 @@ def _build_svc(creator: Account, existing_email: Account | None = None) -> Accou
         status=AccountStatus.INACTIVE,
     )
     mock_repo.add.return_value = new_account
+    mock_repo.session = Session()  # real: the mail is queued from its commit (PRB-113)
 
     mock_audit = MagicMock()
 
@@ -94,7 +96,7 @@ def test_create_duplicate_email_raises_conflict() -> None:
 
 
 def test_create_enqueues_activation_email() -> None:
-    """SR-033.1: activation email task is enqueued on account creation."""
+    """SR-033.1: the activation email task is enqueued once the creation has committed."""
     from unittest.mock import patch
 
     creator = _make_account(UserType.SYSADMIN)
@@ -103,6 +105,8 @@ def test_create_enqueues_activation_email() -> None:
 
     with patch("app.workers.email_tasks.send_activation_email") as mock_task:
         account = svc.create(creator, data)
+        mock_task.delay.assert_not_called()  # PRB-113: nothing before the commit
+        svc._repo.session.commit()
         mock_task.delay.assert_called_once()
         account_id_arg, token_arg = mock_task.delay.call_args.args
         assert account_id_arg == str(account.id)
@@ -172,6 +176,7 @@ def test_create_hands_celery_an_encrypted_token(celery_messages) -> None:
         account = svc.create(
             creator, AccountCreate(email="new@example.com", user_type=UserType.DOCTOR)
         )
+        svc._repo.session.commit()
 
     assert len(celery_messages.sent) == 1
     assert raw not in celery_messages.text()

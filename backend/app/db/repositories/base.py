@@ -13,6 +13,10 @@ class Repository[ModelT]:
         self._session = session
         self._model = model
 
+    @property
+    def session(self) -> Session:
+        return self._session
+
     def get(self, id: uuid.UUID) -> ModelT | None:
         return self._session.get(self._model, id)
 

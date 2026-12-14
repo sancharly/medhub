@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy.orm import Session
 
 from app.api.errors import AuthorizationError, UnauthenticatedError
 from app.auth.password import PasswordService
@@ -29,6 +30,7 @@ def _make_inactive_account() -> Account:
 def _build_svc(account: Account | None) -> ActivationService:
     mock_repo = MagicMock()
     mock_repo.get_by_id.return_value = account
+    mock_repo.session = Session()  # real: the mail is queued from its commit (PRB-113)
     pw_svc = PasswordService()
     mock_audit = MagicMock()
     return ActivationService(
@@ -190,6 +192,8 @@ def test_resend_activation_enqueues_email() -> None:
 
     with patch("app.workers.email_tasks.send_activation_email") as mock_task:
         svc.resend_activation(actor, acct.id)
+        mock_task.delay.assert_not_called()  # PRB-113: nothing before the commit
+        svc._repo.session.commit()
         mock_task.delay.assert_called_once()
         account_id_arg, token_arg = mock_task.delay.call_args.args
         assert account_id_arg == str(acct.id)
@@ -235,7 +239,9 @@ def test_resend_hands_celery_an_encrypted_token(celery_messages) -> None:
         user_type=UserType.ADMIN,
         status=AccountStatus.ACTIVE,
     )
-    raw = _build_svc(acct).resend_activation(actor, acct.id)
+    svc = _build_svc(acct)
+    raw = svc.resend_activation(actor, acct.id)
+    svc._repo.session.commit()
 
     assert len(celery_messages.sent) == 1
     assert raw not in celery_messages.text()

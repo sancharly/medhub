@@ -121,20 +121,6 @@ export async function activationToken(email: string, timeoutMs = 60_000): Promis
   return (await mailTo(email, /\/activation\/([A-Za-z0-9_-]+)/, timeoutMs))[1];
 }
 
-/**
- * The activation token of a new account. The API queues the mail before it commits the account, so the worker
- * can read first, find no account and drop the mail (PRB-113). The administrator's remedy is the resend
- * (SR-033 AC 7); it is used here when no mail came in 10 seconds.
- */
-async function activationTokenOf(by: Api, accountId: string, email: string): Promise<string> {
-  try {
-    return await activationToken(email, 10_000);
-  } catch {
-    await by.json("POST", `/accounts/${accountId}/resend-activation`);
-    return activationToken(email);
-  }
-}
-
 /** Makes an account through the API and leaves it not activated. */
 export async function createAccount(
   by: Api,
@@ -168,7 +154,7 @@ export async function createActiveAccount(
   label: string
 ): Promise<Person> {
   const person = await createAccount(by, userType, tag, label);
-  const token = await activationTokenOf(by, person.id, person.email);
+  const token = await activationToken(person.email);
   const anonymous = await Api.open(baseURL);
   try {
     await anonymous.json("POST", `/activation/${token}`, {

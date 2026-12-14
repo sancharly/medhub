@@ -31,17 +31,8 @@ test("create an account, activate it from the mailed link, sign in, change the p
   const row = page.getByRole("row", { name: new RegExp(email) });
   await expect(row).toContainText("DOCTOR");
 
-  // The mail holds the activation link. When the worker read the account before it was committed it sends
-  // none (PRB-113): the administrator then uses "Resend activation", as the guide says.
-  const linkPattern = /(https?:\/\/\S+\/activation\/[A-Za-z0-9_-]+)/;
-  let link: string;
-  try {
-    link = (await mailTo(email, linkPattern, 10_000))[1];
-  } catch {
-    await row.getByRole("button", { name: "Resend activation" }).click();
-    await expect(page.getByText("Activation email resent.")).toBeVisible();
-    link = (await mailTo(email, linkPattern))[1];
-  }
+  // The mail holds the activation link.
+  const link = (await mailTo(email, /(https?:\/\/\S+\/activation\/[A-Za-z0-9_-]+)/))[1];
   await signOut(page);
 
   // The owner opens the link. A weak password is refused with a message that names the rule, a mismatch is
@@ -116,26 +107,18 @@ test("a wrong password and an unknown address get the same message, and a page n
   await expectNoPageErrors(seen);
 });
 
-// PRB-113: the activation mail is queued before the request commits, so a worker that is quicker finds no account
-// and sends nothing. Accounts made one after the other mostly get their mail (the seed and the first test above
-// fall back to "Resend activation" for the one in four that does not); accounts made at the same time seldom do.
-// This test states the correct behaviour (every mail arrives, without a resend) and is expected to fail until
-// PRB-113 is corrected, then the `test.fail` goes. It makes up to BURSTS bursts of BURST_SIZE accounts at the same
-// time and fails at the first mail that does not come within 8 s. Measured on this stack (PRB-113): a burst of
-// three loses no mail about once in six, so six bursts all lossless is about 1 in 40,000, and a run that loses a
-// mail in the first burst (five times in six) makes three accounts. The accounts stay not activated. The test
-// carries the tag @prb113 and runs in its own project, listed last (playwright.config.ts), so after the browsers, because
-// it can make up to eighteen accounts and the account list shows 20 at most (PRB-112).
+// PRB-113 (corrected by TASK-265): the activation mail is queued once the request has committed, so a worker never
+// reads before the account exists. This test makes up to BURSTS bursts of BURST_SIZE accounts at the same time (the
+// case that lost almost every mail before the correction) and fails at the first mail that does not come within 8 s.
+// The accounts stay not activated. The test carries the tag @prb113 and runs in its own project, listed last
+// (playwright.config.ts), so after the browsers, because it can make up to eighteen accounts and the account list
+// shows 20 at most (PRB-112).
 const BURSTS = 6;
 const BURST_SIZE = 3;
 test(
   "every activation mail arrives without a resend when accounts are made together (PRB-113)",
   { tag: "@prb113" },
   async () => {
-    test.fail(
-      true,
-      "PRB-113: the activation mail is lost when the worker reads the account before the commit"
-    );
     const first = creds();
     const root = await Api.signedIn(BASE_URL, first.sysadmin, first.password);
     try {
