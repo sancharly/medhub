@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.5"
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-13"
+updated: "2026-12-14"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -29,6 +29,8 @@ links:
   - target: PRB-106
     relation: resolves
   - target: PRB-105
+    relation: resolves
+  - target: PRB-111
     relation: resolves
   - target: SR-024
     relation: relates_to
@@ -61,6 +63,8 @@ links:
   - target: TASK-260
     relation: relates_to
   - target: TASK-261
+    relation: relates_to
+  - target: TASK-262
     relation: relates_to
   - target: TASK-251
     relation: relates_to
@@ -126,7 +130,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 
 **In scope**
 
-- Corrections: PRB-085 (TASK-249), PRB-058 and PRB-060 (TASK-250), PRB-088 (TASK-260), PRB-074 (TASK-251), PRB-054 (TASK-252), PRB-057 (TASK-254), PRB-103 (TASK-113), PRB-105 (TASK-251, the step-5 fix of `infra/log-secrets-check.sh`).
+- Corrections: PRB-085 (TASK-249), PRB-058 and PRB-060 (TASK-250), PRB-088 (TASK-260), PRB-074 (TASK-251), PRB-054 (TASK-252), PRB-057 (TASK-254), PRB-103 (TASK-113), PRB-105 (TASK-251, the step-5 fix of `infra/log-secrets-check.sh`), PRB-111 (TASK-262: the web app sends the delete confirmation; the records that claimed the delete flow from mocked web tests are corrected).
 - SR-024 AC 7 to AC 9 (TASK-116, TASK-253), SR-032 AC 8 (TASK-115) and SR-034 AC 9 (TASK-261).
 - Verification and release records (the other tasks below).
 
@@ -147,6 +151,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | Seeder removed from the image (TASK-252) | None | Removes known-password accounts | RISK-005 |
 | First-administrator command (TASK-115) | An operator with host access can create one administrator; only while none exists | No network route; audited; no default password | RISK-005 |
 | Last administrator protected (TASK-261) | None new: a refusal where an action used to succeed | Prevents a permanent loss of account management | RISK-005, RISK-007 |
+| Web delete sends its confirmation (TASK-262, PRB-111) | None new: erasure becomes reachable from the screen again, behind the same confirmation and the same API checks | Restores the web side of the "explicit confirmation before deletion" control; a test now checks the body | RISK-008 |
 | Backup and restore procedure (TASK-254) | A restore brings erased personal data back | Reduces permanent loss | RISK-007, RISK-008 |
 | Verification, CI and records | None | Verifies existing controls | RISK-003, RISK-010, RISK-012 |
 
@@ -170,6 +175,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | 7 | TASK-115 | First administrator and guide | M | |
 | 8 | TASK-254 | Backup and restore | S | |
 | 8a | TASK-261 | Keep one active system administrator | S | SR-034 re-approved |
+| 8b | TASK-262 | Web delete sends its confirmation (PRB-111) | S | TASK-261 |
 | | **Checkpoint C** | All corrections in; QA approved; first push | | push |
 | 9 | TASK-110 | Integration flows | M | |
 | 10 | TASK-111 | End-to-end specs | M | |
@@ -201,6 +207,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 
 ## Version history
 
+- 1.6 (2026-12-14) — PRB-111 added as resolved by this CR (human approval to plan it); TASK-262 planned as 8b, before Checkpoint C. `in_progress`.
 - 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.
 - 1.4 (2026-12-12) — D-12 added (human decision during TASK-116). `in_progress`.
 - 1.3 (2026-12-11) — PRB-106 (infra test broken by TASK-251, found in TASK-252) added as resolved by this CR. `in_progress`.

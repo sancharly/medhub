@@ -1,21 +1,26 @@
 ---
-id: "PRB-111"
+id: PRB-111
 type: problem-report
-title: "The web app's Delete account request carries no confirmation body, so the API refuses it"
-status: open
-version: "1.1"
-author: "Carlos Santiago Liceras"
+title: The web app's Delete account request carries no confirmation body, so the API refuses it
+status: investigating
+version: "1.2"
+author: Carlos Santiago Liceras
 created: "2026-12-13"
-updated: "2026-12-13"
+updated: "2026-12-14"
 criticality: major
 links:
-  - target: "TASK-261"
+  - target: TASK-261
     relation: relates_to
-  - target: "CR-012"
+  - target: CR-012
     relation: relates_to
-  - target: "SR-034"
+  - target: SR-034
     relation: relates_to
-tags: ["frontend", "accounts", "found-in:TASK-261"]
+  - target: TASK-262
+    relation: relates_to
+tags:
+  - frontend
+  - accounts
+  - found-in:TASK-261
 ---
 
 # PRB-111 — The web app's Delete account request carries no confirmation body
@@ -44,9 +49,10 @@ No clinical decision or stored data is affected, and nothing is erased wrongly. 
 
 ## Resolution
 
-Not fixed here. Send the target's email and type with the request, and make the web test assert the body.
+Planned: CR-012 (which `resolves` this report), plan row 8b, **TASK-262**, before Checkpoint C and the first push. The web client sends `{confirmEmail, confirmAccountType}` typed from the generated schema, with the target row's address and type; the web test asserts the body; a real-PostgreSQL test on `create_app()` shows the API accepts the values the account list returns. TASK-262 also corrects TASK-095, TS-003 TC-003.4 and RISK-008's control row. Not yet fixed.
 
 ## Version history
 
 - 1.0 (2026-12-13) — Raised during TASK-261. `open`; criticality proposed `minor`, to be set by the human.
 - 1.1 (2026-12-13) — TASK-261 QA round 1 (M-2): reproduction added; impact widened to SR-034 AC 5/6 and SR-024 AC 1; verification records named; criticality now proposed `major`, to be set by the human.
+- 1.2 (2026-12-14) — Human approved planning the fix in CR-012 (TASK-262); `open` to `investigating`; Resolution names the plan. Criticality unchanged, for the human.
