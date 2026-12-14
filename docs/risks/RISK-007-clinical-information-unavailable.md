@@ -2,11 +2,11 @@
 id: RISK-007
 type: risk
 title: Clinical information unavailable when needed
-status: approved
-version: "1.23"
+status: in_review
+version: "1.24"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-12"
+updated: "2026-12-14"
 hazard: The application, its database, its object storage or its workers unavailable, or attachments unreadable.
 cause: Single-host outage, database or object-store failure, exhausted connection pool from a session leak, a missing storage SDK (PRB-002), an encryption key rotation that makes old rows unreadable, upload scratch space full under concurrent large uploads (PRB-092), a crafted Deflated DICOM object inflated without bound in the API process, or an optional module (the DICOM viewer) absent from the deployed image → the clinician cannot open the record → they proceed without it or wait.
 harm: Delayed care; decisions made without available history. No direct physical harm from the software itself.
@@ -15,10 +15,6 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: e697410b73caca5021ef04e1e0a25de24b0ce1c65091e66419755340fac21180
-approval_note: self-approved
 links:
   - target: SOUP-020
     relation: relates_to
@@ -130,6 +126,7 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | DICOM viewer module installed from the lock in every environment (uv workspace member, non-editable in the image, ADR-0024), with the entry point proven discovered in the CI test environment and in the production image, which fails the build otherwise; the started stack answers 401, not 404, on the module route (CR-008 D-1, D-6, D-7, PRB-048) | Protective | SR-017 AC 7; TASK-233, TASK-236 | TS-010 TC-010.8 (guard test in the module suite; passed 2026-11-26; negative control run that day: package uninstalled and the three guard tests fail, reinstalled and they pass); TS-013 TC-013.15 (the image check, `backend/scripts/check_image_modules.py`, now also asserts `discover_modules()` returns `dicom-viewer`): exit 0 in an image built from the branch, exit 1 on the pre-TASK-233 image `infra-backend:latest` and on a stand-in install whose entry-point target is `dicom_viewer.manifest:nope`; the hosted Docker Build job: verified on hosted CI after push (pending); TS-010 TC-010.9 (smoke test 401): `[PASS]` on a started stack, 2026-11-26 |
 | Deflated objects inflated on the frame path with a bounded decompressor before pydicom reads them: an inflated data set above `dicom_max_decoded_bytes` (1 GiB) is refused with the AC 6 problem `dicom_decoded_size_exceeded`, holding at most the bound plus one chunk in memory (CR-008, SOUP-015 review 2026-11-25) | Protective | SR-017 AC 6, AC 10; TASK-234 | TS-019 TC-019.7 (a deflate bomb under 1 MiB stored is refused without inflating it in full; a valid deflated object decodes), passed 2026-11-26 (TASK-239) |
 | Deflated DICOM uploads inflated with the same bounded helper (`app.modules.dicom_support`) before upload validation reads them: an inflated data set above `dicom_max_decoded_bytes` (1 GiB) is refused with a 400 problem `dicom_decoded_size_exceeded` and nothing is stored; other syntaxes unchanged (CR-008 D-B, PRB-094) | Protective | SR-013 AC 6; TASK-240 | TS-007 TC-007.18 (bomb refused without full inflation, nothing stored; valid deflated upload accepted), passed 2026-11-26 (TASK-239); negative control: inflation check removed and two tests fail, restored and they pass; started stack 2026-11-26: a 1 044 152-byte Deflated upload inflating above 1 GiB answered 400 `dicom_decoded_size_exceeded` in 1.8 s, the backend container stayed at 152 to 153 MiB (idle 152 MiB), no worker restart, no attachment row; a small valid Deflated upload was accepted and downloaded byte-identical |
+| The patient reaches their own entries and files from the menu: a "My records" entry opens `/my-records`, the existing clinical entries view for the signed-in account, read-only; a patient who cannot reach their own entries is a clinical-information-unavailable case (CR-012, PRB-119) | Design | SR-007 AC 2; TASK-267 | TS-002 TC-002.6, TC-002.9 (route x role matrix: PATIENT only), TS-012 TC-012.7 (the patient opens the entries and the viewer from the menu, on three engines). Passed 2026-12-14 (QA, TASK-267 round 2): TC-002.6 and TC-002.9 in the web suite (915 passed); the TC-012.7 spec 5 of 5 on each of Chromium, Firefox and WebKit, and the five workflow specs 142 expected, 0 unexpected on a freshly reset stack; the API refuses another patient's entries (403) and a patient's write (403) |
 
 ## Residual risk
 
@@ -329,3 +326,5 @@ CR-008 (2026-11-25), availability effects introduced by its controls:
 - 1.21 (2026-11-25) — CR-008 Risk stage, §7.4 change analysis (Software Architect role). `cause` and Sequence of events: the module absent from an environment (PRB-048) and pydicom's unbounded inflation of Deflated objects (frame path and upload validation). Two control rows added (module installed and its discovery checked in CI and the image, SR-017 AC 7, TASK-233 and TASK-236; bounded inflation on the frame path, SR-017 AC 6, TASK-234), each with planned verification. PRB-075 assessed: still unreachable with one module. Upload-validation inflation recorded as a known uncontrolled cause outside CR-008. Links `relates_to` SOUP-015 and SOUP-037. Expected residual stated; "Risks introduced by controls" extended. Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.
 - 1.22 (2026-11-26) — TASK-239 (CR-008 verification, Software Architect role): the "planned" verification of the three CR-008 rows replaced by the executed tests, negative controls and started-stack results of 2026-11-26; hosted CI recorded as pending; re-scored from the evidence, 3 × 2 → alarp, unchanged. Content change, so the record stays `in_review` for the owner's acceptance.
 - 1.23 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): backup procedure (PRB-057, TASK-254) and the audit pool assessed. Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.
+- 1.24 (2026-12-14) — CR-012 TASK-267 (PRB-119, PRB-121): control row added for the patient's menu entry to their own clinical entries and files (SR-007 AC 2). Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.
+- 1.24 (2026-12-14) — QA filled the verification cell of the TASK-267 control row from its round 2 runs. Version and status unchanged; the record stays `in_review` for the human.

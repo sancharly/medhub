@@ -2,15 +2,11 @@
 id: ADD-018
 type: architecture-doc
 title: Frontend App Shell (SI-FE-SHELL)
-status: approved
-version: "1.5"
+status: in_review
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-16"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-16"
-approved_digest: 018e4065529b9509ef3985d91d6a2b193495f2f73a9f9f25010bf36da20dee64
-approval_note: self-approved
+updated: "2026-12-14"
 links:
   - target: SR-026
     relation: implements
@@ -67,7 +63,13 @@ Layout, routing, responsive frame, navigation, module mounting, error/confirmati
 ## Software units (IEC 62304 §5.4.1)
 
 - `U-FE-Layout` — responsive layout/breakpoints (SR-020).
-- `U-FE-Nav` — consistent navigation/terminology (SR-027.1).
+- `U-FE-Nav` — consistent navigation/terminology (SR-027.1). `navConfig.ts` is a static table of paths
+  per role. The patient's "My records" entry opens `/my-records` (PATIENT only in `routeRoles.ts`), which
+  renders the existing clinical entries view for the signed-in account's id from the session query
+  (`MyRecordsPage`, read-only); no per-user path is in the table and the server still decides access to
+  the entries (SR-007 AC 2, SR-027 AC 4; PRB-119, TASK-267). In the phone and tablet layouts the temporary
+  drawer starts with a `Toolbar` spacer, the height of the app bar, so the header and the fixed menu
+  button lie over no entry (SR-020 AC 3; PRB-121, TASK-267).
 - `U-FE-Confirm` — confirmation dialogs for destructive actions (SR-027.2).
 - `U-FE-Error` — clear, actionable error surfaces (SR-027.3).
 - `U-FE-RouteGuard` — `RequireRole` route wrapper: a route whose role list does not contain the
@@ -122,3 +124,4 @@ Participates in RISK-002 (see `docs/risks/`); the control measures are carried b
 - 1.3 (2026-11-13) — CR-006 Plan stage (Software Architect role): lazy routes, the initial-payload check and the route-chunk boundary marked "CR-006 (planned)"; `implements` SR-026 and `relates_to` RISK-007 added. Content change, so the 1.2 approval record is cleared and the record returns to review.
 - 1.4 (2026-11-14) — TASK-145: the CR-006 routing and route-chunk boundary text states what was built (it said "planned"). Content change, so the 1.3 approval record is cleared and the record returns to review.
 - 1.5 (2026-11-14) — TASK-145 QA round 1 fixes: the lazy-group check, manifest removal and the reload step after a failed retry are stated. Content change, so the record stays in review.
+- 1.6 (2026-12-14) — TASK-267 (CR-012 plan row 10e, PRB-119, PRB-121). `U-FE-Nav`: the patient's "My records" entry and `/my-records` route, and the drawer offset below the header. Content change on an approved record: approval cleared, `in_review`.

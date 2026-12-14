@@ -11,6 +11,7 @@ export const routeRoles = {
   "/profile": ["PATIENT", "DOCTOR", "ADMIN", "SYSADMIN"],
   "/patients": ["DOCTOR"],
   "/patients/:patientId/clinical-entries": ["DOCTOR", "PATIENT"],
+  "/my-records": ["PATIENT"],
   "/appointments": ["PATIENT", "DOCTOR", "ADMIN", "SYSADMIN"],
   "/consent": ["PATIENT"],
   "/admin/accounts": ["ADMIN", "SYSADMIN"],

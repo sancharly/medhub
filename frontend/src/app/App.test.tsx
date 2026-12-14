@@ -24,6 +24,7 @@ vi.mock("../core/patients", () => ({
   PatientListPage: () => (mounted("/patients"), (<div>page:/patients</div>)),
 }));
 vi.mock("../core/clinical", () => ({
+  MyRecordsPage: () => (mounted("/my-records"), (<div>page:/my-records</div>)),
   ClinicalEntriesPage: () => (
     mounted("/patients/:patientId/clinical-entries"),
     (<div>page:clinical</div>)
@@ -53,6 +54,7 @@ const EXPECTED: Record<string, UserType[]> = {
   "/profile": ALL,
   "/patients": ["DOCTOR"],
   "/patients/:patientId/clinical-entries": ["DOCTOR", "PATIENT"],
+  "/my-records": ["PATIENT"],
   "/appointments": ALL,
   "/consent": ["PATIENT"],
   "/admin/accounts": ["ADMIN", "SYSADMIN"],

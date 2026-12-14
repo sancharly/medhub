@@ -8,6 +8,7 @@ function entry(label: string, path: RoutePath): NavEntry {
 export const navConfig: NavEntry[] = [
   entry("Profile", "/profile"),
   entry("Appointments", "/appointments"),
+  entry("My records", "/my-records"),
   entry("Consent", "/consent"),
   entry("Patients", "/patients"),
   entry("Accounts", "/admin/accounts"),

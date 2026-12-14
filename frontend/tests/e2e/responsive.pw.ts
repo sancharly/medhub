@@ -16,6 +16,13 @@ const WIDTHS = [
   { name: "desktop", width: 1280, height: 900 },
 ] as const;
 const MIN_TARGET = 24;
+/** The patient's menu, in order, and the page each entry opens. */
+const PATIENT_MENU = {
+  Profile: /\/profile$/,
+  Appointments: /\/appointments$/,
+  "My records": /\/my-records$/,
+  Consent: /\/consent$/,
+} as const;
 
 /** The account list the "account list fits" case judges, whatever the stack holds (the real list shows 20
  *  accounts in no defined order, PRB-112, and Firefox lays its table out by every row on the page): a typical
@@ -293,18 +300,28 @@ for (const size of WIDTHS) {
       await expectNoPageErrors(seen);
     });
 
-    // PRB-121: the header lies over the top of the open menu, and the first entry is covered by it and by the
-    // menu button. Expected to fail at the widths with a menu button until PRB-121 is corrected, then the
-    // `test.fail` goes.
+    // PRB-121 (SR-020 AC 3): every entry of the open menu is shown below the header and can be pressed, the first
+    // one included, and it opens its page.
     test("the open menu offers every entry", async ({ page }) => {
       test.skip(size.width >= 900, "the desktop layout shows the navigation without a menu button");
-      test.fail(true, "PRB-121: the first menu entry is covered by the header");
+      const seen = await watch(page);
       await signInThroughPage(page, kept.patient);
-      await page.getByRole("button", { name: "open navigation" }).click();
+      const menu = page.getByRole("button", { name: "open navigation" });
+      await menu.click();
       await expect(page.getByRole("button", { name: "Profile" })).toBeVisible();
       await page.waitForTimeout(400);
       expect(summary(await inspect(page, "menu open", ".MuiDrawer-paper"))).toEqual([]);
-      await page.getByRole("button", { name: "Profile" }).click({ timeout: 3000 });
+      const entries = (
+        await page.locator(".MuiDrawer-paper").getByRole("button").allInnerTexts()
+      ).map((name) => name.trim());
+      expect(entries).toEqual(Object.keys(PATIENT_MENU));
+      for (const label of entries) {
+        if (!(await page.locator(".MuiDrawer-paper").isVisible())) await menu.click();
+        await page.getByRole("button", { name: label, exact: true }).click({ timeout: 3000 });
+        await expect(page).toHaveURL(PATIENT_MENU[label as keyof typeof PATIENT_MENU]);
+        await expect(page.locator(".MuiDrawer-paper")).toBeHidden();
+      }
+      await expectNoPageErrors(seen);
     });
 
     // SR-020 AC 2: a workflow can be carried out at this width, not only drawn: the doctor opens a patient from

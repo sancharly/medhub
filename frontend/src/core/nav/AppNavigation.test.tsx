@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { ThemeProvider as MuiThemeProvider } from "@mui/material/styles";
 import { AppNavigation } from "./AppNavigation";
 import { navConfig } from "./navConfig";
@@ -49,6 +50,55 @@ describe("AppNavigation role filtering", () => {
     doctorLabels.forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
+  });
+});
+
+// PRB-119 (SR-007 AC 2, SR-027 AC 4): the patient opens their own clinical entries from the menu.
+describe("AppNavigation patient records entry (PRB-119)", () => {
+  it("offers the patient an entry that opens their own clinical entries", async () => {
+    renderNav("PATIENT");
+    await userEvent.click(screen.getByRole("button", { name: "open navigation" }));
+    expect(screen.getByRole("button", { name: "My records" })).toBeInTheDocument();
+  });
+
+  it.each(["DOCTOR", "ADMIN", "SYSADMIN"] as const)("does not offer it to %s", async (role) => {
+    renderNav(role);
+    await userEvent.click(screen.getByRole("button", { name: "open navigation" }));
+    expect(screen.queryByRole("button", { name: "My records" })).not.toBeInTheDocument();
+  });
+
+  it("is reached with the keyboard and opens /my-records", async () => {
+    const user = userEvent.setup();
+    function Where() {
+      return <span data-testid="where">{useLocation().pathname}</span>;
+    }
+    render(
+      <MuiThemeProvider theme={theme}>
+        <MemoryRouter>
+          <AppNavigation userType="PATIENT" />
+          <Where />
+        </MemoryRouter>
+      </MuiThemeProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "open navigation" }));
+    for (let i = 0; i < 6 && document.activeElement?.textContent !== "My records"; i++)
+      await user.tab();
+    expect(document.activeElement).toHaveAccessibleName("My records");
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("where")).toHaveTextContent("/my-records");
+  });
+});
+
+// PRB-121 (SR-020 AC 3): the temporary drawer starts below the header, so no entry lies under it.
+describe("AppNavigation phone and tablet drawer (PRB-121)", () => {
+  it("puts a header-height spacer above the first entry", async () => {
+    renderNav("PATIENT");
+    await userEvent.click(screen.getByRole("button", { name: "open navigation" }));
+    const paper = document.querySelector(".MuiDrawer-paper");
+    expect(paper?.firstElementChild).toHaveClass("MuiToolbar-root");
+    expect(paper?.firstElementChild?.nextElementSibling).toContainElement(
+      screen.getByRole("button", { name: "Profile" })
+    );
   });
 });
 

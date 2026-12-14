@@ -7,6 +7,7 @@ import ListItemText from "@mui/material/ListItemText";
 import IconButton from "@mui/material/IconButton";
 import MenuIcon from "@mui/icons-material/Menu";
 import Box from "@mui/material/Box";
+import Toolbar from "@mui/material/Toolbar";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { moduleRegistry, useMyModules } from "../../modules";
@@ -102,6 +103,8 @@ export function AppNavigation({ userType }: AppNavigationProps) {
           },
         }}
       >
+        {/* The header lies over the top of the viewport (PRB-121): start the list below it. */}
+        <Toolbar />
         {navList}
       </Drawer>
     </>

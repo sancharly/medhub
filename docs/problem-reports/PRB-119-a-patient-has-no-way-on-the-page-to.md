@@ -2,8 +2,8 @@
 id: "PRB-119"
 type: problem-report
 title: "A patient has no way on the page to reach their clinical entries"
-status: investigating
-version: "1.2"
+status: resolved
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-14"
@@ -42,12 +42,14 @@ Safety-relevant through RISK-007 (clinical information unavailable when needed):
 
 ## Resolution
 
-The TASK-111 spec that states the correct behaviour (`clinical.pw.ts: the patient reaches the clinical entries from the navigation`) carries `test.fail` naming this PRB; it is expected to fail until the fix, and the annotation is removed with it.
+The TASK-111 spec that states the correct behaviour (`clinical.pw.ts: the patient reaches the clinical entries from the navigation`) carried `test.fail` naming this PRB until the fix; the annotation is removed with it (TASK-267).
 
-Planned resolution: Corrected by TASK-267 in CR-012 (plan row 10e, D-14).
+Corrected by TASK-267 (CR-012 plan row 10e): the patient's navigation offers "My records", which opens `/my-records`, a PATIENT-only route (`routeRoles`, guarded like every route) that renders the existing clinical entries view for the signed-in account's id, read-only, through the existing API (no backend change). The `test.fail` of `clinical.pw.ts` is removed; the spec now opens the entries and an attached file in the viewer from the menu. Failing first: `AppNavigation.test.tsx` (entry, keyboard, absent for the other roles), the route matrix of `App.test.tsx` and `MyRecordsPage.test.tsx` failed before the change; the spec failed on Chromium on the previous code. Verified by QA (TASK-267 round 2, 2026-12-14, freshly reset throwaway stack): the spec passed 5 of 5 on each of Chromium, Firefox and WebKit (`--repeat-each 5`), and the five workflow specs gave 142 expected, 3 skipped, 0 unexpected on the three engines and `prb113`. With the patient's session, the API answered 200 for the patient's own entries and 403 for three other patients, the doctor's id and a random id; a `POST` of an entry or an attachment on the patient's own record answered 403 and created nothing.
 
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
 - 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10e): `open` to `investigating`; Resolution names the planned correction (TASK-267). Criticality unchanged, for the human.
+- 1.3 (2026-12-14) — TASK-267: Resolution filled (the fix and its tests). Status stays `investigating` until QA approves the task.
+- 1.4 (2026-12-14) — QA approved TASK-267 (round 2): verification evidence recorded in the Resolution. Status: `investigating` to `resolved` (CR-012 `resolves` it). Criticality unchanged, for the human; closing is the human's, in MedTrace.

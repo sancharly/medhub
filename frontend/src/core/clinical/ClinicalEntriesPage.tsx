@@ -12,10 +12,16 @@ import { AttachmentUpload } from "./AttachmentUpload";
 
 interface ClinicalEntriesPageProps {
   userType?: "DOCTOR" | "PATIENT";
+  /** The patient whose entries are shown; the route's `:patientId` when absent. */
+  patientId?: string;
 }
 
-export function ClinicalEntriesPage({ userType = "DOCTOR" }: ClinicalEntriesPageProps) {
-  const { patientId } = useParams<{ patientId: string }>();
+export function ClinicalEntriesPage({
+  userType = "DOCTOR",
+  patientId: given,
+}: ClinicalEntriesPageProps) {
+  const { patientId: routed } = useParams<{ patientId: string }>();
+  const patientId = given ?? routed;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["clinicalEntries", patientId],

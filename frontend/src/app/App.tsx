@@ -29,6 +29,9 @@ const PatientListPage = lazyRoute(() =>
 const ClinicalEntriesPage = lazyRoute(() =>
   import("../core/clinical").then((m) => ({ default: m.ClinicalEntriesPage }))
 );
+const MyRecordsPage = lazyRoute(() =>
+  import("../core/clinical").then((m) => ({ default: m.MyRecordsPage }))
+);
 const AppointmentsPage = lazyRoute(() =>
   import("../core/appointments").then((m) => ({ default: m.AppointmentsPage }))
 );
@@ -66,6 +69,7 @@ function AuthenticatedApp() {
             />
           )}
         />
+        <Route path="/my-records" element={guarded("/my-records", <MyRecordsPage />)} />
         <Route path="/appointments" element={guarded("/appointments", <AppointmentsPage />)} />
         <Route path="/consent" element={guarded("/consent", <ConsentPage />)} />
         <Route path="/admin/accounts" element={guarded("/admin/accounts", <AccountsPage />)} />

@@ -123,12 +123,12 @@ export async function goTo(page: Page, label: string) {
   await page.getByRole("button", { name: label, exact: true }).click();
 }
 
-/** The names of the navigation entries on the desktop layout, where the navigation is always shown. */
+/** The names of the navigation entries on the desktop layout, where the navigation is always shown (waits for the first entry). */
 export async function navigationEntries(page: Page): Promise<string[]> {
-  const names = await page
-    .getByRole("navigation", { name: "navigation" })
-    .getByRole("button")
-    .allInnerTexts();
+  // The navigation renders once the session is known, after the URL has left /login: wait for it.
+  const entries = page.getByRole("navigation", { name: "navigation" }).getByRole("button");
+  await expect(entries.first()).toBeVisible();
+  const names = await entries.allInnerTexts();
   return names.map((name) => name.trim());
 }
 

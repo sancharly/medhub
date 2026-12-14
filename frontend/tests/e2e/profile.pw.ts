@@ -28,7 +28,7 @@ const roles = [
     key: "patient",
     landing: /\/appointments$/,
     heading: "Appointments",
-    pages: ["Profile", "Appointments", "Consent"],
+    pages: ["Profile", "Appointments", "My records", "Consent"],
   },
   {
     key: "doctor",

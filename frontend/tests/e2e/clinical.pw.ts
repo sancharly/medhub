@@ -7,6 +7,7 @@ import {
   expectForbidden,
   cspViolations,
   expectNoPageErrors,
+  goTo,
   navigationEntries,
   signInThroughPage,
   signOut,
@@ -102,13 +103,26 @@ test("the patient reads the entries and opens the viewer, and cannot write", asy
   await expectNoPageErrors(seen);
 });
 
-// PRB-119: the patient's navigation offers no way to the clinical entries (SR-007 AC 2); the page exists but is
-// reached only by typing its address, which holds the patient's account id. This test states that the navigation
-// offers an entry for the records; it is expected to fail until PRB-119 is corrected, then `test.fail` goes.
+// PRB-119 (SR-007 AC 2, SR-027 AC 4): the patient opens their own clinical entries and an attached file from the
+// navigation, with no address typed.
 test("a patient reaches the clinical entries from the navigation (PRB-119)", async ({ page }) => {
-  test.fail(true, "PRB-119: no navigation entry for the patient's clinical entries");
+  const seen = await watch(page);
   await signInThroughPage(page, kept.patient);
-  expect((await navigationEntries(page)).some((name) => /clinical|record|entr/i.test(name))).toBe(
-    true
-  );
+  await expect(
+    page.getByRole("navigation", { name: "navigation" }).getByRole("button", { name: "My records" })
+  ).toBeVisible();
+  expect(await navigationEntries(page)).toContain("My records");
+  await goTo(page, "My records");
+  await expect(page).toHaveURL(/\/my-records$/);
+  await expect(page.getByRole("heading", { name: "Clinical Entries" })).toBeVisible();
+  const existing = page.getByRole("listitem").filter({ hasText: kept.study.description });
+  await expect(existing).toContainText("ct-evle.dcm");
+  await expect(page.getByRole("heading", { name: "Add Entry" })).toHaveCount(0);
+
+  const download = await existing.getByRole("link", { name: "Download" }).getAttribute("href");
+  expect((await page.request.get(download!)).status()).toBe(200);
+  await existing.getByRole("link", { name: "Open in viewer" }).click();
+  expect((await waitOutcome(page)).outcome).toBe("rendered");
+  await signOut(page);
+  await expectNoPageErrors(seen);
 });
