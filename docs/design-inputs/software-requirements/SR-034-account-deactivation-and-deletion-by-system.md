@@ -2,15 +2,11 @@
 id: SR-034
 type: software-requirement
 title: Account deactivation and deletion by system administrator
-status: approved
-version: "1.4"
+status: in_review
+version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-13"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-13"
-approved_digest: 66dfa11af4d6e72fe6bc51536e580ea3d090134bc98dca9d39b1b77fb0137108
-approval_note: self-approved
+updated: "2026-12-14"
 links:
   - target: RR-002
     relation: satisfies
@@ -23,6 +19,8 @@ links:
   - target: RISK-001
     relation: mitigates
   - target: RISK-005
+    relation: mitigates
+  - target: RISK-008
     relation: mitigates
 tags: []
 ---
@@ -40,7 +38,7 @@ Access revocation is as critical as access provisioning. When a user leaves an o
 1. A system administrator can deactivate any user account regardless of type (including other system administrators), except their own account.
 2. A deactivated account cannot authenticate; any active sessions belonging to the account are invalidated within **30 seconds** of deactivation.
 3. A deactivated account's data (profile, clinical records, audit log entries) is retained and remains accessible to authorized users and administrators.
-4. A system administrator can reactivate a deactivated account. The reactivated account can log in immediately with its existing credentials; no new activation email is sent.
+4. A system administrator can reactivate a deactivated account. The reactivated account can log in immediately with its existing credentials; no new activation email is sent. For an account in any other state the system refuses, changes nothing and records the refusal as a failure.
 5. A system administrator can permanently delete a user account. Deletion removes the user's authentication credentials and personal identifying information. Clinical records authored by or associated with that user are anonymized or handled per the data retention policy defined under SR-024, not silently erased.
 6. Before permanent deletion the system presents a confirmation step that displays the account's email address and type and requires explicit confirmation; deletion cannot be undone.
 7. A deleted account's email address is released and can be registered to a new account.
@@ -69,6 +67,7 @@ Failure to revoke access promptly when a user leaves is a leading cause of unaut
 - Immediate session invalidation (criterion 2) closes the window between deactivation decision and access revocation; the 30-second bound accommodates distributed session stores with propagation delay.
 - Self-deactivation is blocked (criterion 1) to prevent administrators from accidentally locking themselves out or being socially engineered into doing so.
 - Permanent deletion anonymizes rather than erases clinical records (criterion 5), preserving clinical integrity while removing personal identifying information as required by GDPR.
+- Reactivation only of a deactivated account (criterion 4): an erased (deleted) account cannot be made active again, so the erasure protections of SR-024 that depend on the deleted state keep their effect, and a never-activated account keeps its activation path (RISK-008; PRB-115).
 - Explicit confirmation step (criterion 6) prevents accidental irreversible deletions.
 - At least one active system administrator always remains (criterion 9): once the last one is deactivated or deleted, no one can manage accounts, and the first-administrator command (SR-032 AC 8) refuses because an administrator account still exists.
 - Audit logging (criterion 8) provides a complete chain of custody for all lifecycle events, supporting both security forensics and regulatory audit.
@@ -82,3 +81,4 @@ Failure to revoke access promptly when a user leaves is a leading cause of unaut
   existing approval stands (CR-004 Q-7, approved by the human at the plan gate).
 - 1.3 (2026-12-11) — Content change, so the approval is cleared and the record returns to review (CR-012 Plan gate decision, GitHub sancharly/medhub#30). AC 8: the log records the affected account's identifier instead of its email address and type. Reason: an e-mail address in the append-only audit log could not be removed on erasure (SR-024) and breaks SR-023, under which the log holds identifiers only.
 - 1.4 (2026-12-13) — Content change, so the approval is cleared and the record returns to review (CR-012 D-13, GitHub sancharly/medhub#30). AC 9 added: the last active system administrator cannot be deactivated or deleted. Reason: found in the TASK-115 review; any account can delete itself, and the first-administrator command refuses while any administrator account exists, so the installation could be locked out for good.
+- 1.5 (2026-12-14) — Content change, so the approval is cleared and the record returns to review (CR-012 D-16, GitHub sancharly/medhub#30). AC 4: for an account in any state other than deactivated, reactivation is refused, changes nothing and the refusal is recorded as a failure. `mitigates` link to RISK-008 added. Reason: PRB-115, reactivation set any account active, including an erased one.

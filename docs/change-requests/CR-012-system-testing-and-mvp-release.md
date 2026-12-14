@@ -3,7 +3,7 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.6"
+version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
 updated: "2026-12-14"
@@ -32,6 +32,26 @@ links:
     relation: resolves
   - target: PRB-111
     relation: resolves
+  - target: PRB-118
+    relation: resolves
+  - target: PRB-115
+    relation: resolves
+  - target: PRB-113
+    relation: resolves
+  - target: PRB-112
+    relation: resolves
+  - target: PRB-119
+    relation: resolves
+  - target: PRB-117
+    relation: resolves
+  - target: PRB-116
+    relation: resolves
+  - target: PRB-120
+    relation: resolves
+  - target: PRB-114
+    relation: resolves
+  - target: PRB-121
+    relation: resolves
   - target: SR-024
     relation: relates_to
   - target: SR-026
@@ -44,7 +64,15 @@ links:
     relation: relates_to
   - target: SR-019
     relation: relates_to
+  - target: SR-010
+    relation: relates_to
+  - target: SR-035
+    relation: relates_to
+  - target: SR-020
+    relation: relates_to
   - target: SR-031
+    relation: relates_to
+  - target: RISK-001
     relation: relates_to
   - target: RISK-002
     relation: relates_to
@@ -56,6 +84,8 @@ links:
     relation: relates_to
   - target: RISK-008
     relation: relates_to
+  - target: RISK-009
+    relation: relates_to
   - target: TASK-249
     relation: relates_to
   - target: TASK-250
@@ -65,6 +95,22 @@ links:
   - target: TASK-261
     relation: relates_to
   - target: TASK-262
+    relation: relates_to
+  - target: TASK-263
+    relation: relates_to
+  - target: TASK-264
+    relation: relates_to
+  - target: TASK-265
+    relation: relates_to
+  - target: TASK-266
+    relation: relates_to
+  - target: TASK-267
+    relation: relates_to
+  - target: TASK-268
+    relation: relates_to
+  - target: TASK-269
+    relation: relates_to
+  - target: TASK-270
     relation: relates_to
   - target: TASK-251
     relation: relates_to
@@ -125,12 +171,16 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-11 | Plan gate: PRB-088 is corrected now (TASK-260), reversing D-4 for it. No attempt limit. |
 | D-12 | 2026-12-12, TASK-116: erasing an account that is already erased is refused (not found) once its row is locked, so a concurrent second request creates no empty dataset and sends no e-mail. |
 | D-13 | 2026-12-13, TASK-115 review: the last active system administrator can be neither deactivated nor deleted, by anyone including itself (SR-034 AC 9, re-approved in MedTrace; TASK-261). The first-administrator rule of SR-032 AC 8 is unchanged. |
+| D-14 | 2026-12-14, TASK-111 findings: the ten defects found by the end-to-end specs, PRB-112 to PRB-121, are corrected in this CR before Checkpoint D (TASK-263 to TASK-270). |
+| D-15 | 2026-12-14, plan gate, PRB-117: **option A**. Appointment times use the clinic's time zone, from a new required setting `CLINIC_TIME_ZONE`, in the form, the page and the e-mail, always labelled with the zone; the API rejects a time with no zone. SR-010 AC 1 and SR-035 AC 2 amended (SR-010 1.1, SR-035 1.3, `in_review`); the human re-approves them in MedTrace before TASK-268 is built. |
+| D-16 | 2026-12-14, plan gate: (a) SR-034 AC 4 gains "For an account in any other state the system refuses, changes nothing and records the refusal as a failure." (SR-034 1.5, `in_review`; TASK-264 waits for its re-approval). (b) SR-020 AC 3 states the minimum target size objectively: 24 by 24 CSS px, or the spacing exception of WCAG 2.2 SC 2.5.8 (SR-020 1.2, `in_review`). (c) The plan of TASK-263 to TASK-270 is approved, with the architect's choices: only active grants in `/me/consents` and 409 on revoking an inactive grant (TASK-263); accounts sorted by name and paged (TASK-266); group members added by e-mail address (TASK-270); a patient "My records" route (TASK-267). (d) ADR-0028 is accepted. |
 
 ## Scope
 
 **In scope**
 
 - Corrections: PRB-085 (TASK-249), PRB-058 and PRB-060 (TASK-250), PRB-088 (TASK-260), PRB-074 (TASK-251), PRB-054 (TASK-252), PRB-057 (TASK-254), PRB-103 (TASK-113), PRB-105 (TASK-251, the step-5 fix of `infra/log-secrets-check.sh`), PRB-111 (TASK-262: the web app sends the delete confirmation; the records that claimed the delete flow from mocked web tests are corrected).
+- Corrections of the defects found by TASK-111 (D-14): PRB-118 (TASK-263), PRB-115 (TASK-264), PRB-113 (TASK-265, ADR-0028), PRB-112 (TASK-266), PRB-119 and PRB-121 (TASK-267), PRB-117 (TASK-268, after D-15), PRB-116 and PRB-120 (TASK-269), PRB-114 (TASK-270). Each removes the matching `test.fail` from `frontend/tests/e2e`.
 - SR-024 AC 7 to AC 9 (TASK-116, TASK-253), SR-032 AC 8 (TASK-115) and SR-034 AC 9 (TASK-261).
 - Verification and release records (the other tasks below).
 
@@ -152,6 +202,14 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | First-administrator command (TASK-115) | An operator with host access can create one administrator; only while none exists | No network route; audited; no default password | RISK-005 |
 | Last administrator protected (TASK-261) | None new: a refusal where an action used to succeed | Prevents a permanent loss of account management | RISK-005, RISK-007 |
 | Web delete sends its confirmation (TASK-262, PRB-111) | None new: erasure becomes reachable from the screen again, behind the same confirmation and the same API checks | Restores the web side of the "explicit confirmation before deletion" control; a test now checks the body | RISK-008 |
+| Consent list shows active grants only; revoke of an inactive grant refused (409); one active manual grant per doctor (TASK-263, PRB-118) | None new; removes a path where a withdrawal seemed to succeed and the doctor kept access | Restores the SR-008 AC 4 control as the patient sees it | RISK-001 |
+| Reactivation only from DEACTIVATED, under a row lock (TASK-264, PRB-115) | None new: a refusal where an action used to succeed | Restores the erasure guards that key on DELETED; an erased record cannot be reopened | RISK-008 |
+| Best-effort mail queued after the commit (TASK-265, ADR-0028, PRB-113) | A broker outage at the moment of the commit still loses the mail (as today; logged, resend exists) | Removes the race that dropped activation and appointment mail | RISK-009 |
+| Account list ordered and paged on the page (TASK-266, PRB-112) | None | Every account can be reached for deactivation or erasure | RISK-008, RISK-005 |
+| Patient menu entry for own records; open menu not covered (TASK-267, PRB-119, PRB-121) | None | Restores the patient's access to their own entries and files | RISK-007 |
+| Appointment time stored as an instant and shown with its zone (TASK-268, PRB-117, D-15 option A) | A new required setting `CLINIC_TIME_ZONE`: a wrong zone shifts every time shown, the same way for everyone; start-up refuses a missing or unknown zone | Removes a wrong time communicated to the patient | RISK-009 |
+| Delete dialog focus on Cancel; account list fits narrow screens (TASK-269, PRB-116, PRB-120) | None | Restores the safe default of the erasure confirmation (SR-027 AC 5) | RISK-008 |
+| Group member added by e-mail address, with an error message (TASK-270, PRB-114) | None: an address is resolved to an account under the same authorization; the audit keeps the id only | None (not safety-relevant) | — |
 | Backup and restore procedure (TASK-254) | A restore brings erased personal data back | Reduces permanent loss | RISK-007, RISK-008 |
 | Verification, CI and records | None | Verifies existing controls | RISK-003, RISK-010, RISK-012 |
 
@@ -179,6 +237,15 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | | **Checkpoint C** | All corrections in; QA approved; first push | | push |
 | 9 | TASK-110 | Integration flows | M | |
 | 10 | TASK-111 | End-to-end specs | M | |
+| 10a | TASK-263 | Consent: active grants only, stale revoke refused (PRB-118, critical proposed) | M | TASK-111 approved |
+| 10b | TASK-264 | Reactivate only a deactivated account (PRB-115) | S | SR-034 re-approved (D-16) |
+| 10c | TASK-265 | Mail queued after the commit (PRB-113) | M | ADR-0028 (accepted, D-16) |
+| 10d | TASK-266 | Account list complete and ordered (PRB-112) | M | TASK-264 |
+| 10e | TASK-267 | Patient menu entry; open menu uncovered (PRB-119, PRB-121) | S | |
+| 10f | TASK-268 | Appointment time zone (PRB-117, option A) | M | SR-010, SR-035 re-approved (D-15); TASK-265 |
+| 10g | TASK-269 | Delete dialog focus; account list on narrow screens (PRB-116, PRB-120) | S | TASK-266 |
+| 10h | TASK-270 | Group member by e-mail address (PRB-114) | M | parallel possible |
+| | **Checkpoint C2** | All ten PRBs resolved and QA approved; the five workflow specs pass twice on three engines with no `test.fail` left; full CI test sets green | | |
 | 11 | TASK-255 | Browsers in CI | M | push, hosted CI |
 | | **Checkpoint D** | CI green on the whole matrix | | hosted CI |
 | 12 | TASK-112 | Performance | S | |
@@ -198,6 +265,9 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | Committing `AUTHZ_ALLOWED` rows breaks tests that count or roll back audit rows | TASK-250 is early and has a stop condition |
 | The stack with browsers does not fit or is unstable on hosted CI | TASK-255 is separate and can be retried without blocking TASK-112 |
 | The support review finds components ending within 12 months | Recorded as one PRB; not upgraded in this change |
+| SR-010, SR-035 (D-15) or SR-034 (D-16) not re-approved in time | TASK-268 moves behind TASK-269 and TASK-270, TASK-264 behind TASK-267; TASK-266 and TASK-269 follow TASK-264; Checkpoint C2 waits for all |
+| ADR-0028 changes when tasks are sent; tests that patch `.delay` without committing stop seeing the call | TASK-265 reviews every test of the three sites; a reproduction test with a second connection proves the order |
+| TASK-263 to TASK-270 edit the e2e specs that TASK-111 is still finishing | They start only once TASK-111 is approved |
 
 ## Verification approach
 
@@ -207,6 +277,8 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 
 ## Version history
 
+- 1.8 (2026-12-14) — Plan gate: D-15 decided (option A, clinic time zone) and D-16 added (SR-034 AC 4 sentence, SR-020 AC 3 minimum target size, plan of TASK-263 to TASK-270 approved with the architect's choices, ADR-0028 accepted). SR-010, SR-035 and SR-020 linked; SR-010, SR-020, SR-034 and SR-035 return to review for re-approval in MedTrace. Plan rows 10b, 10c, 10f and the plan risk updated. `in_progress`.
+- 1.7 (2026-12-14) — D-14 (human: correct PRB-112 to PRB-121 in this CR before Checkpoint D) and D-15 (pending: PRB-117 time zone) added; the ten PRBs added as resolved by this CR; TASK-263 to TASK-270 planned as 10a to 10h with Checkpoint C2; ADR-0028 proposed; §7.4 rows added; RISK-001 and RISK-009 linked. `in_progress`.
 - 1.6 (2026-12-14) — PRB-111 added as resolved by this CR (human approval to plan it); TASK-262 planned as 8b, before Checkpoint C. `in_progress`.
 - 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.
 - 1.4 (2026-12-12) — D-12 added (human decision during TASK-116). `in_progress`.

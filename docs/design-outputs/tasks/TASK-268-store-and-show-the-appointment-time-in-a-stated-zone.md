@@ -1,0 +1,103 @@
+---
+id: "TASK-268"
+type: task
+title: "Store the appointment time that was typed and show it with its time zone"
+status: draft
+version: "1.1"
+author: "Carlos Santiago Liceras"
+created: "2026-12-14"
+updated: "2026-12-14"
+links:
+  - target: "SR-010"
+    relation: implements
+  - target: "SR-035"
+    relation: implements
+  - target: "RISK-009"
+    relation: mitigates
+  - target: "PRB-117"
+    relation: relates_to
+  - target: "CR-012"
+    relation: relates_to
+tags: ["phase:9-integration-system-testing-compliance", "issue:30", "cr:CR-012", "prb:PRB-117", "frontend", "backend", "time-zone", "control:design"]
+---
+
+# TASK-268 — Store the appointment time that was typed and show it with its time zone
+
+- **Software item / unit:** web app appointments (SI-FE-CORE, ADD-020: `CreateAppointmentForm`, `AppointmentList`); SI-APPT (ADD-010) appointment schema and notification text
+- **Implements:** SR-010 AC 1, AC 3 (the time given is the time stored and retrieved); SR-035 AC 2, AC 3 (the notification states the scheduled date and time)
+- **Mitigates:** RISK-009 (in effect a wrong time communicated to the patient)
+- **Resolves:** PRB-117, through CR-012
+- **Depends on:** **SR-010 1.1 and SR-035 1.3 re-approved by the human in MedTrace** (both `in_review` since 2026-12-14, CR-012 D-15); TASK-265 (same file `appointments/service.py`); TASK-111 approved
+- **Size:** M
+
+## Objective
+
+The time a user types for an appointment is read as clock time in the clinic's time zone and stored as that instant, and every place that shows it (list, in-app notification, e-mail) shows the same clock time in the clinic's time zone with the zone named. The API refuses a date-time with no zone.
+
+## Defect (from PRB-117)
+
+`CreateAppointmentForm.tsx` sends the `datetime-local` value without an offset; the API (`AppointmentCreate.scheduled_at: datetime`) reads a naive value as UTC; `AppointmentList.tsx` shows `new Date(scheduledAt).toLocaleString()` (browser zone, no label); the e-mail and the in-app notification say `%H:%M UTC` (`backend/app/workers/email_tasks.py:342`). In a Europe/Madrid browser 09:30 is stored as 09:30Z, listed as 11:30 and mailed as "09:30 UTC".
+
+## Decision D-15 (human, 2026-12-14): option A, the clinic's time zone
+
+The options weighed were A (clinic zone, a new setting), B (UTC everywhere) and C (browser zone, which needs a stored zone per account for the mail). The human chose **A** at the CR-012 plan gate:
+
+- The typed time is wall-clock time in the clinic's zone, given by a new **required** setting `CLINIC_TIME_ZONE` (an IANA zone name, e.g. `Europe/Madrid`); the form sends it with its offset.
+- The page, the in-app notification and the e-mail show the time in that zone, always labelled with the zone (e.g. "09:30 CET").
+- The API **rejects a date-time without an offset** (422), so no client can repeat the defect; storage stays `timestamptz`.
+- A user in another zone sees clinic time, labelled.
+
+**Requirement changes (made 2026-12-14, waiting for re-approval in MedTrace):**
+- SR-010 AC 1 (1.1): "An authorized user can create an appointment specifying a doctor, a patient, and a date and time. The date and time are entered in, and shown on every page that displays the appointment in, the clinic's configured time zone, with the zone named next to the time. The system stores the appointment time as an unambiguous instant: a request whose date and time does not state its time zone (a UTC offset) is rejected and no appointment is created."
+- SR-035 AC 2 (1.3): the notification states "the scheduled date and time stated in the clinic's configured time zone with the zone named (the same clock time and zone that the appointment pages show, SR-010 AC 1)", in the in-app notification and the e-mail.
+
+### The setting `CLINIC_TIME_ZONE`
+
+- **Where it is read:** `backend/app/core/config.py` (pydantic settings), as a required field with no default, validated with `zoneinfo.ZoneInfo`. The API process and the Celery worker both load it (the worker renders the mail).
+- **Where it is configured:** `infra/.env.example` gets the key, with a comment and an example value, among the non-secret site settings (it is not a secret, SR-041); `infra/docker-compose.yml` passes it explicitly to the API and worker services (the file lists each service's variables; no `env_file`), with no default (`${CLINIC_TIME_ZONE:?…}` so Compose itself stops with a message when it is unset).
+- **Where it is documented:** `infra/DEPLOY.md` §1 "Configure the environment" lists it among the settings to fill in for the site, says it must be the IANA name of the zone where appointments take place, that changing it later changes the clock time shown for every existing appointment (the stored instants do not move), and what start-up does when it is wrong. ADD-026 records the rule (configuration validated at start-up).
+- **How start-up fails:** a missing, empty or unknown zone name makes settings validation fail when the process starts: the API and the worker exit with a non-zero status before serving or consuming anything, and log one line naming the setting and the reason ("CLINIC_TIME_ZONE is required" / "CLINIC_TIME_ZONE 'Europe/Madird' is not a known IANA time zone"), without other settings' values. A fixed offset such as `+01:00` or an abbreviation such as `CET` is refused as well: only IANA names carry the daylight-saving rules.
+
+## Implementation detail
+
+- Backend: `CLINIC_TIME_ZONE` in `app/core/config.py` (validated with `zoneinfo`; required), exposed read-only to the web app (e.g. in the existing public config or session response; regenerate the OpenAPI schema and types); `AppointmentCreate.scheduled_at` uses `AwareDatetime`; the e-mail and in-app text format the instant in that zone with its abbreviation.
+- Web: the form interprets the typed wall time in the clinic zone and sends an ISO string with offset (`Intl.DateTimeFormat` with `timeZone` to compute the offset; no new dependency unless the conversion proves fragile, then the human approves a SOUP addition); the list and any other appointment view format with `timeZone` and `timeZoneName: "short"`.
+- Infra: `infra/.env.example`, `infra/docker-compose.yml` (API and worker), `infra/DEPLOY.md` §1; the e2e and CI stacks set `CLINIC_TIME_ZONE=Europe/Madrid` so the DST and label cases are real.
+
+## Files likely touched
+
+- `backend/app/core/config.py`, `backend/app/api/schemas/appointments.py`, `backend/app/workers/email_tasks.py`, the config/session schema that carries the zone
+- `frontend/src/core/appointments/CreateAppointmentForm.tsx`, `AppointmentList.tsx` (and any other `scheduledAt` display), a small time-format helper
+- `infra/.env.example`, `infra/docker-compose.yml`, `infra/DEPLOY.md`, `infra/tests/` (the setting is passed and has no default); CI workflow environment for the stack
+- `frontend/tests/e2e/appointments.pw.ts` (remove the PRB-117 `test.fail`)
+- Tests in `backend/tests/appointments/`, `backend/tests/workers/`, `frontend/src/core/appointments/`; OpenAPI and generated types
+
+## Acceptance criteria
+
+- [ ] AC 1 — Reproduction first: a web test with the browser zone set to a zone other than the clinic's (clinic `Europe/Madrid`, browser `America/New_York`) types 09:30 and asserts the request carries `09:30` with the Madrid offset of that date; a backend test posts a date-time with no offset and asserts 422 and no appointment row. Both fail before the fix. (SR-010 AC 1)
+- [ ] AC 2 — The stored instant equals the typed wall time in `CLINIC_TIME_ZONE` (real PostgreSQL), including on dates either side of a DST change (late March, late October). (SR-010 AC 1, AC 3)
+- [ ] AC 3 — The appointment list, the in-app notification and the e-mail show the same clock time in the clinic's zone with the zone named, whatever the browser's zone (unit tests of the formatter, of the list and of the rendered mail). (SR-010 AC 1, SR-035 AC 2)
+- [ ] AC 4 — Start-up: with `CLINIC_TIME_ZONE` unset, empty, unknown (`Europe/Madird`), a fixed offset or an abbreviation, building the settings fails with a message naming the setting, and the API and worker entry points exit non-zero (backend tests); `infra/tests` check that Compose passes the setting to the API and worker with no default and that `infra/.env.example` lists it; `infra/DEPLOY.md` documents it.
+- [ ] AC 5 — In `appointments.pw.ts` the `test.fail` of "is shown as it was typed (PRB-117)" is removed and the spec passes on three engines with the browser in a zone other than the clinic's; it also checks the time and zone label in the mail captured by the mail sink.
+
+## Verification
+
+```
+cd backend && uv run pytest -q tests/appointments tests/workers tests/core
+cd frontend && npm run lint && npm run typecheck && npx vitest run src/core/appointments
+cd frontend && npx playwright test -c tests/e2e/playwright.config.ts appointments.pw.ts   # Node 20, started stack with the zone set
+```
+
+Then every CI test set on Node 20 (`backend-quality`, `backend-tests`, `frontend-quality`, `frontend-tests`, `openapi-lint`, `image-pins` and `infra/tests` for the new setting; `object-store-integration` if affected). `traceability-check` on TASK-268, PRB-117, CR-012, TS-006, RISK-009, SR-010, SR-035: 0 errors.
+
+## Record updates in this task
+
+- **TS-006:** cases for the offset rule (SR-010 AC 1), DST, the zone label in page and mail (SR-035 AC 2) and the start-up refusal. QA re-approves.
+- **RISK-009:** control row "Appointment time stored as an unambiguous instant and shown with its zone in the page, the notification and the mail (CR-012, PRB-117)" — Design — SR-010 AC 1, SR-035 AC 2; TASK-268 — TS-006. The human re-approves.
+- **ADD-010** (appointment time as an instant in the clinic zone) and **ADD-026** (the required, start-up-validated setting).
+- **PRB-117:** Resolution filled; `investigating → resolved` when QA approves.
+
+## Version history
+
+- 1.0 (2026-12-14) — Created (Software Architect role) for PRB-117, CR-012 plan row 10f, GitHub sancharly/medhub#30. `draft`; waits for D-15 and the SR-010/SR-035 changes.
+- 1.1 (2026-12-14) — Plan approved by the human at the CR-012 plan gate (D-15, D-16). Updated to option A: `CLINIC_TIME_ZONE` required setting (configured in `infra/.env.example` and `infra/docker-compose.yml`, documented in `infra/DEPLOY.md`, start-up refuses a missing or invalid zone); acceptance criteria rewritten for option A, start-up AC added; size M. Stays `draft` until SR-010 1.1 and SR-035 1.3 are re-approved in MedTrace.

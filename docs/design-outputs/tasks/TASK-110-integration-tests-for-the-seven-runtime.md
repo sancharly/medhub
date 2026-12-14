@@ -76,7 +76,7 @@ The clients log in through the API. Only e-mail is captured. No duplicate of an 
 
 - [x] Each flow runs end to end without mocked repositories or services.
 - [x] Breaking the consent union query by hand makes flow 1 fail (negative control, recorded).
-- [ ] The suite passes alone, in the full run and in the existing CI job. *(Alone and in the full run: verified by QA. The existing CI job: pending the next push; see the QA review.)*
+- [x] The suite passes alone, in the full run and in the existing CI job. *(Alone and in the full run: verified by QA. The existing CI job: hosted run 49246463712 at 2ff4093, job Backend Tests, step "Run tests with coverage": `test_account_life_cycle_flow.py ..`, `test_consent_and_appointments_flow.py ...........`, `test_erasure_and_retention_flow.py .` (14 passed); the 13 skips are the four `test_object_store_*` files, which the Object Store Integration job of the same run passes (13 passed); 1945 passed, 13 skipped, coverage 96 %. Checked by QA from `gh run view 49246463712 --log` on 2026-12-14.)*
 
 ## Verification
 
@@ -228,3 +228,4 @@ The hosted-CI part of AC 3 is still pending the next push.
 - 1.4 (2026-12-14) — QA review, round 1: `approved` (status only). Hosted-CI part of AC 3 pending the next push.
 - 1.5 (2026-12-14) — QA round 1 lows (L-1 to L-6) fixed; handed to QA again (`approved` to `in_review`). TS-002, TS-003, TS-004 and TS-006 updated.
 - 1.5 (2026-12-14) — QA review, round 2: `approved` (status only). Hosted-CI part of AC 3 pending the next push.
+- 1.5 (2026-12-14) — QA: AC 3 ticked with the hosted-CI evidence (run 49246463712 at 2ff4093: the 14 flow tests passed in Backend Tests). Evidence only; `approved` unchanged.

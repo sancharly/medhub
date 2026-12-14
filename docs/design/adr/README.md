@@ -31,6 +31,7 @@ This folder records the significant architecture decisions for MedHub. One decis
 | [ADR-0025](0025-dicom-viewer-whole-object-client-decode.md) | The DICOM viewer loads the whole object through the module endpoint and decodes it in the browser (Cornerstone3D stack viewport), within a client transfer-syntax allow-list (refines ADR-0008) | Accepted |
 | [ADR-0026](0026-frontend-module-contract-routes-and-attachment-actions.md) | A frontend module contributes routes and attachment actions through the registry; nav item optional (amends ADR-0005, §12.2) | Accepted |
 | [ADR-0027](0027-patient-erasure-deletes-originals-through-a-database-outbox.md) | Patient erasure deletes the originals; files are deleted by the backend after the commit, from a database outbox (refines ADR-0013) | Accepted |
+| [ADR-0028](0028-best-effort-mail-tasks-queued-after-the-commit.md) | Best-effort mail tasks (activation, resend, appointment notification) are queued after the request commits (PRB-113) | Accepted |
 
 ADR-0010 and ADR-0019 carry dated notes (2026-11-08, TASK-201) recording what CR-004 changed in the text they describe; their decisions are unchanged.
 
@@ -45,6 +46,8 @@ ADR-0025 carries three dated editorial notes, none changing a decision: 2026-11-
 ADR-0021 to ADR-0023 were accepted on 2026-11-13 (CR-006 plan gate; ADR-0023 at D-28). ADR-0023 carries a dated note (2026-11-14, TASK-225) correcting its count of `Depends(get_db)` sites to 30 in 14 files.
 
 ADR-0027 and the ADR-0016 amendment (independent audit rows on their own pool) were accepted on 2026-12-11 (CR-012 Plan gate).
+
+ADR-0028 was accepted on 2026-12-14 (CR-012 plan gate, D-16).
 
 ## Trade-off summary
 
