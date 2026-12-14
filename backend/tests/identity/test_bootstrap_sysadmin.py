@@ -488,7 +488,10 @@ def test_the_real_process_leaks_the_password_nowhere(
     def look(pid: int) -> None:
         listings.append(
             subprocess.run(
-                ["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, check=False
+                ["ps", "-ww", "-o", "args=", "-p", str(pid)],
+                capture_output=True,
+                text=True,
+                check=False,
             ).stdout
         )
 
