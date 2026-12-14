@@ -211,7 +211,7 @@ def _is_0013_item(d: tuple) -> bool:
 
 
 def test_orm_drift_at_head_and_at_0011(engine, cfg):
-    """At head the ORM and the migrations agree; at 0011 exactly the two add_index diffs remain."""
+    """At head the ORM and the migrations agree; at 0011 the three add_index diffs remain."""
 
     def _diff() -> list:
         with engine.connect() as conn:
@@ -220,9 +220,11 @@ def test_orm_drift_at_head_and_at_0011(engine, cfg):
     command.upgrade(cfg, "head")
     assert _diff() == []
     command.downgrade(cfg, "0011")
-    # 0013 is also missing at 0011: remove exactly its two items, assert the rest
+    # 0013 is also missing at 0011: remove exactly its two items, assert the rest (0015's unique
+    # index is the third)
     diff = [d for d in _diff() if not _is_0013_item(d)]
     assert sorted((d[0], d[1].name) for d in diff) == [
         ("add_index", "ix_attachment_clinical_entry_id"),
         ("add_index", "ix_consent_grant_doctor_id_active"),
+        ("add_index", "uq_consent_grant_active_manual"),
     ], diff

@@ -2,8 +2,8 @@
 id: "PRB-117"
 type: problem-report
 title: "The appointment time typed on the page is stored as UTC and shown shifted"
-status: open
-version: "1.1"
+status: investigating
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-14"
@@ -44,7 +44,10 @@ Safety-relevant through RISK-009 (appointment notification not delivered, in eff
 
 The TASK-111 spec that states the correct behaviour (`appointments.pw.ts: the typed time in a Europe/Madrid browser`) carries `test.fail` naming this PRB; it is expected to fail until the fix, and the annotation is removed with it.
 
+Planned resolution: Corrected by TASK-268 in CR-012 (plan row 10f, D-14). D-15 decided: the appointment time is stored and shown in the clinic's time zone.
+
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
+- 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10f): `open` to `investigating`; Resolution names the planned correction (TASK-268). Criticality unchanged, for the human.

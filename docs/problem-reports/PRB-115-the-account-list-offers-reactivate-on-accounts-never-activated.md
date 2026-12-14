@@ -2,8 +2,8 @@
 id: "PRB-115"
 type: problem-report
 title: "The account list offers Reactivate on accounts never activated, not on a deactivated one"
-status: open
-version: "1.1"
+status: investigating
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-14"
@@ -44,7 +44,10 @@ Safety-relevant through RISK-008. `reactivate` checks no state (`backend/app/ide
 
 The TASK-111 spec that states the correct behaviour (`profile.pw.ts: the deactivated account offers Reactivate`) carries `test.fail` naming this PRB; it is expected to fail until the fix, and the annotation is removed with it. The API paths on DELETED and INACTIVE accounts are not covered by a spec.
 
+Planned resolution: Corrected by TASK-264 in CR-012 (plan row 10b, D-14).
+
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
+- 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10b): `open` to `investigating`; Resolution names the planned correction (TASK-264). Criticality unchanged, for the human.

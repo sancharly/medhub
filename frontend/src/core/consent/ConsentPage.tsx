@@ -30,6 +30,9 @@ export function ConsentPage() {
     );
   }
 
+  // only the grants that give access are listed (PRB-118, SR-036 AC 7)
+  const active = data.filter((grant) => grant.active);
+
   return (
     <Box>
       <Typography variant="h5" gutterBottom>
@@ -38,10 +41,10 @@ export function ConsentPage() {
 
       <GrantConsentForm />
 
-      {data.length === 0 ? (
+      {active.length === 0 ? (
         <Typography color="text.secondary">No active consent grants.</Typography>
       ) : (
-        <ConsentList grants={data} />
+        <ConsentList grants={active} />
       )}
     </Box>
   );

@@ -2,8 +2,8 @@
 id: "PRB-112"
 type: problem-report
 title: "The Account Management page lists only the first 20 accounts, in no defined order"
-status: open
-version: "1.1"
+status: investigating
+version: "1.2"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-14"
@@ -46,7 +46,10 @@ Account management is not a clinical function and no stored data is wrong. It is
 
 Not fixed here: TASK-111 writes tests only. No spec asserts this defect: the TASK-111 specs avoid it by keeping the stack at 20 accounts or fewer (a world of five accounts, three per browser, and a reset of the stack between full runs, noted in `playwright.config.ts`). Once the page lists every account, that limit and the reset can go.
 
+Planned resolution: Corrected by TASK-266 in CR-012 (plan row 10d, D-14).
+
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
+- 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10d): `open` to `investigating`; Resolution names the planned correction (TASK-266). Criticality unchanged, for the human.

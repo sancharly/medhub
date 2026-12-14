@@ -69,7 +69,18 @@ def grant_consent(
     )
 
 
-@router.delete("/consents/{grant_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/consents/{grant_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        409: {
+            "description": (
+                "The grant is no longer active (problem type consent-grant-not-active); "
+                "nothing was changed."
+            )
+        }
+    },
+)
 def revoke_consent(
     grant_id: uuid.UUID,
     actor: Account = Depends(get_current_user),
@@ -93,7 +104,7 @@ def list_my_consents(
     svc: ConsentService = Depends(_get_consent_service),
     authz: AuthorizationService = Depends(_get_authz_service),
 ) -> list[ConsentGrantResponse]:
-    """Return unified list of all consent grants for the calling patient (SR-036.7)."""
+    """Return the calling patient's active consent grants, the ones that give access (SR-036.7)."""
     _patient_only(authz, actor, "consent:list", "Only patients may list their consent grants.")
     grants = svc.list_grants(actor.id)
     return [

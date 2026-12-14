@@ -2376,6 +2376,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "409": {
+            "description": "The grant is no longer active (problem type consent-grant-not-active); nothing was changed."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -2430,7 +2433,7 @@
           "consents"
         ],
         "summary": "List My Consents",
-        "description": "Return unified list of all consent grants for the calling patient (SR-036.7).",
+        "description": "Return the calling patient's active consent grants, the ones that give access (SR-036.7).",
         "operationId": "list_my_consents_api_v1_me_consents_get",
         "responses": {
           "200": {

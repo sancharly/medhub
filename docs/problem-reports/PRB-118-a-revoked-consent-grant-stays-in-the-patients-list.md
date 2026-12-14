@@ -2,8 +2,8 @@
 id: "PRB-118"
 type: problem-report
 title: "A revoked consent grant stays in the patient's list as if it were active"
-status: open
-version: "1.1"
+status: resolved
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-14"
@@ -42,9 +42,12 @@ Safety-relevant through RISK-001 (clinical data disclosed without consent) and S
 
 ## Resolution
 
-The TASK-111 spec that states the correct behaviour (`appointments.pw.ts: the revoked grant is not listed as active`) carries `test.fail` naming this PRB; it is expected to fail until the fix, and the annotation is removed with it. The duplicate-row case (the 204 on an already revoked grant while the doctor keeps access) is not covered by a spec.
+Corrected by TASK-263 in CR-012 (plan row 10a, D-14); approved by QA on 2026-12-14 (round 2). `GET /me/consents` lists only the active grants (revoked ones stay in the database and the audit log); `DELETE /consents/{id}` of a grant that is no longer active answers 409 `consent-grant-not-active` and changes nothing; a second MANUAL grant for a doctor who already has an active one returns the existing grant (partial unique index `uq_consent_grant_active_manual`, migration 0015, which first deactivates the surplus active MANUAL rows of a pair already stored and keeps the oldest). The Consent page lists only active grants and, on a 409, shows the problem detail and refetches. The reproduction (grant, revoke, grant, DELETE of the revoked row) was committed failing first (204 and two rows listed) and passes; the `test.fail` of the TASK-111 spec is removed and the spec passes on Chromium, Firefox and WebKit, with a new spec for grant, revoke, grant and for a repeated grant (one row). Evidence: TS-002 TC-002.12.
 
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
+- 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10a): `open` to `investigating`; Resolution names the planned correction (TASK-263). Criticality unchanged, for the human.
+- 1.3 (2026-12-14) — TASK-263 implemented: Resolution filled with the fix and its evidence. Status stays `investigating` until QA approves the task; criticality unchanged, for the human.
+- 1.4 (2026-12-14) — QA approved TASK-263. The reproduction fails on HEAD 757941f (4 of 5) and passes with the fix. Every mutant is caught. The PRB-118 specs pass on Chromium, Firefox and WebKit. Status: `investigating` to `resolved` (CR-012 `resolves` it). Criticality unchanged, for the human; the human closes the PRB in MedTrace.

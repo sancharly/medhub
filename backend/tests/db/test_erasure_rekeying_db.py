@@ -146,7 +146,7 @@ def test_upgrade_and_downgrade_0014_on_a_populated_table(migrated_url: str, cfg:
 
         command.upgrade(cfg, "head")
         with engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0015"
         with engine.begin() as conn:  # the database is shared with the tests that follow
             conn.execute(text("DELETE FROM pending_object_deletion"))
     finally:

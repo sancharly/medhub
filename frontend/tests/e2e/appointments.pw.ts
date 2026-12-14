@@ -142,14 +142,12 @@ test("the patient revokes the consent behind the confirmation and the doctor is 
   await expectNoPageErrors(seen);
 });
 
-// PRB-118: after a revocation the API still lists the grant (active: false) and the page shows it like an active
-// one, with its Revoke button, under a heading that says there are none. Expected to fail until PRB-118 is
-// corrected, then `test.fail` goes.
+// PRB-118: after a revocation the page lists no grant that is not active, and says so when none is left.
 test("a revoked consent is no longer listed as a grant (PRB-118)", async ({ page }) => {
-  test.fail(true, "PRB-118: the Consent page lists a revoked grant as if it were active");
   await signInThroughPage(page, patient);
   await goTo(page, "Consent");
   await expect(page.getByText("No active consent grants.")).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("button", { name: "Revoke" })).toHaveCount(0);
 });
 
 test("the patient grants the doctor access by name and the doctor is let in again", async ({
@@ -169,6 +167,58 @@ test("the patient grants the doctor access by name and the doctor is let in agai
   await signInThroughPage(doctorPage, kept.doctor);
   await doctorPage.goto(entriesUrl());
   await expect(doctorPage.getByRole("heading", { name: "Clinical Entries" })).toBeVisible();
+  await signOut(doctorPage);
+  await context.close();
+  await expectNoPageErrors(seen);
+});
+
+// PRB-118: grant, revoke, grant leaves one row, which is the one that gives access; granting the same doctor
+// again adds none, and revoking the listed row is what ends the doctor's access (SR-008 AC 4, SR-036 AC 7).
+test("grant, revoke and grant again list one row, and one revoke ends the access (PRB-118)", async ({
+  page,
+  browser,
+}) => {
+  const seen = await watch(page);
+  const doctorRow = page.getByText(`Doctor: ${kept.doctor.id}`);
+  const dialog = page.getByRole("dialog", { name: "Revoke consent" });
+  await signInThroughPage(page, patient);
+  await goTo(page, "Consent");
+  await expect(doctorRow).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Revoke" }).click();
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("No active consent grants.")).toBeVisible();
+
+  const grant = async () => {
+    await page.getByLabel("Doctor ID").fill(kept.doctor.id);
+    const granted = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith("/consents")
+    );
+    await page.getByRole("button", { name: "Grant" }).click();
+    expect((await granted).status()).toBe(201);
+  };
+  await grant();
+  await expect(doctorRow).toHaveCount(1);
+  await grant();
+  await expect(doctorRow).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Revoke" })).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Revoke" }).click();
+  const revoked = page.waitForResponse(
+    (r) => r.request().method() === "DELETE" && r.url().includes("/consents/")
+  );
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  expect((await revoked).status()).toBe(204);
+  await expect(page.getByText("No active consent grants.")).toBeVisible();
+  await signOut(page);
+
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, baseURL: BASE_URL });
+  const doctorPage = await context.newPage();
+  await signInThroughPage(doctorPage, kept.doctor);
+  await doctorPage.goto(entriesUrl());
+  await expect(
+    doctorPage.getByText("Access denied. You do not have permission to view these records.")
+  ).toBeVisible();
   await signOut(doctorPage);
   await context.close();
   await expectNoPageErrors(seen);

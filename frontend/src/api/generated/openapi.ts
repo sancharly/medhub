@@ -504,7 +504,7 @@ export interface paths {
         };
         /**
          * List My Consents
-         * @description Return unified list of all consent grants for the calling patient (SR-036.7).
+         * @description Return the calling patient's active consent grants, the ones that give access (SR-036.7).
          */
         get: operations["list_my_consents_api_v1_me_consents_get"];
         put?: never;
@@ -2790,6 +2790,13 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+            /** @description The grant is no longer active (problem type consent-grant-not-active); nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

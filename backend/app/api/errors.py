@@ -109,6 +109,21 @@ class ConflictError(ProblemError):
         super().__init__(detail)
 
 
+class ConsentGrantNotActiveProblem(ProblemError):
+    """The consent grant to revoke is no longer active (PRB-118). Nothing was changed."""
+
+    status = 409
+    title = "Conflict"
+    type_slug = "consent-grant-not-active"
+
+    def __init__(
+        self,
+        detail: str = "This consent grant is no longer active, so it was not revoked again. "
+        "Reload the list to see who has access. Nothing was changed.",
+    ) -> None:
+        super().__init__(detail)
+
+
 class LastActiveSystemAdministratorProblem(ProblemError):
     """The change would leave the installation with no active system administrator (SR-034 AC 9).
 

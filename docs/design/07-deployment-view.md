@@ -65,7 +65,7 @@ Decision: [ADR-0022](adr/0022-blocking-io-off-the-event-loop-with-matched-pools.
 - **Request body:** the reverse proxy sets `client_max_body_size 151m` on `/api/` (`infra/reverse-proxy/nginx.conf`): the 150 MiB attachment maximum plus the multipart framing. Its own 413 is mapped to the API's 400 `validation-error`. `ATTACHMENT_MAX_BYTES` must not be raised above 150 MiB without raising this value (`infra/tests/test_proxy_body_limit.py`). The API refuses over-limit bodies itself as well (section 6.13).
 - **Upload scratch space:** Starlette spools a file part above 1 MiB to a temporary file in the API container, so concurrent large uploads need free disk there (section 11).
 
-## Migrations 0011 and 0012: lock windows (SR-026 AC 6)
+## Migrations 0011, 0012 and 0015: lock windows (SR-026 AC 6)
 
 Both create plain btree indexes with `CREATE INDEX`, not `CONCURRENTLY`. Each statement takes a `SHARE` lock on its table: writes (insert, update, delete) wait while the index builds, reads continue. The build is fast at the current data size, and a single host with a maintenance window accepts the pause; run them on an existing database only with the operator's go-ahead. `db-migrate` applies them like any migration (`infra/DEPLOY.md`, section 6).
 
@@ -79,6 +79,15 @@ Both create plain btree indexes with `CREATE INDEX`, not `CONCURRENTLY`. Each st
 | 0012 | `ix_consent_grant_doctor_id_active` | `consent_grant` (`doctor_id`, `active`) | yes |
 
 So 0011 locks four tables (one at a time) and 0012 locks `attachment` and `consent_grant`; together the window covers `appointment`, `consent_grant`, `clinical_entry` and `attachment`. Each migration's `downgrade` drops its indexes.
+
+Migration 0015 (SR-008, SR-036 AC 7, PRB-118) adds the partial unique index `uq_consent_grant_active_manual` on `consent_grant` (`patient_id`, `doctor_id`) where `active` and the source is MANUAL. It first takes `LOCK TABLE consent_grant IN SHARE MODE`, held until `db-migrate`'s single transaction commits, so writes to `consent_grant` wait for the whole migration and no duplicate can enter before the index exists. Unlike 0011 and 0012 it changes data: for each pair with several active MANUAL grants it keeps the oldest and sets the others inactive with `revoked_at` = now. Access is unchanged (one grant stays active), nothing is deleted, and no audit row is written because no person acted. The downgrade drops the index and does not reactivate the rows. Before upgrading, the operator counts the affected pairs and keeps the result with the deployment record:
+
+```sql
+SELECT count(*) AS pairs, coalesce(sum(n - 1), 0) AS rows_to_deactivate
+FROM (SELECT patient_id, doctor_id, count(*) AS n FROM consent_grant
+      WHERE active AND source_type = 'MANUAL'
+      GROUP BY patient_id, doctor_id HAVING count(*) > 1) AS duplicates;
+```
 
 ## Operational notes
 

@@ -224,4 +224,70 @@ describe("ConsentPage", () => {
       expect(screen.getByText(/not found/i)).toBeInTheDocument();
     });
   });
+
+  it("PRB-118 / SR-036.7: a grant that is not active is not listed, and an empty list says so", async () => {
+    server.use(
+      http.get(`${BASE}/me/consents`, () =>
+        HttpResponse.json([{ ...manualGrant, active: false }, appointmentGrant])
+      )
+    );
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText(/doc-2/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/doc-1/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /revoke/i })).toHaveLength(1);
+  });
+
+  it("PRB-118: a list with only revoked grants shows the empty message", async () => {
+    server.use(
+      http.get(`${BASE}/me/consents`, () => HttpResponse.json([{ ...manualGrant, active: false }]))
+    );
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText("No active consent grants.")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /revoke/i })).not.toBeInTheDocument();
+  });
+
+  it("PRB-118 / SR-027.3: 409 on revoke shows the problem detail and refetches the list", async () => {
+    let lists = 0;
+    server.use(
+      http.get(`${BASE}/me/consents`, () => {
+        lists++;
+        return HttpResponse.json(lists === 1 ? [manualGrant] : []);
+      }),
+      http.delete(`${BASE}/consents/g1`, () =>
+        HttpResponse.json(
+          {
+            type: "/errors/consent-grant-not-active",
+            title: "Conflict",
+            status: 409,
+            detail: "This consent grant is no longer active. Nothing was changed.",
+          },
+          { status: 409, headers: { "Content-Type": "application/problem+json" } }
+        )
+      )
+    );
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /revoke/i })).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByRole("button", { name: /revoke/i }));
+    await userEvent.click(screen.getByRole("button", { name: /confirm/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/no longer active/i)).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByText("No active consent grants.")).toBeInTheDocument();
+    });
+    expect(lists).toBe(2);
+  });
 });

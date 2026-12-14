@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index
+from sqlalchemy import DateTime, ForeignKey, Index, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +22,13 @@ class ConsentGrant(UUIDMixin, TimestampMixin, Base):
         Index("ix_consent_grant_patient_doctor_active", "patient_id", "doctor_id", "active"),
         Index("ix_consent_grant_appointment_id", "appointment_id"),
         Index("ix_consent_grant_doctor_id_active", "doctor_id", "active"),
+        Index(
+            "uq_consent_grant_active_manual",
+            "patient_id",
+            "doctor_id",
+            unique=True,
+            postgresql_where=text("active AND source_type = 'MANUAL'"),
+        ),
     )
 
     patient_id: Mapped[uuid.UUID] = mapped_column(

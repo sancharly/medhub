@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Button from "@mui/material/Button";
 import { apiClient } from "../../api";
+import { ApiError } from "../../api/client";
 import { useConfirm } from "../confirm/useConfirm";
 import { useErrorToast } from "../error/useErrorToast";
 import { queryKeys } from "../../api/queryKeys";
@@ -20,7 +21,9 @@ export function RevokeAction({ grantId }: RevokeActionProps) {
       queryClient.invalidateQueries({ queryKey: queryKeys.myConsents });
     },
     onError: (err) => {
-      errorToast(err as Error);
+      errorToast(err instanceof ApiError ? err.problem : (err as Error));
+      // a stale page (409: the grant is no longer active): show what is true now (PRB-118)
+      queryClient.invalidateQueries({ queryKey: queryKeys.myConsents });
     },
   });
 

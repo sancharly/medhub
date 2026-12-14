@@ -2,14 +2,11 @@
 id: ADD-007
 type: architecture-doc
 title: Authorization & Consent (SI-AUTHZ)
-status: approved
-version: "1.2"
+status: in_review
+version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-10"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-10"
-approval_note: approved by the human in chat at the close of CR-004
+updated: "2026-12-14"
 links:
   - target: SR-004
     relation: implements
@@ -71,7 +68,7 @@ Deny-by-default decisions; per-source consent grants; module access guard
     `consent:grant`/`consent:revoke`/`consent:list` (PATIENT) and `patient_roster:list` (DOCTOR)
     that routers compared themselves (PRB-027).
   A refusal that the contract answers with 404 (SR-011 AC 4) is still audited as `AUTHZ_DENIED`.
-- `U-AUTHZ-Consent` — `ConsentGrant` create/revoke, per-source union evaluation (SR-008, SR-036).
+- `U-AUTHZ-Consent` — `ConsentGrant` create/revoke, per-source union evaluation (SR-008, SR-036). `GET /me/consents` lists the active grants only; a revoke by id of a grant that is no longer active is refused with 409 `consent-grant-not-active` and changes nothing; a second MANUAL grant for the same doctor returns the active one (partial unique index `uq_consent_grant_active_manual`, migration 0015); appointment grants are per appointment (CR-012, PRB-118, TASK-263).
 - `U-AUTHZ-AdminProjection` — non-clinical field projection for admin personnel (SR-009);
   `requires_admin_projection(actor)` is what the account routers ask.
 - `U-AUTHZ-ModuleGuard` — module-enabled-for-group check (SR-015); an input to
@@ -114,3 +111,4 @@ Participates in RISK-001, RISK-004 (see `docs/risks/`); the control measures are
 
 - 1.1 (2026-10-31) — CR-004 Plan stage (Software Architect role): unit changes for the planned design added (marked "CR-004"), links added. Content change, so the approval record is cleared and the record returns to review. The implementing tasks confirm the unit text when they land.
 - 1.2 (2026-11-08) — TASK-201 (CR-004): unit text replaced with the unit as built. `U-AUTHZ-ApptVisibility` removed; the new actions (account create/deactivate/reactivate/delete, activation resend, unlock, module list, consent grant/revoke/list, patient roster list) and the decision basis listed; the static test's limits stated. Arc42 sections 05 and 08 updated. Content change, so the 1.1 approval record is cleared and the record returns to review.
+- 1.3 (2026-12-14) — TASK-263 (CR-012 plan row 10a, PRB-118): one line on the list and revoke rules of `U-AUTHZ-Consent`. Content change on an approved record: approval record cleared, `in_review`.

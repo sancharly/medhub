@@ -489,7 +489,7 @@ A new setting for a service must be added to that service's `environment:` in
 SMTP credential (only the worker sends mail), and the beat container gets the secret settings only
 because the start-up rule checks them all.
 
-### Migrations 0011 and 0012: index builds block writes
+### Migrations 0011, 0012 and 0015: index builds block writes
 
 Migration 0011 (authorization lookup indexes) and migration 0012 (the two remaining lookups) create
 plain btree indexes with `CREATE INDEX`, **not** `CREATE INDEX CONCURRENTLY`. Each statement takes a
@@ -511,6 +511,25 @@ accept that requests wait).
 So 0011 locks four tables one after another and 0012 locks `attachment` and `consent_grant`. A new
 database (empty tables) is not affected. `alembic downgrade` of either drops its indexes (a drop takes
 an exclusive lock for an instant). Run `db-migrate` as in section 6, with both flags.
+
+Migration 0015 (one active manual consent grant per patient and doctor, PRB-118) differs in two ways.
+It takes `LOCK TABLE consent_grant IN SHARE MODE` first and holds that lock until `db-migrate`'s
+transaction commits (the upgrade runs in one transaction): writes to `consent_grant` wait for the
+whole migration, reads continue, and no duplicate can slip in before the unique index is built (apply
+it with `db-migrate` before `backend` starts, as section 6 does). And it **changes data**: for every
+(patient, doctor) pair with more than one active MANUAL grant it keeps the oldest (`created_at`, then
+`id`) and sets the others inactive with `revoked_at` = now. The doctor's access does not change, because
+one active grant stays; nothing is deleted. **No audit row is written**, because no person revoked
+anything and the audit log records actions of people. `alembic downgrade` drops the index only; the
+deactivated rows stay deactivated. Before upgrading, run this on the existing database and keep the
+result with the deployment record (a zero means 0015 changes no data):
+
+```sql
+SELECT count(*) AS pairs, coalesce(sum(n - 1), 0) AS rows_to_deactivate
+FROM (SELECT patient_id, doctor_id, count(*) AS n FROM consent_grant
+      WHERE active AND source_type = 'MANUAL'
+      GROUP BY patient_id, doctor_id HAVING count(*) > 1) AS duplicates;
+```
 
 ### Upgrading an installation that connects as the owner
 

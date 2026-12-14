@@ -11,8 +11,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 
 from app.db.models.account import UserType
+from app.db.models.consent import ConsentGrant
 from tests.integration.conftest import Api, Stack
 
 SCHEDULED = (datetime.now(UTC) + timedelta(days=3)).isoformat()
@@ -146,8 +148,9 @@ def test_case_a_declining_returns_the_doctor_to_no_access(world: World) -> None:
     assert world.doctor_reads() == 403
     assert not world.in_roster()
     assert world.active_sources() == []
-    # the row stays, inactive, in the patient's view (SR-036 AC 7)
-    assert [g["active"] for g in world.grants()] == [False]
+    # the patient's view lists what gives access: the revoked row is gone from it (SR-036 AC 7,
+    # PRB-118), and stays in the database and the audit log
+    assert world.grants() == []
 
 
 def test_case_b_declining_keeps_the_access_another_source_gave(world: World) -> None:
@@ -264,7 +267,11 @@ def test_each_grant_and_revocation_is_audited(world: World) -> None:
     assert "APPOINTMENT_CONFIRM" in added and "APPOINTMENT_DECLINE" in added
 
     # who acted and on what: the patient, on the appointment and on the grant it made
-    grant_id = next(g["id"] for g in world.grants() if g["appointmentId"] == appointment)
+    # (the declined grant is no longer listed, so it is read from the table)
+    with world.stack.db() as db:
+        grant_id = str(
+            db.scalar(select(ConsentGrant.id).where(ConsentGrant.appointment_id == appointment))
+        )
     patient_id = world.patient_account.id
     for action, target_type, target_id in (
         ("APPOINTMENT_CONFIRM", "appointment", appointment),
