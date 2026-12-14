@@ -9,7 +9,9 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
+import Alert from "@mui/material/Alert";
 import { apiClient } from "../../../api";
+import { ApiError } from "../../../api/client";
 import { queryKeys } from "../../../api/queryKeys";
 import type { GroupMember } from "../../../api/generated/types";
 
@@ -18,8 +20,12 @@ interface GroupMembersProps {
   members: GroupMember[];
 }
 
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NOT_AN_ADDRESS_OR_ID = "Enter the account's e-mail address or its account id.";
+
 export function GroupMembers({ groupId, members }: GroupMembersProps) {
   const [accountId, setAccountId] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const removeMutation = useMutation({
@@ -31,7 +37,11 @@ export function GroupMembers({ groupId, members }: GroupMembersProps) {
   });
 
   const addMutation = useMutation({
-    mutationFn: (id: string) => apiClient.addGroupMember(groupId, id),
+    mutationFn: (value: string) =>
+      apiClient.addGroupMember(
+        groupId,
+        value.includes("@") ? { email: value } : { accountId: value }
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["groups"] });
       queryClient.invalidateQueries({ queryKey: queryKeys.myModules });
@@ -41,7 +51,14 @@ export function GroupMembers({ groupId, members }: GroupMembersProps) {
 
   function handleAddSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (accountId.trim()) addMutation.mutate(accountId.trim());
+    const value = accountId.trim();
+    if (!value) return;
+    if (!value.includes("@") && !UUID_SHAPE.test(value)) {
+      setInputError(NOT_AN_ADDRESS_OR_ID);
+      return;
+    }
+    setInputError(null);
+    addMutation.mutate(value);
   }
 
   return (
@@ -85,7 +102,10 @@ export function GroupMembers({ groupId, members }: GroupMembersProps) {
           id={`add-member-${groupId}`}
           size="small"
           value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
+          onChange={(e) => {
+            setAccountId(e.target.value);
+            setInputError(null);
+          }}
         />
         <Button
           type="submit"
@@ -96,6 +116,18 @@ export function GroupMembers({ groupId, members }: GroupMembersProps) {
           Add member
         </Button>
       </Box>
+      {inputError && (
+        <Alert severity="error" sx={{ mt: 1, py: 0 }}>
+          {inputError}
+        </Alert>
+      )}
+      {!inputError && addMutation.isError && (
+        <Alert severity="error" sx={{ mt: 1, py: 0 }}>
+          {addMutation.error instanceof ApiError && addMutation.error.problem.detail
+            ? addMutation.error.problem.detail
+            : "The member could not be added."}
+        </Alert>
+      )}
     </Box>
   );
 }

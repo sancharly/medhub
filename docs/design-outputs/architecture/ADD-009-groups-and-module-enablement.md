@@ -2,15 +2,11 @@
 id: ADD-009
 type: architecture-doc
 title: Groups & Module Enablement (SI-GROUPS)
-status: approved
-version: "1.2"
+status: in_review
+version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-16"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-16"
-approved_digest: 0b7494a756ce26a0a995e0a78626d9598ae5ebeca76b025832943bf9eaba7921
-approval_note: self-approved
+updated: "2026-12-14"
 links:
   - target: SR-014
     relation: implements
@@ -35,7 +31,11 @@ Group CRUD, auto/manual membership, per-group module enablement
 ## Software units (IEC 62304 §5.4.1)
 
 - `U-GRP-Crud` — group create/list (SR-014).
-- `U-GRP-Membership` — auto-by-type + manual add/remove (SR-014.2/3). **CR-006 (TASK-220, implemented):**
+- `U-GRP-Membership` — auto-by-type + manual add/remove (SR-014.2/3). **TASK-270 (PRB-114):** the add
+  request (`AddMemberRequest`) takes exactly one of `accountId` (UUID) or `email`; both or neither is 422.
+  The service resolves the address with `AccountRepository.get_by_email` after the login normalisation
+  (trim, lower case), then applies the rules of an id; an unknown id or address is 404
+  `account-not-found`. The audit row names `group_id:account_id`, never the address (SR-023). **CR-006 (TASK-220, implemented):**
   `groups_of` reads a user's groups with one joined query, a constant number of queries for any number
   of memberships (SR-026 AC 6); its result set is fixed by a characterisation test written before the
   rewrite (RISK-004).
@@ -73,3 +73,4 @@ Participates in RISK-004 (see `docs/risks/`); the control measures are carried b
 
 - 1.1 (2026-11-13) — CR-006 Plan stage (Software Architect role): constant-query `groups_of` (SR-026 AC 6) marked "CR-006 (planned)"; `implements` SR-026 added. Content change, so the 1.0 approval record is cleared and the record returns to review.
 - 1.2 (2026-11-15) — TASK-225 (QA round 1, MEDIUM 3): the "CR-006 (planned; TASK-220)" marker of `U-GRP-Membership` is removed; `groups_of` is implemented as described (one joined query, `GroupRepository.groups_for_account`). Wording only. Content change on an approved record, so the 1.1 approval record is cleared and the record returns to review.
+- 1.3 (2026-12-14) — TASK-270 (CR-012 plan row 10h, PRB-114): request shape of the add-member call described in `U-GRP-Membership` (account id or e-mail address; 404 and 422 cases). Content change on an approved record: approval cleared, `in_review`.

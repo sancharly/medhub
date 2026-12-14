@@ -646,13 +646,15 @@ export interface components {
             /** Accountid */
             accountId?: string | null;
         };
-        /** AddMemberRequest */
+        /**
+         * AddMemberRequest
+         * @description Exactly one of ``accountId`` or ``email``; the service refuses both or neither (422).
+         */
         AddMemberRequest: {
-            /**
-             * Accountid
-             * Format: uuid
-             */
-            accountId: string;
+            /** Accountid */
+            accountId?: string | null;
+            /** Email */
+            email?: string | null;
         };
         /** AnonymizedRetrieveRequest */
         AnonymizedRetrieveRequest: {
@@ -2047,6 +2049,13 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+            /** @description The group, or the account named by accountId or email, does not exist (problem type account-not-found for the account); nothing was changed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

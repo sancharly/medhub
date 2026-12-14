@@ -6,7 +6,13 @@ import uuid
 
 from sqlalchemy.exc import IntegrityError
 
-from app.api.errors import ConflictError, NotFoundError, ValidationProblem
+from app.api.errors import (
+    AccountNotFoundError,
+    ConflictError,
+    NotFoundError,
+    UnprocessableError,
+    ValidationProblem,
+)
 from app.audit.actions import AuditAction
 from app.audit.service import AuditService
 from app.authz.service import AuthorizationService, Resource
@@ -75,8 +81,18 @@ class GroupService:
 
     # --- TASK-041: Membership management ---
 
-    def add_member(self, actor: Account, group_id: uuid.UUID, account_id: uuid.UUID) -> None:
-        """Add a MANUAL membership. SYSADMIN only. Idempotent."""
+    def add_member(
+        self,
+        actor: Account,
+        group_id: uuid.UUID,
+        account_id: uuid.UUID | None = None,
+        email: str | None = None,
+    ) -> None:
+        """Add a MANUAL membership by account id or by e-mail address. SYSADMIN only. Idempotent.
+
+        Exactly one of ``account_id`` and ``email`` is given (422 otherwise). The address is
+        normalised as at login; the audit row names the account id only (SR-023).
+        """
         self._authz_svc.authorize(
             actor,
             "groups:manage_members",
@@ -87,9 +103,18 @@ class GroupService:
         if group is None:
             raise NotFoundError(f"Group {group_id} not found.")
 
-        account = self._account_repo.get_by_id(account_id)
-        if account is None:
-            raise NotFoundError(f"Account {account_id} not found.")
+        if (account_id is None) == (email is None):
+            raise UnprocessableError("Give an account id or an e-mail address, but not both.")
+
+        if account_id is not None:
+            account = self._account_repo.get_by_id(account_id)
+            if account is None:
+                raise AccountNotFoundError(f"Account {account_id} not found.")
+        else:
+            account = self._account_repo.get_by_email((email or "").strip().lower())
+            if account is None:
+                raise AccountNotFoundError("No account has this e-mail address.")
+            account_id = account.id
 
         # Check for existing MANUAL membership (idempotent)
         existing = self._group_repo.get_membership(group_id, account_id)

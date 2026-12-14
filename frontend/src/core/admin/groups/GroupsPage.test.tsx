@@ -21,6 +21,8 @@ const groupWithMembers = {
   enabledModules: [],
 };
 
+const A3_ID = "3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b";
+
 const installedModules = {
   items: [
     { moduleKey: "dicom-viewer", name: "DICOM Viewer", version: "1.0", requiredPermissions: [] },
@@ -154,16 +156,115 @@ describe("GroupsPage", () => {
       expect(screen.getByText(/Bob Manual/)).toBeInTheDocument();
     });
 
-    await userEvent.type(screen.getByLabelText(/account id or email/i), "a3");
+    await userEvent.type(screen.getByLabelText(/account id or email/i), A3_ID);
     await userEvent.click(screen.getByRole("button", { name: /add member/i }));
 
     await waitFor(() => {
-      expect(addSpy).toHaveBeenCalledWith({ accountId: "a3" });
+      expect(addSpy).toHaveBeenCalledWith({ accountId: A3_ID });
     });
 
     await waitFor(() => {
       expect(screen.getByText(/Carol New/)).toBeInTheDocument();
     });
+  });
+
+  it("SR-014.3 (PRB-114): an e-mail address typed in the member field is sent as email, not as accountId", async () => {
+    const addSpy = vi.fn();
+    server.use(
+      http.get(`${BASE}/groups`, () => HttpResponse.json([groupWithMembers])),
+      http.get(`${BASE}/modules`, () => HttpResponse.json(installedModules)),
+      http.post(`${BASE}/groups/grp-1/members`, async ({ request }) => {
+        addSpy(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/Bob Manual/)).toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText(/account id or email/i), "carol@example.com");
+    await userEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+    await waitFor(() => expect(addSpy).toHaveBeenCalledWith({ email: "carol@example.com" }));
+  });
+
+  it("SR-027.3 (PRB-114): a refused addition shows the server's reason and keeps the typed value", async () => {
+    server.use(
+      http.get(`${BASE}/groups`, () => HttpResponse.json([groupWithMembers])),
+      http.get(`${BASE}/modules`, () => HttpResponse.json(installedModules)),
+      http.post(`${BASE}/groups/grp-1/members`, () =>
+        HttpResponse.json(
+          {
+            type: "https://medhub.example/errors/account-not-found",
+            title: "Not Found",
+            status: 404,
+            detail: "No account has this e-mail address.",
+            instance: "/api/v1/groups/grp-1/members",
+            errors: [],
+          },
+          { status: 404, headers: { "Content-Type": "application/problem+json" } }
+        )
+      )
+    );
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/Bob Manual/)).toBeInTheDocument());
+
+    const field = screen.getByLabelText(/account id or email/i);
+    await userEvent.type(field, "nobody@example.com");
+    await userEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+    expect(await screen.findByText("No account has this e-mail address.")).toBeInTheDocument();
+    expect(field).toHaveValue("nobody@example.com");
+  });
+
+  it.each(["Carol Doctor", "carol.example.com", "carol＠example.com"])(
+    "SR-027.3 (PRB-114): %s is neither an e-mail address nor an account id; nothing is sent and the page says so",
+    async (typed) => {
+      const addSpy = vi.fn();
+      server.use(
+        http.get(`${BASE}/groups`, () => HttpResponse.json([groupWithMembers])),
+        http.get(`${BASE}/modules`, () => HttpResponse.json(installedModules)),
+        http.post(`${BASE}/groups/grp-1/members`, () => {
+          addSpy();
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText(/Bob Manual/)).toBeInTheDocument());
+
+      const field = screen.getByLabelText(/account id or email/i);
+      await userEvent.type(field, typed);
+      await userEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+      expect(
+        await screen.findByText("Enter the account's e-mail address or its account id.")
+      ).toBeInTheDocument();
+      expect(addSpy).not.toHaveBeenCalled();
+      expect(field).toHaveValue(typed);
+    }
+  );
+
+  it("SR-014.3: an account id (UUID) typed in the member field is sent as accountId", async () => {
+    const addSpy = vi.fn();
+    server.use(
+      http.get(`${BASE}/groups`, () => HttpResponse.json([groupWithMembers])),
+      http.get(`${BASE}/modules`, () => HttpResponse.json(installedModules)),
+      http.post(`${BASE}/groups/grp-1/members`, async ({ request }) => {
+        addSpy(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/Bob Manual/)).toBeInTheDocument());
+
+    const id = A3_ID;
+    await userEvent.type(screen.getByLabelText(/account id or email/i), id);
+    await userEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+    await waitFor(() => expect(addSpy).toHaveBeenCalledWith({ accountId: id }));
   });
 
   it("SR-014.2/3: AUTO members stay read-only (no remove control) while manual members have one", async () => {

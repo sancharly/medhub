@@ -1288,6 +1288,9 @@
           "204": {
             "description": "Successful Response"
           },
+          "404": {
+            "description": "The group, or the account named by accountId or email, does not exist (problem type account-not-found for the account); nothing was changed."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -2740,16 +2743,32 @@
       "AddMemberRequest": {
         "properties": {
           "accountId": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Accountid"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           }
         },
         "type": "object",
-        "required": [
-          "accountId"
-        ],
-        "title": "AddMemberRequest"
+        "title": "AddMemberRequest",
+        "description": "Exactly one of ``accountId`` or ``email``; the service refuses both or neither (422)."
       },
       "AnonymizedRetrieveRequest": {
         "properties": {

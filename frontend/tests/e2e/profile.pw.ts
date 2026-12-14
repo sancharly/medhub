@@ -251,14 +251,10 @@ test.describe("a system administrator manages an account and a group on the page
   });
 });
 
-// PRB-114: the field is labelled "Account ID or email" but sends what is typed as the account id, so an address is
-// refused with 400 and the page shows no message. This test states the behaviour the label promises (and SR-027
-// AC 3 requires: a clear message); it is expected to fail until PRB-114 is corrected, then `test.fail` goes.
 test("a member can be added by e-mail address, as the field says (PRB-114)", async ({
   page,
   browserName,
 }) => {
-  test.fail(true, "PRB-114: the Groups page sends the typed e-mail address as an account id");
   await signInThroughPage(page, kept.sysadmin);
   await goTo(page, "Groups");
   const name = `UI group by e-mail ${browserName} ${Date.now().toString(36)}`;

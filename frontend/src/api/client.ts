@@ -18,6 +18,7 @@ import type {
   Group,
   InstalledModule,
   ActivationTokenStatus,
+  AddMemberRequest,
 } from "./generated/types";
 import type { ProblemError } from "./problem";
 
@@ -237,8 +238,8 @@ export class ApiClient {
     return this.request<Group>("POST", "/groups", data);
   }
 
-  addGroupMember(groupId: string, accountId: string): Promise<void> {
-    return this.request<void>("POST", `/groups/${groupId}/members`, { accountId });
+  addGroupMember(groupId: string, member: AddMemberRequest): Promise<void> {
+    return this.request<void>("POST", `/groups/${groupId}/members`, member);
   }
 
   removeGroupMember(groupId: string, accountId: string): Promise<void> {

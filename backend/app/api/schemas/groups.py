@@ -36,7 +36,10 @@ class GroupResponse(_CamelModel):
 
 
 class AddMemberRequest(_CamelModel):
-    account_id: uuid.UUID
+    """Exactly one of ``accountId`` or ``email``; the service refuses both or neither (422)."""
+
+    account_id: uuid.UUID | None = None
+    email: str | None = None
 
 
 class SetModuleEnabledRequest(_CamelModel):

@@ -97,6 +97,23 @@ class NotFoundError(ProblemError):
         super().__init__(detail)
 
 
+class AccountNotFoundError(NotFoundError):
+    """No account matches the id or e-mail address given (PRB-114)."""
+
+    type_slug = "account-not-found"
+
+
+class UnprocessableError(ProblemError):
+    """The request is well-formed but its fields do not fit together (PRB-114)."""
+
+    status = 422
+    title = "Unprocessable Entity"
+    type_slug = "unprocessable-entity"
+
+    def __init__(self, detail: str = "The request could not be processed.") -> None:
+        super().__init__(detail)
+
+
 class ConflictError(ProblemError):
     status = 409
     title = "Conflict"

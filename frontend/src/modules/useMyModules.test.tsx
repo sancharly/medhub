@@ -229,7 +229,10 @@ describe("useMyModules (SR-015 AC 5, RISK-004)", () => {
     expect(screen.queryByText(ENABLED)).not.toBeInTheDocument();
 
     state.modules = ["dicom-viewer"];
-    await user.type(screen.getByLabelText("Account ID or email"), "a9");
+    await user.type(
+      screen.getByLabelText("Account ID or email"),
+      "3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b"
+    );
     await user.click(screen.getByRole("button", { name: "Add member" }));
 
     expect(await screen.findByText(ENABLED)).toBeInTheDocument();

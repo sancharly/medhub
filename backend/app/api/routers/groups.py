@@ -97,14 +97,25 @@ def list_groups(
     return [_to_group_response(g, db) for g in groups]
 
 
-@router.post("/{group_id}/members", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{group_id}/members",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        404: {
+            "description": (
+                "The group, or the account named by accountId or email, does not exist "
+                "(problem type account-not-found for the account); nothing was changed."
+            )
+        },
+    },
+)
 def add_member(
     group_id: uuid.UUID,
     body: AddMemberRequest,
     actor: Account = Depends(get_current_user),
     svc: GroupService = Depends(_get_group_service),
 ) -> None:
-    svc.add_member(actor, group_id, body.account_id)
+    svc.add_member(actor, group_id, body.account_id, body.email)
 
 
 @router.delete("/{group_id}/members/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
