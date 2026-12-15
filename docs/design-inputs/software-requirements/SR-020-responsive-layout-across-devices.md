@@ -1,16 +1,20 @@
 ---
-id: "SR-020"
+id: SR-020
 type: software-requirement
-title: "Responsive layout across devices"
-status: in_review
+title: Responsive layout across devices
+status: approved
 version: "1.2"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: 7111fcd0edcb256051195d862702dfea098e1ff0ead9dc832c0cb6e9f7880e57
+approval_note: self-approved
 links:
-  - target: "RR-009"
+  - target: RR-009
     relation: satisfies
-  - target: "NFR-003"
+  - target: NFR-003
     relation: derives_from
 tags: []
 ---

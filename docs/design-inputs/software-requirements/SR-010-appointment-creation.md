@@ -1,16 +1,20 @@
 ---
-id: "SR-010"
+id: SR-010
 type: software-requirement
-title: "Appointment creation"
-status: in_review
+title: Appointment creation
+status: approved
 version: "1.1"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: c425ea00f9ef5ded9b76ebd218e35209c11d9f77aaf743d02c55b9adca6091ab
+approval_note: self-approved
 links:
-  - target: "UN-007"
+  - target: UN-007
     relation: derives_from
-  - target: "RISK-009"
+  - target: RISK-009
     relation: mitigates
 tags: []
 ---

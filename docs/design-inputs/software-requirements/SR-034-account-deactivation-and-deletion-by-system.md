@@ -2,11 +2,15 @@
 id: SR-034
 type: software-requirement
 title: Account deactivation and deletion by system administrator
-status: in_review
+status: approved
 version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: 53d89bd0334128166ce2594ea36c2e35f2698a53af8f7f2a94f58bdd24e04319
+approval_note: self-approved
 links:
   - target: RR-002
     relation: satisfies

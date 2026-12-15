@@ -1,20 +1,25 @@
 ---
-id: "SR-035"
+id: SR-035
 type: software-requirement
-title: "Patient notification and confirmation of scheduled appointments"
-status: in_review
+title: Patient notification and confirmation of scheduled appointments
+status: approved
 version: "1.3"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-07-07"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: bc379b14d096be5c6de99d9be25e6f72565b6e243b22124176c4d5c5bef4b940
+approval_note: self-approved
 links:
-  - target: "RISK-009"
+  - target: RISK-009
     relation: mitigates
-  - target: "UN-013"
+  - target: UN-013
     relation: derives_from
-  - target: "UN-007"
+  - target: UN-007
     relation: derives_from
-tags: ["control:design"]
+tags:
+  - control:design
 ---
 
 ## Summary
