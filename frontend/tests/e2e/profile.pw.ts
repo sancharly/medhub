@@ -5,13 +5,14 @@ import {
   expectForbidden,
   creds,
   expectNoPageErrors,
+  findAccountRow,
   goTo,
   navigationEntries,
   signInThroughPage,
   signOut,
   watch,
 } from "./helpers";
-import { Api, createActiveAccount, world, type Person, type World } from "./seed";
+import { Api, createAccount, createActiveAccount, world, type Person, type World } from "./seed";
 
 // TASK-111, SR-019 AC 1 (profile, role-specific data and modules), SR-027 AC 2, AC 3 and AC 5, SR-034: each
 // role signs in, lands on its own page, is offered only its own pages and sees its own profile; a call the
@@ -178,7 +179,7 @@ test.describe("a system administrator manages an account and a group on the page
     const seen = await watch(page);
     expect(await signInStatus()).toBe(200);
     await signInThroughPage(page, kept.sysadmin);
-    const row = page.getByRole("row", { name: new RegExp(member.email) });
+    const row = await findAccountRow(page, new RegExp(member.email));
     await expect(row).toContainText("ACTIVE");
     await row.getByRole("button", { name: "Deactivate" }).click();
     await expect(row).toContainText("DEACTIVATED");
@@ -190,7 +191,7 @@ test.describe("a system administrator manages an account and a group on the page
   test("reactivates the deactivated account on the page (PRB-115)", async ({ page }) => {
     const seen = await watch(page);
     await signInThroughPage(page, kept.sysadmin);
-    const row = page.getByRole("row", { name: new RegExp(member.email) });
+    const row = await findAccountRow(page, new RegExp(member.email));
     await expect(row.getByRole("cell", { name: "DEACTIVATED", exact: true })).toBeVisible();
     await row.getByRole("button", { name: "Reactivate" }).click({ timeout: 5000 });
     // the state cell itself, not a substring that DEACTIVATED also contains
@@ -205,7 +206,7 @@ test.describe("a system administrator manages an account and a group on the page
   test("opens the deletion confirmation with the focus on Cancel (PRB-116)", async ({ page }) => {
     test.fail(true, "PRB-116: the Delete Account dialog does not focus Cancel");
     await signInThroughPage(page, kept.sysadmin);
-    const row = page.getByRole("row", { name: new RegExp(member.email) });
+    const row = await findAccountRow(page, new RegExp(member.email));
     await row.getByRole("button", { name: "Delete" }).click();
     await expect(
       page.getByRole("dialog", { name: "Delete Account" }).getByRole("button", { name: "Cancel" })
@@ -224,7 +225,7 @@ test.describe("a system administrator manages an account and a group on the page
       if (request.method() === "DELETE") sent.push({ body: request.postData() });
     });
     await signInThroughPage(page, kept.sysadmin);
-    const row = page.getByRole("row", { name: new RegExp(member.email) });
+    const row = await findAccountRow(page, new RegExp(member.email));
     await row.getByRole("button", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog", { name: "Delete Account" });
     await expect(dialog).toContainText(member.email);
@@ -243,12 +244,54 @@ test.describe("a system administrator manages an account and a group on the page
       confirmAccountType: "PATIENT",
     });
     // The erased account is renamed, so its row is found by the account id in the new address.
-    await expect(page.getByRole("row", { name: new RegExp(`erased-${member.id}`) })).toContainText(
+    await expect(await findAccountRow(page, new RegExp(`erased-${member.id}`))).toContainText(
       "DELETED"
     );
     expect(await signInStatus()).toBe(401);
     await expectNoPageErrors(seen);
   });
+});
+
+// PRB-112 (corrected by TASK-266): the Account Management page lists every account, 20 to a page, by surname. The
+// test makes sure the stack holds more than 20 accounts, then makes one that sorts last, finds it on a later page
+// and deactivates it there; the page keeps showing that page.
+test("an account beyond the first 20 is found on a later page and deactivated there (PRB-112)", async ({
+  page,
+  browserName,
+}) => {
+  const seen = await watch(page);
+  const root = await Api.signedIn(BASE_URL, creds().sysadmin, creds().password);
+  let target: Person;
+  try {
+    const held = await root.json<{ total: number }>("GET", "/accounts?page_size=1");
+    for (let n = held.total; n < 21; n += 1)
+      await createAccount(root, "PATIENT", kept.tag, `${browserName}-filler${n}`);
+    // "Zzzz…" sorts after every other surname the specs make
+    target = await createActiveAccount(
+      BASE_URL,
+      root,
+      "PATIENT",
+      kept.tag,
+      `${browserName}-page2`,
+      `Zzzz${Date.now().toString(36)}`
+    );
+  } finally {
+    await root.dispose();
+  }
+
+  await signInThroughPage(page, kept.sysadmin);
+  await expect(page.getByRole("heading", { name: "Account Management" })).toBeVisible();
+  await expect(page.getByText(/^1–20 of \d+$/)).toBeVisible();
+  const onFirstPage = page.getByRole("row", { name: new RegExp(target.email) });
+  await expect(onFirstPage).toBeHidden();
+
+  const row = await findAccountRow(page, new RegExp(target.email));
+  await expect(page.getByText(/^1–20 of \d+$/)).toBeHidden();
+  await expect(row.getByRole("cell", { name: "ACTIVE", exact: true })).toBeVisible();
+  await row.getByRole("button", { name: "Deactivate" }).click();
+  await expect(row.getByRole("cell", { name: "DEACTIVATED", exact: true })).toBeVisible();
+  await expect(page.getByText(/^1–20 of \d+$/)).toBeHidden();
+  await expectNoPageErrors(seen);
 });
 
 test("a member can be added by e-mail address, as the field says (PRB-114)", async ({

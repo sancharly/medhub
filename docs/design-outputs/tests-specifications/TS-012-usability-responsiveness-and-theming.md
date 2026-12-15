@@ -3,10 +3,10 @@ id: TS-012
 type: test-specification
 title: Usability, responsiveness and theming verification
 status: approved
-version: "1.9"
+version: "1.10"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
 links:
   - target: SR-019
     relation: verifies
@@ -42,7 +42,7 @@ Unit and service tests run with no external services (jsdom; no browser matrix).
 PostgreSQL 16 container through testcontainers and therefore a working Docker daemon.
 Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 
-System level (TC-012.7, TASK-111): a started stack (a Compose project of the backend, workers, PostgreSQL, Redis, object store, the frontend image or its `dist/` and the TLS reverse proxy), with a mail sink (`frontend/tests/e2e/mail-sink.py`) as the SMTP server (`SMTP_USE_TLS=false`) so the specs read the activation link, a first system administrator made by `frontend/tests/e2e/bootstrap-admin.py` (the TASK-115 command, password generated per run, `creds.json` mode 0600), and the Playwright 1.65.1 engines Chromium, Firefox and WebKit (Playwright's own builds; Safari is TASK-256) run from Node 20 or later. The account list shows 20 accounts at most (PRB-112), so a full run needs a freshly reset stack.
+System level (TC-012.7, TASK-111): a started stack (a Compose project of the backend, workers, PostgreSQL, Redis, object store, the frontend image or its `dist/` and the TLS reverse proxy), with a mail sink (`frontend/tests/e2e/mail-sink.py`) as the SMTP server (`SMTP_USE_TLS=false`) so the specs read the activation link, a first system administrator made by `frontend/tests/e2e/bootstrap-admin.py` (the TASK-115 command, password generated per run, `creds.json` mode 0600), and the Playwright 1.65.1 engines Chromium, Firefox and WebKit (Playwright's own builds; Safari is TASK-256) run from Node 20 or later. The account list pages every account (TASK-266, PRB-112), so a full run needs no reset of the stack.
 
 ## Test cases
 
@@ -85,3 +85,5 @@ SR-019 cross-browser support cannot be verified in jsdom; TC-012.7 (TASK-111) ru
 - 1.9 (2026-12-14) — TASK-267 (CR-012 plan row 10e, PRB-119, PRB-121). TC-012.7: PRB-119 and PRB-121 leave the expected-failure list (both `test.fail` removed); the clinical spec opens the patient's entries and a file from the menu, the responsive spec presses every entry of the open menu, and the profile spec expects "My records" in the patient's navigation. Content change on an approved record: approval cleared, `in_review`.
 - 1.9 (2026-12-14) — TASK-267 QA round 1 (L-1): the target-size assumption in TC-012.7 is replaced by a reference to SR-020 1.2 AC 3 (`in_review`). Same version, `in_review`.
 - 1.9 (2026-12-14) — QA review of TASK-267 (round 2): `approved` (status only; content unchanged).
+- 1.10 (2026-12-15) — TASK-266 (CR-012 plan row 10d, PRB-112): the precondition no longer says that a full run needs a freshly reset stack. Content change on an approved record: `in_review`.
+- 1.10 (2026-12-15) — QA review of TASK-266: `approved` (status only; content unchanged).

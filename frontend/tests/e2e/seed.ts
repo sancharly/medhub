@@ -126,14 +126,15 @@ export async function createAccount(
   by: Api,
   userType: Role,
   tag: string,
-  label: string
+  label: string,
+  surname = `Tag${tag}`
 ): Promise<Person> {
   const unique = randomBytes(2).toString("hex");
   const person = {
     email: `${tag}-${label}-${unique}@e2e.example.com`,
     password: newPassword(),
     firstName: `${label[0].toUpperCase()}${label.slice(1)}-${unique}`,
-    surname: `Tag${tag}`,
+    surname,
     userType,
   };
   const created = await by.json<{ id: string }>("POST", "/accounts", {
@@ -151,9 +152,10 @@ export async function createActiveAccount(
   by: Api,
   userType: Role,
   tag: string,
-  label: string
+  label: string,
+  surname?: string
 ): Promise<Person> {
-  const person = await createAccount(by, userType, tag, label);
+  const person = await createAccount(by, userType, tag, label, surname);
   const token = await activationToken(person.email);
   const anonymous = await Api.open(baseURL);
   try {
@@ -225,8 +227,7 @@ async function seedStudy(baseURL: string, doctor: Person, patient: Person): Prom
 /**
  * The world of the run: a system administrator, an administrator, a doctor and a patient, all active, a group
  * that gives the doctor and the patient the DICOM viewer, and one study. It is made once per stack and kept in
- * T246_DIR/world.json (outside the repository), so the specs share it and the stack holds few accounts: the
- * Account Management page lists the first 20 accounts only (PRB-112). A spec that changes the state of an
+ * T246_DIR/world.json (outside the repository), so the specs share it. A spec that changes the state of an
  * account makes its own (`createActiveAccount`).
  */
 export async function world(baseURL: string): Promise<World> {

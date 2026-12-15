@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.db.models.account import Account, AccountStatus, UserType
@@ -46,6 +46,26 @@ class AccountRepository(Repository[Account]):
     def get_by_email(self, email: str) -> Account | None:
         result = self._session.execute(select(Account).where(Account.email == email))
         return result.scalar_one_or_none()
+
+    def count(self) -> int:
+        return self._session.execute(select(func.count()).select_from(Account)).scalar_one()
+
+    def list_page(self, offset: int, limit: int) -> list[Account]:
+        """One page of the accounts by surname, first name, then id, ignoring case (TASK-266).
+
+        An account without a name comes last. The id makes the order total, so pages never overlap.
+        """
+        result = self._session.execute(
+            select(Account)
+            .order_by(
+                func.lower(Account.surname).asc().nulls_last(),
+                func.lower(Account.first_name).asc().nulls_last(),
+                Account.id,
+            )
+            .offset(offset)
+            .limit(limit)
+        )
+        return list(result.scalars())
 
     def lock_sysadmin_removals(self) -> None:
         """Wait for, then hold until the transaction ends, the lock of every change that removes

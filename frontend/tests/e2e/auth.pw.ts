@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { BASE_URL, creds, expectNoPageErrors, signInThroughPage, signOut, watch } from "./helpers";
+import {
+  BASE_URL,
+  creds,
+  expectNoPageErrors,
+  findAccountRow,
+  signInThroughPage,
+  signOut,
+  watch,
+} from "./helpers";
 import { Api, createAccount, mailTo, newPassword, world, type World } from "./seed";
 
 // TASK-111, SR-019 AC 1 (authentication), SR-027 AC 3 and AC 4: an administrator creates an account on the
@@ -21,14 +29,14 @@ test("create an account, activate it from the mailed link, sign in, change the p
   await expect(page).toHaveURL(/\/admin\/accounts$/);
   await expect(page.getByRole("heading", { name: "Account Management" })).toBeVisible();
 
-  const email = `${kept.tag}-${browserName}-new@e2e.example.com`;
+  const email = `${kept.tag}-${browserName}-new-${Date.now().toString(36)}@e2e.example.com`;
   await page.getByLabel("First name").fill("Nora");
   await page.getByLabel("Surname").fill("Newcomer");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("combobox", { name: "User Type" }).click();
   await page.getByRole("option", { name: "Doctor" }).click();
   await page.getByRole("button", { name: "Create Account" }).click();
-  const row = page.getByRole("row", { name: new RegExp(email) });
+  const row = await findAccountRow(page, new RegExp(email));
   await expect(row).toContainText("DOCTOR");
 
   // The mail holds the activation link.
@@ -111,8 +119,7 @@ test("a wrong password and an unknown address get the same message, and a page n
 // reads before the account exists. This test makes up to BURSTS bursts of BURST_SIZE accounts at the same time (the
 // case that lost almost every mail before the correction) and fails at the first mail that does not come within 8 s.
 // The accounts stay not activated. The test carries the tag @prb113 and runs in its own project, listed last
-// (playwright.config.ts), so after the browsers, because it can make up to eighteen accounts and the account list
-// shows 20 at most (PRB-112).
+// (playwright.config.ts), so after the browsers, because it can make up to eighteen accounts.
 const BURSTS = 6;
 const BURST_SIZE = 3;
 test(

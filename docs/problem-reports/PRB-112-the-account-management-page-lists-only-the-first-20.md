@@ -2,11 +2,11 @@
 id: "PRB-112"
 type: problem-report
 title: "The Account Management page lists only the first 20 accounts, in no defined order"
-status: investigating
-version: "1.2"
+status: resolved
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-15"
 criticality: major
 links:
   - target: "SR-032"
@@ -46,10 +46,12 @@ Account management is not a clinical function and no stored data is wrong. It is
 
 Not fixed here: TASK-111 writes tests only. No spec asserts this defect: the TASK-111 specs avoid it by keeping the stack at 20 accounts or fewer (a world of five accounts, three per browser, and a reset of the stack between full runs, noted in `playwright.config.ts`). Once the page lists every account, that limit and the reset can go.
 
-Planned resolution: Corrected by TASK-266 in CR-012 (plan row 10d, D-14).
+Corrected by TASK-266 in CR-012 (plan row 10d, D-14): `GET /api/v1/accounts` orders the accounts by surname, first name and id (case-insensitive, an account without a name last) and pages them in the database with `ORDER BY ... OFFSET/LIMIT` and a count, so every account is reachable and the order is the same between requests; the Account Management page shows a paging control (20, 50 or 100 to a page) driven by `total`, and reloads the page shown after a lifecycle action. The API contract is unchanged (`page`, `page_size`, `total`). Verified by TC-003.13 (TS-003 1.15): real-PostgreSQL tests with 23 and 45 accounts, three web tests, and an end-to-end step that finds an account on a later page and deactivates it there on three engines; the 20-account limit and the reset of the stack between runs are gone from the e2e specs. The reproduction tests failed before the fix. Status and criticality are left to the human and QA.
 
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
 - 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10d): `open` to `investigating`; Resolution names the planned correction (TASK-266). Criticality unchanged, for the human.
+- 1.3 (2026-12-15) — TASK-266: Resolution filled with the correction and its verification. Status and criticality unchanged.
+- 1.4 (2026-12-15) — QA approved TASK-266: `investigating` to `resolved`. Criticality unchanged; closing is the human's, in MedTrace.

@@ -342,3 +342,25 @@ def test_anonymized_dataset_get_by_code_hash(db_session):
 def test_anonymized_dataset_get_by_code_hash_missing(db_session):
     repo = AnonymizedDatasetRepository(db_session)
     assert repo.get_by_code_hash("nonexistent") is None
+
+
+def test_account_list_page_is_ordered_by_name_and_counted(db_session):
+    """TASK-266: surname, first name, id, ignoring case; an account without a name comes last."""
+    repo = AccountRepository(db_session)
+    for first, last, email in [
+        ("zed", "adams", "z@example.com"),
+        ("Amy", "Adams", "a@example.com"),
+        ("bob", "BAKER", "b@example.com"),
+        (None, None, "none@example.com"),
+    ]:
+        acc = _add_account(db_session, email)
+        acc.first_name, acc.surname = first, last
+    db_session.flush()
+
+    assert repo.count() == 4
+    assert [a.email for a in repo.list_page(0, 3)] == [
+        "a@example.com",
+        "z@example.com",
+        "b@example.com",
+    ]
+    assert [a.email for a in repo.list_page(3, 3)] == ["none@example.com"]

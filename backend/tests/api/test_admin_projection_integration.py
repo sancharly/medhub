@@ -64,7 +64,11 @@ class TestAdminProjectionOnListAccounts:
         _auth_as(client, actor)
 
         with (
-            patch("app.db.repositories.account_repo.AccountRepository.list", return_value=[target]),
+            patch(
+                "app.db.repositories.account_repo.AccountRepository.list_page",
+                return_value=[target],
+            ),
+            patch("app.db.repositories.account_repo.AccountRepository.count", return_value=1),
             patch("app.authz.service.AuthorizationService.authorize"),
         ):
             resp = client.get("/api/v1/accounts")
@@ -86,7 +90,11 @@ class TestAdminProjectionOnListAccounts:
         _auth_as(client, actor)
 
         with (
-            patch("app.db.repositories.account_repo.AccountRepository.list", return_value=[target]),
+            patch(
+                "app.db.repositories.account_repo.AccountRepository.list_page",
+                return_value=[target],
+            ),
+            patch("app.db.repositories.account_repo.AccountRepository.count", return_value=1),
             patch("app.authz.service.AuthorizationService.authorize"),
         ):
             resp = client.get("/api/v1/accounts")

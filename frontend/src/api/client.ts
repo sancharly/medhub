@@ -204,9 +204,15 @@ export class ApiClient {
   }
 
   // Accounts
-  async listAccounts(): Promise<AccountSummary[]> {
-    const response = await this.request<{ items: AccountSummary[] }>("GET", "/accounts");
-    return response.items;
+  // One page of the accounts, by name; `page` counts from 1 (SR-034, PRB-112)
+  listAccounts(
+    page: number,
+    pageSize: number
+  ): Promise<{ items: AccountSummary[]; total: number }> {
+    return this.request<{ items: AccountSummary[]; total: number }>(
+      "GET",
+      `/accounts?page=${page}&page_size=${pageSize}`
+    );
   }
 
   createAccount(data: CreateAccountRequest): Promise<AccountSummary> {

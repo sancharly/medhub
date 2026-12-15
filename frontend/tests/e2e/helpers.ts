@@ -1,7 +1,7 @@
 import { readFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 // Shared by the TASK-246 specs. T246_DIR holds `creds.json` (kept outside the repository) and the
 // `map-*.json` files written by the upload step; T246_OUT receives the results.
@@ -109,6 +109,29 @@ export async function signInThroughPage(page: Page, who: { email: string; passwo
   ]);
   if (await evicted.isVisible()) await evicted.click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+/**
+ * The row of the Account Management list whose text matches `name`, found by paging: forward from the page shown
+ * to the last, then back to the first (the list is by surname, 20 to a page, and a deleted account moves). The
+ * row stays on its page, so the caller can act on it.
+ */
+export async function findAccountRow(page: Page, name: RegExp): Promise<Locator> {
+  const row = page.getByRole("row", { name });
+  const shown = () =>
+    row.waitFor({ state: "visible", timeout: 3000 }).then(
+      () => true,
+      () => false
+    );
+  for (const direction of ["next", "previous"]) {
+    const turn = page.getByRole("button", { name: `Go to ${direction} page` });
+    for (;;) {
+      if (await shown()) return row;
+      if (!(await turn.isEnabled())) break;
+      await turn.click();
+    }
+  }
+  throw new Error(`no row of the account list matches ${name}`);
 }
 
 export async function signOut(page: Page) {

@@ -390,6 +390,88 @@ describe("AccountsPage", () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
+  // TASK-266 (PRB-112): 23 accounts, 20 to a page. The server pages the list; the page offers the others.
+  function pagedAccounts() {
+    const rows = Array.from({ length: 23 }, (_, i) => ({
+      id: `p${i + 1}`,
+      firstName: `First${String(i + 1).padStart(2, "0")}`,
+      surname: "Paged",
+      email: `p${i + 1}@test.com`,
+      userType: "PATIENT",
+      state: "ACTIVE",
+      createdAt: "2024-01-01T00:00:00Z",
+    }));
+    const requested: string[] = [];
+    const handler = http.get(`${BASE}/accounts`, ({ request }) => {
+      const url = new URL(request.url);
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const pageSize = Number(url.searchParams.get("page_size") ?? "20");
+      requested.push(`${page}/${pageSize}`);
+      return HttpResponse.json({
+        items: rows.slice((page - 1) * pageSize, page * pageSize),
+        total: rows.length,
+        page,
+        pageSize,
+      });
+    });
+    return { rows, requested, handler };
+  }
+
+  it("TASK-266 AC 1 (PRB-112): the 21st to 23rd accounts are reached on page 2", async () => {
+    const { requested, handler } = pagedAccounts();
+    server.use(handler);
+
+    renderPage(sysadminMe);
+    expect(await screen.findByText("First20 Paged")).toBeInTheDocument();
+    expect(screen.queryByText("First21 Paged")).not.toBeInTheDocument();
+    expect(screen.getByText("1\u201320 of 23")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /next page/i }));
+
+    expect(await screen.findByText("First21 Paged")).toBeInTheDocument();
+    expect(screen.getByText("First23 Paged")).toBeInTheDocument();
+    expect(screen.queryByText("First20 Paged")).not.toBeInTheDocument();
+    expect(screen.getByText("21\u201323 of 23")).toBeInTheDocument();
+    expect(requested).toContain("2/20");
+  });
+
+  it("TASK-266 AC 3 (PRB-112): Deactivate on page 2 reloads page 2 and the row shows its new state", async () => {
+    const { rows, requested, handler } = pagedAccounts();
+    server.use(
+      handler,
+      http.post(`${BASE}/accounts/p22/deactivate`, () => {
+        rows[21].state = "DEACTIVATED";
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    renderPage(sysadminMe);
+    await userEvent.click(await screen.findByRole("button", { name: /next page/i }));
+    const row = (await screen.findByText("p22@test.com")).closest("tr") as HTMLElement;
+    const before = requested.length;
+
+    await userEvent.click(within(row).getByRole("button", { name: "Deactivate" }));
+
+    await waitFor(() => {
+      expect(within(row).getByText("DEACTIVATED")).toBeInTheDocument();
+    });
+    expect(requested.slice(before)).toContain("2/20");
+    expect(within(row).getByRole("button", { name: "Reactivate" })).toBeInTheDocument();
+  });
+
+  it("TASK-266: a page size of 50 is requested when chosen", async () => {
+    const { requested, handler } = pagedAccounts();
+    server.use(handler);
+
+    renderPage(sysadminMe);
+    await screen.findByText("First20 Paged");
+    await userEvent.click(screen.getByRole("combobox", { name: /rows per page/i }));
+    await userEvent.click(await screen.findByRole("option", { name: "50" }));
+
+    expect(await screen.findByText("First23 Paged")).toBeInTheDocument();
+    expect(requested).toContain("1/50");
+  });
+
   it.each([
     ["PATIENT", accounts[0]],
     [

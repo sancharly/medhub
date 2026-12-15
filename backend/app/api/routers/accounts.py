@@ -75,10 +75,8 @@ def list_accounts(
     )
 
     repo = AccountRepository(db)
-    all_accounts = repo.list()
-    total = len(all_accounts)
-    start = (page - 1) * page_size
-    items = all_accounts[start : start + page_size]
+    total = repo.count()
+    items = repo.list_page((page - 1) * page_size, page_size)
 
     if requires_admin_projection(actor):
         projected = [project_for_admin(a) for a in items]

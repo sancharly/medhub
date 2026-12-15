@@ -10,8 +10,7 @@ import { defineConfig, devices } from "@playwright/test";
 // stack: a mail sink as its SMTP server (`mail-sink.py`, with SMTP_HOST, SMTP_PORT and SMTP_USE_TLS=false on the
 // backend and the workers; its directory is T111_MAIL_DIR), and a first administrator made by
 // `bootstrap-admin.py` (it runs the TASK-115 command and writes T246_DIR/creds.json with a password generated
-// per run). The other accounts are made through the API and cached in T246_DIR/world.json. The account list
-// shows 20 accounts at most (PRB-112): reset the stack between full runs.
+// per run). The other accounts are made through the API and cached in T246_DIR/world.json.
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.pw.ts",

@@ -24,8 +24,8 @@ const PATIENT_MENU = {
   Consent: /\/consent$/,
 } as const;
 
-/** The account list the "account list fits" case judges, whatever the stack holds (the real list shows 20
- *  accounts in no defined order, PRB-112, and Firefox lays its table out by every row on the page): a typical
+/** The account list the "account list fits" case judges, whatever the stack holds (Firefox lays its table
+ *  out by every row on the page): a typical
  *  mix, one not yet activated account with a 30-letter surname that cannot be broken, one deactivated and three
  *  erased accounts (their address cannot be broken either). */
 const ACCOUNT_LIST = (() => {
