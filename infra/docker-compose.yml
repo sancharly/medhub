@@ -74,6 +74,9 @@ services:
       AT_REST_ENCRYPTION_KEY: ${AT_REST_ENCRYPTION_KEY:?AT_REST_ENCRYPTION_KEY must be set}
       # Names the current key in every new field ciphertext (SR-022 AC 6, ADR-0018). Required, not secret.
       AT_REST_ENCRYPTION_KEY_ID: ${AT_REST_ENCRYPTION_KEY_ID:?AT_REST_ENCRYPTION_KEY_ID must be set}
+      # IANA name of the clinic's time zone (SR-010 AC 1, CR-012 D-15): appointment times are typed, shown and mailed in it.
+      # Required, not secret, no default: the application refuses to start when it is not a known zone.
+      CLINIC_TIME_ZONE: ${CLINIC_TIME_ZONE:?CLINIC_TIME_ZONE must be set}
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
@@ -185,6 +188,9 @@ services:
       AT_REST_ENCRYPTION_KEY: ${AT_REST_ENCRYPTION_KEY:?AT_REST_ENCRYPTION_KEY must be set}
       # Names the current key in every new field ciphertext (SR-022 AC 6, ADR-0018). Required, not secret.
       AT_REST_ENCRYPTION_KEY_ID: ${AT_REST_ENCRYPTION_KEY_ID:?AT_REST_ENCRYPTION_KEY_ID must be set}
+      # IANA name of the clinic's time zone (SR-010 AC 1, CR-012 D-15): appointment times are typed, shown and mailed in it.
+      # Required, not secret, no default: the application refuses to start when it is not a known zone.
+      CLINIC_TIME_ZONE: ${CLINIC_TIME_ZONE:?CLINIC_TIME_ZONE must be set}
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
@@ -313,6 +319,9 @@ services:
       AT_REST_ENCRYPTION_KEY: ${AT_REST_ENCRYPTION_KEY:?AT_REST_ENCRYPTION_KEY must be set}
       # Names the current key in every new field ciphertext (SR-022 AC 6, ADR-0018). Required, not secret.
       AT_REST_ENCRYPTION_KEY_ID: ${AT_REST_ENCRYPTION_KEY_ID:?AT_REST_ENCRYPTION_KEY_ID must be set}
+      # IANA name of the clinic's time zone (SR-010 AC 1, CR-012 D-15): appointment times are typed, shown and mailed in it.
+      # Required, not secret, no default: the application refuses to start when it is not a known zone.
+      CLINIC_TIME_ZONE: ${CLINIC_TIME_ZONE:?CLINIC_TIME_ZONE must be set}
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
@@ -355,6 +364,9 @@ services:
       AT_REST_ENCRYPTION_KEY: ${AT_REST_ENCRYPTION_KEY:?AT_REST_ENCRYPTION_KEY must be set}
       # Names the current key in every new field ciphertext (SR-022 AC 6, ADR-0018). Required, not secret.
       AT_REST_ENCRYPTION_KEY_ID: ${AT_REST_ENCRYPTION_KEY_ID:?AT_REST_ENCRYPTION_KEY_ID must be set}
+      # IANA name of the clinic's time zone (SR-010 AC 1, CR-012 D-15): appointment times are typed, shown and mailed in it.
+      # Required, not secret, no default: the application refuses to start when it is not a known zone.
+      CLINIC_TIME_ZONE: ${CLINIC_TIME_ZONE:?CLINIC_TIME_ZONE must be set}
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}

@@ -27,6 +27,8 @@ class MeResponse(_CamelModel):
     must_change_password: bool = False  # computed, not from Account attributes
     # Computed from the session, always set by the route: seconds until it ends (SR-030 AC 8)
     session_expires_in_seconds: int
+    # IANA name of the clinic's time zone: appointment times are shown in it (SR-010 AC 1)
+    clinic_time_zone: str
 
     model_config = ConfigDict(
         alias_generator=to_camel,

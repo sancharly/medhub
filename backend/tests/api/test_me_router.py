@@ -114,6 +114,19 @@ class TestGetMe:
         assert data["email"] == actor.email
         assert data["userType"] == actor.user_type.value
 
+    def test_get_me_carries_the_clinic_time_zone(self, client, monkeypatch):
+        """TASK-268 (SR-010 AC 1): the web app shows appointment times in the setting's zone."""
+        from app.core.config import get_settings
+
+        monkeypatch.setenv("CLINIC_TIME_ZONE", "America/New_York")
+        get_settings.cache_clear()
+        _auth_as(client, _make_account(UserType.DOCTOR))
+
+        resp = client.get("/api/v1/me")
+
+        client.app.dependency_overrides = {}
+        assert resp.json()["clinicTimeZone"] == "America/New_York"
+
     def test_get_me_requires_auth(self, client):
         resp = client.get("/api/v1/me")
         assert resp.status_code == 401

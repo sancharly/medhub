@@ -19,6 +19,7 @@ cp infra/.env.example infra/.env
 # Edit infra/.env — the template holds no value for any secret. Fill in every secret in the
 # "Secret settings" table below, plus the non-secret settings for your site:
 #   SMTP_HOST (and SMTP_USER, SMTP_PASSWORD if your mail relay needs authentication)
+#   CLINIC_TIME_ZONE (the time zone where appointments take place, for example Europe/Madrid)
 ```
 
 Never commit `infra/.env` to version control.
@@ -70,7 +71,7 @@ attachments under the new key.
 What refuses an unsafe value, and where:
 
 - **Compose**: `POSTGRES_PASSWORD`, `DATABASE_OWNER_URL`, `DATABASE_URL`, `AT_REST_ENCRYPTION_KEY`, `AT_REST_ENCRYPTION_KEY_ID`,
-  `OBJECT_STORE_SSE_KEY` and the two object-store keys use `${NAME:?…}`. `docker compose` stops before creating anything and the
+  `CLINIC_TIME_ZONE`, `OBJECT_STORE_SSE_KEY` and the two object-store keys use `${NAME:?…}`. `docker compose` stops before creating anything and the
   message names the first setting it finds unset or empty. Check it without starting anything: take
   a filled `.env`, remove one line (for example `POSTGRES_PASSWORD=`) and run
   `docker compose -f infra/docker-compose.yml --env-file <that file> config`; the message is
@@ -95,6 +96,26 @@ What refuses an unsafe value, and where:
   written with cannot decrypt it; the initialiser exits 1 with `an object in the bucket cannot be read
   ... OBJECT_STORE_SSE_KEY is not the key this volume was written with`, so the backend stays down and
   nothing is written under the wrong key.
+
+#### The clinic's time zone (`CLINIC_TIME_ZONE`)
+
+`CLINIC_TIME_ZONE` is **not a secret** but is required, with no default (SR-010 AC 1, CR-012 D-15). Set
+it to the IANA name of the zone where appointments take place, in the `Region/City` form: `Europe/Madrid`,
+`America/Mexico_City`, `Asia/Kolkata`. A fixed offset (`+01:00`) and an abbreviation (`CET`, `UTC`) are refused,
+because only the IANA name carries the daylight-saving rules; for a clinic on UTC use `Etc/UTC`.
+
+- **What it does.** A doctor types an appointment time as clock time in this zone, and the appointments page, the
+  in-app notification and the notification e-mail show the same clock time in this zone with the zone named
+  (for example `Friday 16 May 2031 at 09:30 (Europe/Madrid)`), whatever zone the user's browser is in. The
+  API stores the appointment as an instant (a date-time with its UTC offset) and refuses a date-time with no offset.
+- **Changing it later** changes the clock time shown for every existing appointment: the stored instants do not move, only
+  the zone they are written in. Change it only when the clinic really moves to another zone, and tell the users.
+- **Upgrading.** An existing installation must add it to `infra/.env` before the upgrade.
+- **Start-up.** Compose stops before creating anything when it is unset or empty
+  (`CLINIC_TIME_ZONE must be set`). The `backend`, `celery-worker`, `celery-beat` and `db-migrate` services exit
+  with a non-zero status when it is empty or not a known IANA name, before serving or consuming anything; the
+  error names the setting and the reason (`CLINIC_TIME_ZONE 'Europe/Madird' is not a known IANA time zone`) and
+  no other setting's value.
 
 `SESSION_SIGNING_KEY` is no longer a setting (sessions are opaque random tokens held in Redis,
 not signed). Remove it from an existing `infra/.env`; a leftover value is ignored.

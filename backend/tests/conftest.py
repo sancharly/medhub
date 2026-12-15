@@ -26,6 +26,7 @@ _BASELINE_ENV = {
     "SMTP_PASSWORD": "testpassword",
     "AT_REST_ENCRYPTION_KEY": "dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=",
     "AT_REST_ENCRYPTION_KEY_ID": "test",
+    "CLINIC_TIME_ZONE": "Europe/Madrid",
 }
 
 

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app.db.models.appointment import AppointmentState
@@ -16,7 +16,8 @@ class _CamelModel(BaseModel):
 class AppointmentCreate(_CamelModel):
     doctor_id: uuid.UUID
     patient_id: uuid.UUID
-    scheduled_at: datetime
+    # An offset is required (SR-010 AC 1, PRB-117): a naive value would be read as UTC.
+    scheduled_at: AwareDatetime
 
 
 class AppointmentResponse(_CamelModel):

@@ -32,7 +32,15 @@ export function AppointmentsPage() {
     );
   }
 
-  const isPatient = me?.userType === "PATIENT";
+  if (!me) {
+    return (
+      <Alert severity="error" role="alert">
+        Failed to load your account. Please try again.
+      </Alert>
+    );
+  }
+
+  const isPatient = me.userType === "PATIENT";
 
   return (
     <Box>
@@ -40,12 +48,16 @@ export function AppointmentsPage() {
         Appointments
       </Typography>
 
-      {!isPatient && <CreateAppointmentForm />}
+      {!isPatient && <CreateAppointmentForm clinicTimeZone={me.clinicTimeZone} />}
 
       {data.length === 0 ? (
         <Typography color="text.secondary">No appointments found.</Typography>
       ) : (
-        <AppointmentList appointments={data} isPatient={isPatient} />
+        <AppointmentList
+          appointments={data}
+          isPatient={isPatient}
+          clinicTimeZone={me.clinicTimeZone}
+        />
       )}
     </Box>
   );

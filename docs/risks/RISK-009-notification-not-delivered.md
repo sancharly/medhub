@@ -2,23 +2,19 @@
 id: RISK-009
 type: risk
 title: Appointment or activation notification not delivered
-status: approved
-version: "1.8"
+status: in_review
+version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-15"
 hazard: A patient never learns about an appointment, or cannot activate their account, because a notification was not delivered.
-cause: A dead broker, a swallowed enqueue exception, an email provider rejection, or an expired activation token with no resend → no notification reaches the patient → they miss the appointment or cannot access their data. The e-mailed activation link does not reach the activation page (PRB-070). The API process dispatches tasks to the wrong broker, so no e-mail is sent (PRB-071). A task queued before the request commits is read by a worker that finds no row, and the mail is dropped (PRB-113).
+cause: A dead broker, a swallowed enqueue exception, an email provider rejection, or an expired activation token with no resend → no notification reaches the patient → they miss the appointment or cannot access their data. The e-mailed activation link does not reach the activation page (PRB-070). The API process dispatches tasks to the wrong broker, so no e-mail is sent (PRB-071). A task queued before the request commits is read by a worker that finds no row, and the mail is dropped (PRB-113). The appointment time typed on the page is stored as UTC and shown in the browser's zone, so the patient is given a time that is not the one the doctor typed (PRB-117).
 harm: Missed or delayed care; frustration and extra administrative work. No direct physical harm.
 severity_initial: 2
 probability_initial: 3
 severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-15"
-approved_digest: a520b19efb87ff8febc537d73263f4fe9d246f31039990127b0013d60dfb95ab
-approval_note: self-approved
 links:
   - target: SOUP-014
     relation: relates_to
@@ -69,6 +65,7 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | The API process sets the configured Celery app as the process default at start-up, so every `.delay()` goes to the Redis broker; a test starts the lifespan and checks the broker from a worker thread (CR-004, PRB-071) | Design | SR-033, SR-034 AC 2; TASK-206 | TS-003 TC-003.3 |
 | Appointment visible in the patient's own view regardless of email | Design | SR-011, SR-035 | TR-001, TS-002, TS-006 |
 | Best-effort mail queued only after the commit; a rolled-back request sends nothing (CR-012, PRB-113, ADR-0028) | Design | SR-033 AC 1, SR-035 AC 2; TASK-265 | TS-003 TC-003.11, TS-006 TC-006.6, TS-017 TC-017.12. All passed 2026-12-14 in the TASK-265 QA review. `test_mail_after_commit.py` failed 9 of 9 before the fix and passes 9 of 9 with it; 12 of 12 mutants were caught; the backend suite gave 1968 passed. On a started stack (TS-012 TC-012.7), 20 repeats of the `prb113` burst test passed, with 364 activation tasks run and 0 "not found" in the worker log. QA follow-up (same day): the hook acts only for the outermost transaction; 2 savepoint tests on real PostgreSQL, 17 of 17 mutants caught including the savepoint guards |
+| Appointment time stored as an unambiguous instant and shown with its zone in the page, the notification and the mail (CR-012, PRB-117) | Design | SR-010 AC 1, SR-035 AC 2; TASK-268 | TS-006 TC-006.7, TC-006.8, TC-006.9; TS-012 TC-012.7 |
 
 ## Residual risk
 
@@ -87,11 +84,15 @@ verification checkpoint (TASK-226, 2026-11-15): the three enqueue sites log a WA
 
 **Change analysis (CR-012, TASK-265, 2026-12-14).** PRB-113 was a cause the 2 × 2 residual did not reflect: a task queued before the request commits could be read by a worker that found no row, and the activation or appointment mail was dropped (about one account in four made in sequence, almost all made together). Control: the three best-effort mail tasks are queued only after the outermost transaction commits and a rollback sends nothing (ADR-0028; TS-003 TC-003.11, TS-006 TC-006.6, TS-017 TC-017.12). Delivery stays best effort (a crash or a broker outage at the commit still loses the mail; WARNING and resend remain). **Scores unchanged: severity 2 × probability 2 → acceptable.**
 
+**Change analysis (CR-012, TASK-268, 2026-12-15).** PRB-117 was a cause the 2 × 2 residual did not reflect: the page sent the time typed without a zone, the API read it as UTC, and the list and the mail showed another clock time (the mail said "UTC"), so a patient could be given a time two hours off in a clinic in Madrid. Control: the time is typed as clock time in the clinic's zone (`CLINIC_TIME_ZONE`, required, validated at start-up) and sent with its offset, the API refuses a date-time without an offset, and the page, the in-app notification and the mail show the same clock time with the zone named (SR-010 AC 1, SR-035 AC 2; TS-006 TC-006.7 to TC-006.9). **Scores unchanged: severity 2 × probability 2 → acceptable.**
+
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
 ## Risks introduced by controls
 
 None identified.
+
+CR-012 (TASK-268): none identified. A clinic whose zone setting is later changed sees every existing appointment at another clock time (the stored instants do not move); `infra/DEPLOY.md` says so. A wrong but valid zone shows a consistent wrong clock time with its name in every place, which the label lets the user notice.
 
 CR-012 (TASK-265): none. A savepoint inside the request, released or rolled back, neither sends early nor drops the send (QA follow-up, fixed and tested).
 
@@ -107,3 +108,4 @@ effect recorded in RISK-007 and RISK-008.
 - 1.6 (2026-11-13) — CR-006 Plan gate (D-23): the retries-and-logging row plans the erasure-site log-capture test in TS-004 (TASK-141), not TS-006. Scores unchanged. Content change, so the approval record is cleared and the record returns to review.
 - 1.7 (2026-11-15) — TASK-226 (CR-006 verification): the retries-and-logging row ("none yet") replaced by the executed tests (TS-017 TC-017.7, TS-004 TC-004.6) and their date; re-scored from that evidence, 2 × 2 → acceptable, unchanged. Content change on an approved record, so the approval record is cleared and the record returns to review for the owner's acceptance.
 - 1.8 (2026-12-14) — TASK-265 (CR-012 plan row 10c, PRB-113, ADR-0028): cause "a task queued before the commit" and its control row (the activation, resend and appointment mail are queued after the commit). Scores unchanged (2 x 2, acceptable); the new control only removes a race that dropped mail. Content change on an approved record: approval cleared, `in_review`, for the owner's acceptance.
+- 1.9 (2026-12-15) — TASK-268 (CR-012 plan row 10f, PRB-117, D-15): cause "the time typed is stored as UTC and shown shifted" and its control row (the time is stored as an instant and shown with its zone in the page, the notification and the mail). Scores unchanged (2 × 2, acceptable). Content change on an approved record: approval cleared, `in_review`, for the owner's acceptance.

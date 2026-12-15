@@ -3352,6 +3352,10 @@
           "sessionExpiresInSeconds": {
             "type": "integer",
             "title": "Sessionexpiresinseconds"
+          },
+          "clinicTimeZone": {
+            "type": "string",
+            "title": "Clinictimezone"
           }
         },
         "type": "object",
@@ -3364,7 +3368,8 @@
           "surname",
           "dateOfBirth",
           "createdAt",
-          "sessionExpiresInSeconds"
+          "sessionExpiresInSeconds",
+          "clinicTimeZone"
         ],
         "title": "MeResponse"
       },

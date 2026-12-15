@@ -30,6 +30,7 @@ from typing import Any
 from celery import shared_task
 from cryptography.exceptions import InvalidTag
 
+from app.core.clinic_time import format_clinic_time
 from app.core.config import get_settings
 from app.db.crypto import decrypt
 from app.workers.email_renderer import render_activation_email, render_appointment_notification
@@ -339,7 +340,7 @@ def send_appointment_notification(self: object, appointment_id: str) -> None:
 
         patient_name = patient.first_name
         doctor_name = f"Dr. {doctor.surname}" if doctor and doctor.surname else "your doctor"
-        scheduled_str = appt.scheduled_at.strftime("%A %d %B %Y at %H:%M UTC")
+        scheduled_str = format_clinic_time(appt.scheduled_at, settings.clinic_time_zone)
         link = f"{settings.public_base_url}/appointments/{appointment_id}"
 
         subject, body = render_appointment_notification(

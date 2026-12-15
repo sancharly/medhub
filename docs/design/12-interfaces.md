@@ -62,6 +62,7 @@ Complete list and generation commands: `infra/DEPLOY.md`, "Secret settings", and
 | `DATABASE_URL` | changed | Now names the unprivileged runtime role (`medhub_app`), not the owner |
 | `TRUSTED_PROXIES` | new | Comma-separated addresses or CIDR blocks; empty trusts nothing; set to `10.77.77.2` in Compose |
 | `AT_REST_ENCRYPTION_KEY_ID` | new | Required, not secret; 1 to 32 characters of `a-z`, `0-9`, `-` |
+| `CLINIC_TIME_ZONE` | new (CR-012) | Required, not secret; IANA `Region/City` name of the clinic's time zone; the start-up refuses an empty, unknown, fixed-offset or abbreviated value; appointment times are typed, shown and mailed in it |
 | `AT_REST_ENCRYPTION_RETIRED_KEYS` | new | Optional `id:key,id:key`, decryption only |
 | `OBJECT_STORE_SSE_KEY` | new | Required by the object store and preflight; base64 of 32 bytes; must differ from the field keys |
 | `OBJECT_STORE_VOLUME` | new | Optional; set only by the SSE-key copy procedure |

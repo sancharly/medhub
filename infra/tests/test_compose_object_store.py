@@ -23,6 +23,7 @@ GOOD = {
     "DATABASE_URL": "postgresql://medhub_app:throwaway-runtime-password@postgres:5432/medhub",
     "AT_REST_ENCRYPTION_KEY": "throwaway-at-rest-key-for-config-only",
     "AT_REST_ENCRYPTION_KEY_ID": "throwaway-id",
+    "CLINIC_TIME_ZONE": "Europe/Madrid",
     "OBJECT_STORE_SSE_KEY": "throwaway-object-store-sse-key-config-only",
 }
 DEFAULT_STRINGS = ("minioadmin", "changeme")

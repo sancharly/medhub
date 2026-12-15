@@ -8,7 +8,7 @@ import {
   signOut,
   watch,
 } from "./helpers";
-import { Api, createActiveAccount, world, type Person, type World } from "./seed";
+import { Api, createActiveAccount, mailTo, world, type Person, type World } from "./seed";
 
 // TASK-111, SR-019 AC 1 (appointment scheduling, consent), SR-027 AC 2, AC 3 and AC 5, SR-008: a doctor
 // schedules two appointments; the patient confirms one and declines the other (behind the confirmation); the
@@ -224,19 +224,27 @@ test("grant, revoke and grant again list one row, and one revoke ends the access
   await expectNoPageErrors(seen);
 });
 
-// PRB-117: the page sends the typed date and time without a zone, which the API reads as UTC, and the list shows
-// it in the browser's zone: in any zone but UTC the time shown is not the time typed. The test runs in a fixed
-// zone so the result does not depend on the machine. Expected to fail until PRB-117 is corrected, then
-// `test.fail` goes.
+// PRB-117 (SR-010 AC 1, SR-035 AC 2): the time typed is clock time in the clinic's zone (CLINIC_TIME_ZONE, Europe/Madrid on
+// the test stack), whatever the browser's zone. The browser here is in New York, so a time that followed the browser's
+// zone would show 3:30 AM or be sent as 09:30 UTC. The list and the mail state the clinic's clock time and name the zone.
 test.describe("the time of an appointment", () => {
-  test.use({ timezoneId: "Europe/Madrid" });
-  test("is shown as it was typed (PRB-117)", async ({ page }) => {
-    test.fail(true, "PRB-117: the typed local time is stored as UTC and shown shifted");
+  test.use({ timezoneId: "America/New_York" });
+  test("is shown as it was typed, in the clinic's zone, in the list and in the mail (PRB-117)", async ({
+    page,
+  }) => {
     await signInThroughPage(page, kept.doctor);
     await goTo(page, "Appointments");
+    await expect(page.getByLabel("Date & Time")).toBeVisible();
+    await expect(page.getByText("Clinic time (Europe/Madrid)")).toBeVisible();
     await schedule(page, "2031-05-16T09:30");
-    await expect(item(page, /5\/16\/2031/)).toContainText("5/16/2031, 9:30:00 AM", {
+    await expect(item(page, /5\/16\/2031/)).toContainText("5/16/2031, 9:30:00 AM (Europe/Madrid)", {
       timeout: 5000,
     });
+    // The notification mail to the patient states the same clock time and zone.
+    const [, said] = await mailTo(
+      patient.email,
+      /scheduled for (Friday 16 May 2031 at [^\r\n]*?)\.\s/
+    );
+    expect(said).toBe("Friday 16 May 2031 at 09:30 (Europe/Madrid)");
   });
 });

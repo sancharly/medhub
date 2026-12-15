@@ -28,6 +28,7 @@ if [ ! -f "$ENV_FILE" ]; then
             || $1 == "OBJECT_STORE_SSE_KEY" \
             || $1 == "OBJECT_STORE_ACCESS_KEY" || $1 == "OBJECT_STORE_SECRET_KEY" \
             { print $1 "=throwaway-" tolower($1); next }
+        $1 == "CLINIC_TIME_ZONE" { print $1 "=Europe/Madrid"; next }
         { print }' "$SCRIPT_DIR/.env.example" > "$ENV_FILE"
     CLEANUP_ENV=1
 else

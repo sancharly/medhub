@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
@@ -17,6 +17,7 @@ const patientMe = {
   email: "p@test.com",
   userType: "PATIENT",
   state: "ACTIVE",
+  clinicTimeZone: "Europe/Madrid",
 };
 
 const doctorMe = {
@@ -24,6 +25,7 @@ const doctorMe = {
   email: "doc@test.com",
   userType: "DOCTOR",
   state: "ACTIVE",
+  clinicTimeZone: "Europe/Madrid",
 };
 
 const pendingAppointment = {
@@ -214,5 +216,66 @@ describe("AppointmentsPage", () => {
     // Dialog should appear before any request
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(declineSpy).not.toHaveBeenCalled();
+  });
+});
+
+// TASK-268 (PRB-117, SR-010 AC 1, SR-035 AC 2): the time typed is clinic time, whatever zone the
+// browser is in. vitest.config.ts puts the browser in America/New_York, the clinic is Europe/Madrid.
+describe("AppointmentsPage time zone", () => {
+  async function schedule(typed: string) {
+    let sent: { scheduledAt?: string } | undefined;
+    server.use(
+      http.get(`${BASE}/me`, () => HttpResponse.json(doctorMe)),
+      http.get(`${BASE}/appointments`, () => HttpResponse.json([])),
+      http.post(`${BASE}/appointments`, async ({ request }) => {
+        sent = (await request.json()) as { scheduledAt?: string };
+        return HttpResponse.json(pendingAppointment, { status: 201 });
+      })
+    );
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText(/Date & Time/)).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText(/Doctor ID/), { target: { value: "doc-1" } });
+    fireEvent.change(screen.getByLabelText(/Patient ID/), { target: { value: "user-1" } });
+    fireEvent.change(screen.getByLabelText(/Date & Time/), { target: { value: typed } });
+    return () => sent;
+  }
+
+  it("SR-010.1: 09:30 typed in a New York browser is sent as 09:30 with the Madrid offset", async () => {
+    const sent = await schedule("2031-05-16T09:30");
+    await userEvent.click(screen.getByRole("button", { name: /^schedule$/i }));
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(sent()?.scheduledAt).toBe("2031-05-16T09:30:00+02:00");
+  });
+
+  it("SR-010.1: the form says the time is clinic time, naming the zone", async () => {
+    await schedule("2031-05-16T09:30");
+    expect(screen.getByText(/Europe\/Madrid/)).toBeInTheDocument();
+  });
+
+  it("SR-010.1: the offset follows the daylight-saving change of the date typed", async () => {
+    const sent = await schedule("2031-01-10T09:30");
+    await userEvent.click(screen.getByRole("button", { name: /^schedule$/i }));
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(sent()?.scheduledAt).toBe("2031-01-10T09:30:00+01:00");
+  });
+
+  it("SR-010.1: a time that does not exist in the clinic zone is not sent", async () => {
+    const sent = await schedule("2031-03-30T02:30");
+    expect(screen.getByRole("button", { name: /^schedule$/i })).toBeDisabled();
+    expect(screen.getByText(/does not exist/i)).toBeInTheDocument();
+    expect(sent()).toBeUndefined();
+  });
+
+  it("SR-010.1: the list shows the clinic's clock time with the zone named, not the browser's", async () => {
+    server.use(
+      http.get(`${BASE}/me`, () => HttpResponse.json(patientMe)),
+      http.get(`${BASE}/appointments`, () =>
+        HttpResponse.json([{ ...pendingAppointment, scheduledAt: "2031-05-16T07:30:00Z" }])
+      )
+    );
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText("5/16/2031, 9:30:00 AM (Europe/Madrid)")).toBeInTheDocument()
+    );
   });
 });

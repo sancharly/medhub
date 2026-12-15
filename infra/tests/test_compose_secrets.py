@@ -38,7 +38,8 @@ GUARDED = {
 # during a key rotation.
 OPTIONAL_PASSTHROUGH = {"SMTP_PASSWORD", "AT_REST_ENCRYPTION_RETIRED_KEYS"}
 # Required settings that are not secrets: guarded like one so Compose names the missing setting.
-GUARDED_NOT_SECRET = {"AT_REST_ENCRYPTION_KEY_ID"}
+# CLINIC_TIME_ZONE (TASK-268, CR-012 D-15) is the IANA name of the clinic's zone: not a secret, no default.
+GUARDED_NOT_SECRET = {"AT_REST_ENCRYPTION_KEY_ID", "CLINIC_TIME_ZONE"}
 PYTHON_SERVICES = ("backend", "celery-worker", "celery-beat", "db-migrate")
 
 
@@ -100,6 +101,7 @@ class StaticGuards(unittest.TestCase):
                     f"{service} does not guard {name}",
                 )
         self.assertNotRegex(COMPOSE.read_text(), r"\$\{AT_REST_ENCRYPTION_KEY_ID:?-")
+        self.assertNotRegex(COMPOSE.read_text(), r"\$\{CLINIC_TIME_ZONE:?-")
 
     def test_the_secret_list_is_the_application_rule_list(self):
         """The test reads the list the application refuses at start-up, not a copy of it."""
@@ -128,6 +130,7 @@ class BringUpRefusal(unittest.TestCase):
         for service in PYTHON_SERVICES:
             env = config["services"][service]["environment"]
             self.assertEqual(env["AT_REST_ENCRYPTION_KEY_ID"], GOOD["AT_REST_ENCRYPTION_KEY_ID"], service)
+            self.assertEqual(env["CLINIC_TIME_ZONE"], GOOD["CLINIC_TIME_ZONE"], service)
             self.assertEqual(env["AT_REST_ENCRYPTION_RETIRED_KEYS"], "", service)
             self.assertEqual(env["DATABASE_URL"], GOOD["DATABASE_URL"], service)
             self.assertEqual(env["AT_REST_ENCRYPTION_KEY"], GOOD["AT_REST_ENCRYPTION_KEY"], service)
@@ -140,14 +143,14 @@ class BringUpRefusal(unittest.TestCase):
 
     def test_unset_secret_is_refused_naming_it(self):
         for name in ("POSTGRES_PASSWORD", "DATABASE_URL", "DATABASE_OWNER_URL", "AT_REST_ENCRYPTION_KEY",
-                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY"):
+                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY", "CLINIC_TIME_ZONE"):
             result, _ = compose_config({k: v for k, v in GOOD.items() if k != name})
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(f"{name} must be set", result.stderr)
 
     def test_empty_secret_is_refused_naming_it(self):
         for name in ("POSTGRES_PASSWORD", "DATABASE_URL", "DATABASE_OWNER_URL", "AT_REST_ENCRYPTION_KEY",
-                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY"):
+                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY", "CLINIC_TIME_ZONE"):
             result, _ = compose_config({**GOOD, name: ""})
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(f"{name} must be set", result.stderr)
@@ -161,7 +164,7 @@ class BringUpRefusal(unittest.TestCase):
         }
         result, _ = compose_config(template)
         self.assertNotEqual(result.returncode, 0)
-        self.assertRegex(result.stderr, r"(POSTGRES_PASSWORD|DATABASE_OWNER_URL|DATABASE_URL|AT_REST_ENCRYPTION_KEY|AT_REST_ENCRYPTION_KEY_ID|OBJECT_STORE_\w+_KEY) must be set")
+        self.assertRegex(result.stderr, r"(POSTGRES_PASSWORD|DATABASE_OWNER_URL|DATABASE_URL|AT_REST_ENCRYPTION_KEY|AT_REST_ENCRYPTION_KEY_ID|CLINIC_TIME_ZONE|OBJECT_STORE_\w+_KEY) must be set")
 
 
 if __name__ == "__main__":

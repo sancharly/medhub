@@ -962,6 +962,8 @@ export interface components {
             mustChangePassword: boolean;
             /** Sessionexpiresinseconds */
             sessionExpiresInSeconds: number;
+            /** Clinictimezone */
+            clinicTimeZone: string;
         };
         /** MeSummary */
         MeSummary: {

@@ -2,16 +2,12 @@
 id: ADD-026
 type: architecture-doc
 title: Deployment configuration, secrets and runtime users (SI-DEPLOY)
-status: approved
-version: "1.9"
+status: in_review
+version: "1.10"
 author: Carlos Santiago Liceras
 created: "2026-10-31"
-updated: "2026-12-12"
+updated: "2026-12-15"
 safety_class: B
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: 1d403a56650dfa0b2eb8ab819252a429c5e7a2635c9b8545e94dc5a1e498ffbd
-approval_note: self-approved
 links:
   - target: SR-026
     relation: implements
@@ -138,6 +134,7 @@ Settings consumed by the backend, the worker and the preflights: see `infra/DEPL
 [12-interfaces.md](../../design/12-interfaces.md). Settings added by CR-004: `DATABASE_OWNER_URL`,
 `TRUSTED_PROXIES`, `AT_REST_ENCRYPTION_KEY_ID`, `AT_REST_ENCRYPTION_RETIRED_KEYS`,
 `OBJECT_STORE_SSE_KEY`, `OBJECT_STORE_VOLUME`. Removed: `SESSION_SIGNING_KEY` (PRB-018).
+Setting added by CR-012: `CLINIC_TIME_ZONE` (TASK-268, SR-010 AC 1), the IANA name of the clinic's time zone: required, not secret, no default, validated when `Settings` is built (`Region/City` form, a name `zoneinfo` knows; an empty value, an unknown name, a fixed offset or an abbreviation is refused with a message naming the setting). The API lifespan, the worker module and `db-migrate` therefore exit non-zero before serving or consuming when it is wrong; Compose guards it with `:?` in the four Python services; `infra/.env.example` lists it and `infra/DEPLOY.md` documents it.
 
 ## Architecture narrative
 
@@ -179,3 +176,4 @@ names the setting; a missing grant makes a statement fail until the next `db-mig
 - 1.7 (2026-11-15) — TASK-225 (QA round 1, MEDIUM 3): the "CR-006 (planned)" marker is removed; the proxy body limit (TASK-135) and the pool settings (TASK-136) are implemented as described. The pool values are stated: code defaults 15, 5, 10, 30 s; deployed (Compose) `API_THREADPOOL_SIZE` 20, `DB_POOL_SIZE` 20, `DB_MAX_OVERFLOW` 20, `DB_POOL_TIMEOUT` 10 s (CR-006 D-24, D-25). Content change on an approved record, so the 1.6 approval record is cleared and the record returns to review.
 - 1.8 (2026-11-29) — TASK-245 (Document Writer): unit `U-DEP-SpaHeaders` added for the SPA Content-Security-Policy and Referrer-Policy and where they are set (TASK-247, CR-009); ADR-0025 added as a governing decision. Content change on an approved record, so the 1.7 approval record is removed. `in_review`. Round 2 (QA of TASK-245): the header locations are stated exactly (activation page `no-referrer`; the upload refusal has no upstream copy).
 - 1.9 (2026-12-11) — TASK-252 (CR-012, PRB-054): `U-DEP-RuntimeUsers` states that the backend image holds only `check_image_modules.py` and `migrate_object_store.py` under `/app/scripts`, the CI check, and how the seeder and the load test are copied in for a run. Content change on an approved record, so the 1.8 approval record is removed. `in_review`.
+- 1.10 (2026-12-15) — TASK-268 (CR-012 plan row 10f, PRB-117, D-15): `CLINIC_TIME_ZONE` added to the settings (required, validated at start-up, guarded in Compose). Content change on an approved record: approval cleared, `in_review`.

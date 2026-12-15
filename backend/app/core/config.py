@@ -12,6 +12,7 @@ from pydantic import PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.core.client_address import parse_trusted_proxies
+from app.core.clinic_time import zone_problem
 from app.core.secret_settings import keyring_problems, sse_key_problems
 
 _RETIRED_KEY = "session_signing_key"
@@ -58,6 +59,10 @@ class Settings(BaseSettings):
     # use it (Compose gives it to no Python service), so it is optional here; when present it must
     # be a valid key distinct from the field keys.
     object_store_sse_key: SecretStr | None = None
+
+    # The clinic's time zone (SR-010 AC 1, CR-012 D-15): the IANA name of the zone where
+    # appointments take place, required. Appointment times are typed, shown and mailed in it.
+    clinic_time_zone: str
 
     # Session timeouts (seconds)
     session_inactivity_clinical_seconds: int = 900
@@ -180,6 +185,14 @@ class Settings(BaseSettings):
         if text.startswith("["):
             return json.loads(text)  # a malformed list is refused; pydantic checks the items
         return [origin.strip() for origin in text.split(",") if origin.strip()]
+
+    @field_validator("clinic_time_zone")
+    @classmethod
+    def _check_clinic_time_zone(cls, value: str) -> str:
+        problem = zone_problem(value)
+        if problem:
+            raise ValueError(problem)  # names the setting; start-up is refused
+        return value.strip()
 
     @field_validator("trusted_proxies")
     @classmethod

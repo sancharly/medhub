@@ -14,6 +14,7 @@ from app.api.schemas.me import MeModulesResponse, MeResponse
 from app.auth.password import PasswordService
 from app.auth.session import Session as UserSession
 from app.auth.session import SessionService
+from app.core.config import get_settings
 from app.db.models.account import Account
 from app.db.repositories.group_repo import GroupRepository
 from app.db.repositories.module_repo import ModuleRepository
@@ -39,6 +40,7 @@ def get_me(
         created_at=actor.created_at,
         must_change_password=PasswordService().is_expired(actor),
         session_expires_in_seconds=svc.remaining_seconds(session),
+        clinic_time_zone=get_settings().clinic_time_zone,
     )
 
 

@@ -6,8 +6,13 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { apiClient } from "../../api";
 import type { CreateAppointmentRequest } from "../../api/generated/types";
+import { clinicWallTimeToIso } from "./clinicTime";
 
-export function CreateAppointmentForm() {
+interface CreateAppointmentFormProps {
+  clinicTimeZone: string;
+}
+
+export function CreateAppointmentForm({ clinicTimeZone }: CreateAppointmentFormProps) {
   const [doctorId, setDoctorId] = useState("");
   const [patientId, setPatientId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
@@ -26,10 +31,14 @@ export function CreateAppointmentForm() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    mutation.mutate({ doctorId, patientId, scheduledAt });
+    // The time typed is clinic time (SR-010 AC 1): it is sent with the clinic zone's offset.
+    if (!scheduledIso) return;
+    mutation.mutate({ doctorId, patientId, scheduledAt: scheduledIso });
   }
 
-  const isDisabled = !doctorId.trim() || !patientId.trim() || !scheduledAt;
+  const scheduledIso = scheduledAt ? clinicWallTimeToIso(scheduledAt, clinicTimeZone) : null;
+  const doesNotExist = Boolean(scheduledAt) && scheduledIso === null;
+  const isDisabled = !doctorId.trim() || !patientId.trim() || scheduledIso === null;
 
   return (
     <Box
@@ -56,6 +65,12 @@ export function CreateAppointmentForm() {
         value={scheduledAt}
         onChange={(e) => setScheduledAt(e.target.value)}
         slotProps={{ inputLabel: { shrink: true } }}
+        error={doesNotExist}
+        helperText={
+          doesNotExist
+            ? `That time does not exist in ${clinicTimeZone}: the clocks change then. Choose another time.`
+            : `Clinic time (${clinicTimeZone})`
+        }
         required
       />
       <Button type="submit" variant="contained" disabled={isDisabled}>

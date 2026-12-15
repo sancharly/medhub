@@ -98,6 +98,7 @@ def test_notification_task_email_failure_still_records_in_app() -> None:
         patch("app.db.repositories.account_repo.AccountRepository", mock_acct_repo_cls),
     ):
         mock_settings.return_value.public_base_url = "https://app.example.com"
+        mock_settings.return_value.clinic_time_zone = "Europe/Madrid"
 
         # Should NOT raise despite SMTP failure
         task_fn(appt_id)

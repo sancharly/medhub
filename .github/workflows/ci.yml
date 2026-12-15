@@ -81,6 +81,7 @@ jobs:
       SMTP_PASSWORD: testpassword
       AT_REST_ENCRYPTION_KEY: Y2ktYXQtcmVzdC1rZXktMzItYnl0ZXMtbG9uZyEhISE=
       AT_REST_ENCRYPTION_KEY_ID: ci
+      CLINIC_TIME_ZONE: Europe/Madrid
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -180,6 +181,7 @@ jobs:
       SMTP_PASSWORD: testpassword
       AT_REST_ENCRYPTION_KEY: Y2ktYXQtcmVzdC1rZXktMzItYnl0ZXMtbG9uZyEhISE=
       AT_REST_ENCRYPTION_KEY_ID: ci
+      CLINIC_TIME_ZONE: Europe/Madrid
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -288,6 +290,7 @@ jobs:
             echo "AT_REST_ENCRYPTION_KEY=$field_key"
             echo "OBJECT_STORE_SSE_KEY=$sse_key"
             echo "AT_REST_ENCRYPTION_KEY_ID=ci"
+            echo "CLINIC_TIME_ZONE=Europe/Madrid"
             echo "POSTGRES_PASSWORD=$pg"
             echo "DATABASE_OWNER_URL=postgresql://medhub:$pg@postgres:5432/medhub"
             echo "DATABASE_URL=postgresql://medhub_app:$app_pw@postgres:5432/medhub"

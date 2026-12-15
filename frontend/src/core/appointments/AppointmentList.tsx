@@ -5,10 +5,12 @@ import Typography from "@mui/material/Typography";
 import type { Appointment } from "../../api/generated/types";
 import { PatientActions } from "./PatientActions";
 import { StatusPill, type StatusPillSeverity } from "../theme/StatusPill";
+import { formatClinicTime } from "./clinicTime";
 
 interface AppointmentListProps {
   appointments: Appointment[];
   isPatient: boolean;
+  clinicTimeZone: string;
 }
 
 const STATUS_SEVERITY: Record<string, StatusPillSeverity> = {
@@ -17,7 +19,7 @@ const STATUS_SEVERITY: Record<string, StatusPillSeverity> = {
   DECLINED: "error",
 };
 
-export function AppointmentList({ appointments, isPatient }: AppointmentListProps) {
+export function AppointmentList({ appointments, isPatient, clinicTimeZone }: AppointmentListProps) {
   return (
     <List>
       {appointments.map((appt) => (
@@ -31,7 +33,7 @@ export function AppointmentList({ appointments, isPatient }: AppointmentListProp
                 Dr. {appt.doctorId} — Patient {appt.patientId}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {new Date(appt.scheduledAt).toLocaleString()}
+                {formatClinicTime(appt.scheduledAt, clinicTimeZone)}
               </Typography>
             </Box>
             <StatusPill
