@@ -43,7 +43,9 @@ export function DeleteConfirmDialog({
         </Alert>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel} autoFocus>
+          Cancel
+        </Button>
         <Button onClick={onConfirm} color="error" variant="contained">
           Delete permanently
         </Button>

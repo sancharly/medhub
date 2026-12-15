@@ -2,8 +2,8 @@
 id: RISK-008
 type: risk
 title: Personal data retained, copied or erased contrary to its lawful basis
-status: approved
-version: "1.12"
+status: in_review
+version: "1.13"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-15"
@@ -15,10 +15,6 @@ probability_initial: 3
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-15"
-approved_digest: e5897e626e912fa87985c592c64da7cb8d75f9d54e00c3bd3653525c90273aae
-approval_note: self-approved
 links:
   - target: SOUP-014
     relation: relates_to
@@ -66,7 +62,7 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | Codes and addresses encrypted in the broker (CR-012, PRB-074) | Design | SR-022, SR-043; TASK-251 | none yet (planned: TS-017) |
 | Later erasures applied again after a restore; age of backups bounded (CR-012) | Information | TASK-254 | none yet (planned: the TASK-254 rehearsal) |
 | Release declared not for real patient data until the legal review of record retention (CR-012 D-2) | Information | TASK-259 | none yet (planned: REL-001) |
-| Explicit confirmation showing the account's address and type before deletion | Protective | SR-034 AC 6; TASK-095, TASK-262 (PRB-111) | TS-003 TC-003.4: `AccountsPage.test.tsx` body-asserting delete tests (the screen sends the row's address and type) and `backend/tests/api/test_last_sysadmin.py::test_the_delete_confirmation_built_from_the_account_list_is_accepted` (the real API accepts them) |
+| Explicit confirmation showing the account's address and type before deletion, with the focus on Cancel (SR-027 AC 5) | Protective | SR-034 AC 6; TASK-095, TASK-262 (PRB-111); TASK-269 (PRB-116) | TS-003 TC-003.4: `AccountsPage.test.tsx` body-asserting delete tests (the screen sends the row's address and type) and the focus-on-Cancel test (TASK-269) and `backend/tests/api/test_last_sysadmin.py::test_the_delete_confirmation_built_from_the_account_list_is_accepted` (the real API accepts them) |
 | Two controls, so an erased account cannot be made active: reactivation only from DEACTIVATED and deactivation only from ACTIVE, each reading the account row under a row lock (CR-012, PRB-115) | Design | SR-034 AC 1, AC 4; TASK-264 | TS-003 TC-003.4 and TC-003.12: `backend/tests/api/test_reactivate_only_deactivated.py` (real PostgreSQL: the refusals of a DELETED, an INACTIVE and an ACTIVE account to reactivate, of a DELETED, an INACTIVE and a DEACTIVATED account to deactivate, the two-call path, and the two races with an erasure) |
 | PII scrubbing for worker and notification logs | Protective | TASK-138 | TS-017 TC-017.1 to TC-017.3 (the same tests as the row below); passed 2026-11-15 on the branch head, TASK-226 regression |
 | Encryption at rest so residual copies are unreadable without keys | Protective | SR-022 | TR-001, TS-008 |
@@ -151,3 +147,4 @@ erasure that did not commit, whose code matches no dataset. Probability judged u
 - 1.10 (2026-12-14) — TASK-262 (PRB-111): the control row "Explicit confirmation showing the account's address and type before deletion" names TASK-262 and the web body test and API test that verify it. Scores unchanged. Content change on an approved record, so the approval record is cleared and the record returns to review for the human.
 - 1.11 (2026-12-15) — TASK-264 (PRB-115): control row added "Reactivation only from DEACTIVATED, under a row lock; an erased account cannot be made active", verified by TS-003 TC-003.4. Scores unchanged. Content change; still `in_review`, for the human.
 - 1.12 (2026-12-15) — TASK-264 round 2 (CR-012 D-17, SR-034 AC 1 version 1.6): the control row names both controls (deactivation only from ACTIVE, reactivation only from DEACTIVATED, each under a row lock) and TS-003 TC-003.12. Scores unchanged. Content change; still `in_review`, for the human.
+- 1.13 (2026-12-15) — TASK-269 (PRB-116): the control row "Explicit confirmation showing the account's address and type before deletion" adds the focus on Cancel (SR-027 AC 5) and names TASK-269 and its test. Scores unchanged. Content change on an approved record: approval cleared, `in_review`, for the human.

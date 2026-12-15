@@ -390,6 +390,60 @@ describe("AccountsPage", () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
+  it("TASK-269 AC 1 (PRB-116, SR-027 AC 5): Delete opens with the focus on Cancel, and Enter closes it without a request", async () => {
+    const deleteSpy = vi.fn();
+    server.use(
+      http.get(`${BASE}/accounts`, () => HttpResponse.json(accountsResponse)),
+      http.delete(`${BASE}/accounts/u1`, () => {
+        deleteSpy();
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    renderPage(sysadminMe);
+    await waitFor(() => {
+      expect(screen.getByText(/Alice/)).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getAllByRole("button", { name: /delete/i })[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
+
+  it("TASK-269 AC 2 (PRB-120): the name and the e-mail break inside a word, and the row actions wrap", async () => {
+    server.use(
+      http.get(`${BASE}/accounts`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              ...accounts[0],
+              surname: "Wolfeschlegelsteinhausenberger",
+              email: "erased-0a1b2c3d-0000-4000-8000-000000000001@deleted.invalid",
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 20,
+        })
+      )
+    );
+
+    renderPage(sysadminMe);
+    const name = await screen.findByRole("cell", { name: /Wolfeschlegelsteinhausenberger/ });
+    expect(name).toHaveStyle({ overflowWrap: "anywhere" });
+    expect(screen.getByRole("cell", { name: /@deleted\.invalid/ })).toHaveStyle({
+      overflowWrap: "anywhere",
+    });
+    const actions = screen.getByRole("button", { name: "Delete" }).parentElement;
+    expect(actions).toHaveStyle({ flexWrap: "wrap" });
+  });
+
   // TASK-266 (PRB-112): 23 accounts, 20 to a page. The server pages the list; the page offers the others.
   function pagedAccounts() {
     const rows = Array.from({ length: 23 }, (_, i) => ({

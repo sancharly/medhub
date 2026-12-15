@@ -2,11 +2,11 @@
 id: "PRB-116"
 type: problem-report
 title: "The Delete Account dialog does not put the keyboard focus on Cancel"
-status: investigating
-version: "1.2"
+status: resolved
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-15"
 criticality: minor
 links:
   - target: "SR-027"
@@ -42,12 +42,12 @@ Safety-relevant through RISK-008: the dialog is the confirmation of an irreversi
 
 ## Resolution
 
-The TASK-111 spec that states the correct behaviour (`profile.pw.ts: the Delete Account dialog puts the focus on Cancel`) carries `test.fail` naming this PRB; it is expected to fail until the fix, and the annotation is removed with it.
-
-Planned resolution: Corrected by TASK-269 in CR-012 (plan row 10g, D-14).
+Corrected by TASK-269 in CR-012 (plan row 10g, D-14). `DeleteConfirmDialog.tsx` sets `autoFocus` on its Cancel button, so the keyboard focus starts on the cancel action of the irreversible erasure dialog (SR-027 AC 5, RISK-008); the dialog keeps its content (address, type, retrieval-code warning). `AccountsPage.test.tsx` opens Delete and asserts that Cancel has the focus and that Enter closes the dialog with no request (it failed before the change), and the `test.fail` of the TASK-111 spec `profile.pw.ts: opens the deletion confirmation with the focus on Cancel (PRB-116)` is removed, so the spec must pass on Chromium, Firefox and WebKit.
 
 ## Version history
 
 - 1.0 (2026-12-14) — Raised during TASK-111. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-14) — TASK-111 QA round 1: safety evaluation rewritten with the RISK it contributes to (or why it is not safety-relevant), Resolution states what the specs really do, criticality proposed in the frontmatter and the body agree.
 - 1.2 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10g): `open` to `investigating`; Resolution names the planned correction (TASK-269). Criticality unchanged, for the human.
+- 1.3 (2026-12-15) — TASK-269 (CR-012 plan row 10g): Resolution filled with the correction and its verification. Status and criticality unchanged.
+- 1.4 (2026-12-15) — QA approved TASK-269: `investigating` to `resolved`. Criticality unchanged; closing is the human's, in MedTrace.

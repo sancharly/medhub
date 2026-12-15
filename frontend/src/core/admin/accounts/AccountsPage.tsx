@@ -66,6 +66,9 @@ export function AccountsPage() {
             page={Math.min(page, pageCount - 1)}
             rowsPerPage={pageSize}
             rowsPerPageOptions={[20, 50, 100]}
+            sx={{
+              "& .MuiTablePagination-toolbar": { flexWrap: "wrap", justifyContent: "flex-end" },
+            }}
             onPageChange={(_event, next) => setPage(next)}
             onRowsPerPageChange={(event) => {
               setPageSize(Number(event.target.value));

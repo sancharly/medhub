@@ -201,10 +201,8 @@ test.describe("a system administrator manages an account and a group on the page
     await expectNoPageErrors(seen);
   });
 
-  // PRB-116: the Delete Account dialog is not the shared confirmation dialog and does not put the focus on Cancel
-  // (SR-027 AC 5). Expected to fail until PRB-116 is corrected, then `test.fail` goes.
+  // PRB-116 (corrected by TASK-269): the Delete Account dialog puts the focus on Cancel (SR-027 AC 5).
   test("opens the deletion confirmation with the focus on Cancel (PRB-116)", async ({ page }) => {
-    test.fail(true, "PRB-116: the Delete Account dialog does not focus Cancel");
     await signInThroughPage(page, kept.sysadmin);
     const row = await findAccountRow(page, new RegExp(member.email));
     await row.getByRole("button", { name: "Delete" }).click();

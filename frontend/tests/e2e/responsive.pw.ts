@@ -265,16 +265,12 @@ for (const size of WIDTHS) {
       });
     }
 
-    // PRB-120: the account list is wider than the phone and the tablet, and the layout hides the overflow, so the
-    // Deactivate and Delete buttons of the rows are out of reach. In Firefox at 1280 px the table also overflows
-    // with the fixed list above (an unbreakable 30-letter surname and three erased addresses): every repeat
-    // in Firefox (12 of 12 on the final code), while Chromium and WebKit fit every time. Expected to fail there until PRB-120 is corrected, then
-    // the `test.fail` goes.
-    test("the account list fits", async ({ page, browserName }) => {
-      test.fail(
-        size.width < 900 || browserName === "firefox",
-        "PRB-120: the Actions column of the account list lies outside the viewport"
-      );
+    // PRB-120 (corrected by TASK-269): the account list fits at every width, with the row buttons inside the viewport.
+    // The fixed list below holds an unbreakable 30-letter surname and three erased accounts. The erased address
+    // `erased-<uuid>@deleted.invalid` cannot be broken at a hyphen or a space, and it is that address which
+    // widened the table in Firefox at 1280 px (the surname alone fits); at 375 and 768 px the Actions column
+    // lay outside the viewport on every engine.
+    test("the account list fits", async ({ page }) => {
       // The list the page shows is fixed, so every engine and every run judges the same table.
       await page.route(/\/api\/v1\/accounts(\?.*)?$/, (route) =>
         route.request().method() === "GET"
@@ -297,6 +293,14 @@ for (const size of WIDTHS) {
         "system administrator"
       );
       expect(summary(findings)).toEqual([]);
+      // The buttons are not only inside the viewport, they can be pressed: Delete of the row with the long
+      // surname opens its confirmation, and Cancel closes it without a request.
+      const long = page.getByRole("row", { name: /Wolfeschlegelsteinhausenberger/ });
+      await long.getByRole("button", { name: "Delete" }).click();
+      const dialog = page.getByRole("dialog", { name: "Delete Account" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
       await expectNoPageErrors(seen);
     });
 

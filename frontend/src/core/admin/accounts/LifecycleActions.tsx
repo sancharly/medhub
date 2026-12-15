@@ -55,7 +55,7 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
   });
 
   return (
-    <Box sx={{ display: "flex", gap: 1 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
       {account.state === "ACTIVE" && (
         <Button
           size="small"
