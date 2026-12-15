@@ -3,13 +3,13 @@ id: ADD-008
 type: architecture-doc
 title: Identity & Account Lifecycle (SI-IDENTITY)
 status: approved
-version: "1.10"
+version: "1.12"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-14"
-approved_digest: d9b3cdbb97127be230245dbee5d676aede8db067965122c4d175e0f293f21c4e
+approved_on: "2026-12-15"
+approved_digest: 085b4a34e7bfd0baf79adc5ed2f5c1c1401a4606c8f91250536abd65f11b7c7b
 approval_note: self-approved
 links:
   - target: SR-003
@@ -49,6 +49,7 @@ Account CRUD, role-constrained creation, first system administrator, activation,
 - `U-ID-Activation` — single-use 72h token, password-set, activate, resend (SR-033). The e-mailed link is `/activation/<token>`, the SPA route; resend is a decision of `U-AUTHZ-Policy` (`activation:resend`). The token is hashed at rest and never logged (SR-043 AC 4).
 - `U-ID-Lifecycle` — deactivate/reactivate (session kill ≤30s), delete+confirm, email release (SR-034). Each action is a decision of `U-AUTHZ-Policy` (`account:deactivate`, `account:reactivate`, `account:delete`). A failed enqueue of the session-kill task logs a WARNING with the account id (PRB-013 stays open).
   **CR-012 (TASK-261, D-13, SR-034 AC 9):** deactivation and erasure share one rule, in `app/identity/sysadmin_guard.py`: when the target is a SYSADMIN and the set of ACTIVE system administrators is exactly that target, the change is refused (an INACTIVE/pending, DEACTIVATED or DELETED target is not in the set, so removing it is allowed). The check runs after `pg_advisory_xact_lock` on a key of its own (`0x4D485341`, apart from the bootstrap command's `0x4D485359`), taken only for a SYSADMIN target, before any change and, for erasure, before the account-row `FOR UPDATE`; the lock is released with the transaction, so a second removal waits, then reads what the first committed. Nothing waits for the advisory lock while holding a row lock, so it cannot deadlock with the erasure's lock. The refusal raises `LastActiveSystemAdministratorProblem` (409, type `last-active-system-administrator`, rule of the same name; an additive response of `POST /accounts/{id}/deactivate` and `DELETE /accounts/{id}`), writes one FAILURE audit row (`ACCOUNT_DELETED` or `ACCOUNT_DEACTIVATED`, actor and target account id only, independent per ADR-0016), and the request's rollback leaves everything as it was: no dataset, e-mail, pending deletion or ended session. Other account types take no lock. The web app shows the problem's `detail` beside the row (`LifecycleActions`).
+  **CR-012 (TASK-264, D-16, D-17, SR-034 AC 1, AC 4, PRB-115):** the account state machine has two guarded transitions: deactivation is ACTIVE to DEACTIVATED and reactivation is DEACTIVATED to ACTIVE, and neither runs from any other state, so an erased (DELETED) or never-activated (INACTIVE) account cannot reach ACTIVE through them. `LifecycleService.deactivate` first applies the last-administrator rule (advisory lock, before any row lock, as the erasure does), then reads the account `FOR UPDATE` and refuses a non-ACTIVE one with `AccountNotActiveProblem` (409, type `account-not-active`, an additive response of `POST /accounts/{id}/deactivate`), no change and one FAILURE `ACCOUNT_DEACTIVATED` audit row with the account id only. Reactivation: `LifecycleService.reactivate` reads the account `FOR UPDATE` (`AccountRepository.get_by_id_for_update`), so a reactivation racing an erasure waits for it and then sees DELETED. From INACTIVE, ACTIVE or DELETED it raises `AccountNotDeactivatedProblem` (409, type `account-not-deactivated`, an additive response of `POST /accounts/{id}/reactivate`), changes nothing and writes one FAILURE audit row (`ACCOUNT_REACTIVATED`, actor and target account id only, independent per ADR-0016); a DELETED account is answered like any other state, because the list shows the erased row. The web app offers Reactivate on DEACTIVATED rows only and shows the problem's `detail` (`LifecycleActions`).
 - `U-ID-Erasure` — deletion as anonymization into a retained anonymized dataset; generates the user-held anonymization code, stores only its salted KDF hash, sets the 5-year retention deadline, and authorizes code-based retrieval (SR-024, ADR-0013).
   **CR-006 (TASK-141, D-5, D-11):** the retrieval-code e-mail is enqueued before the sessions
   are invalidated, inside the request's transaction; if it cannot be enqueued the erasure logs one WARNING
@@ -112,3 +113,5 @@ Participates in RISK-002, RISK-008 (see `docs/risks/`); the control measures are
 - 1.8 (2026-12-12) — TASK-253 QA round 1 (M-1, M-2, M-3): the deletion runs only in the lifespan loop, a failed row goes to the back by `attempts`, the store client is bounded. Still `in_review`, no approval.
 - 1.9 (2026-12-12) — TASK-115 (CR-012 D-3, SR-032 AC 8): new unit `U-ID-Bootstrap` (the first system administrator command). Content change: still `in_review`, no approval.
 - 1.10 (2026-12-13) — TASK-261 (CR-012 D-13, SR-034 AC 9): `U-ID-Lifecycle` and `U-ID-Erasure` refuse to remove the last active system administrator, serialised by an advisory lock. Content change on an approved record: approval fields cleared, `in_review`. QA round 1 (M-1): the `U-ID-Bootstrap` text no longer says the last administrator can be erased.
+- 1.11 (2026-12-15) — TASK-264 (CR-012 D-16, SR-034 AC 4, PRB-115): `U-ID-Lifecycle` reactivates only a DEACTIVATED account, under a row lock, and refuses any other state with a 409 and a FAILURE audit row. Content change on an approved record: approval fields cleared, `in_review`.
+- 1.12 (2026-12-15) — TASK-264 round 2 (CR-012 D-17, SR-034 AC 1): `U-ID-Lifecycle` deactivates only an ACTIVE account, under a row lock, and refuses any other state with a 409 and a FAILURE audit row. Content change; still `in_review`.

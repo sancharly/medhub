@@ -929,7 +929,7 @@
             "description": "Successful Response"
           },
           "409": {
-            "description": "The account is the only active system administrator (problem type last-active-system-administrator); nothing was changed."
+            "description": "The account is the only active system administrator (problem type last-active-system-administrator) or is not active (problem type account-not-active); nothing was changed."
           },
           "422": {
             "description": "Validation Error",
@@ -1010,6 +1010,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The account is not deactivated (problem type account-not-deactivated); nothing was changed."
           },
           "422": {
             "description": "Validation Error",

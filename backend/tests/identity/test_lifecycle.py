@@ -28,6 +28,7 @@ def _make_account(user_type: UserType) -> Account:
 def _build_svc(target: Account | None) -> tuple[LifecycleService, MagicMock]:
     mock_repo = MagicMock()
     mock_repo.get_by_id.return_value = target
+    mock_repo.get_by_id_for_update.return_value = target
     r = fakeredis.FakeRedis()
     session_svc = SessionService(r)
     mock_audit = MagicMock()
@@ -88,6 +89,7 @@ def test_reactivate_non_sysadmin_raises() -> None:
 def test_reactivate_audits_event() -> None:
     actor = _make_account(UserType.SYSADMIN)
     target = _make_account(UserType.PATIENT)
+    target.status = AccountStatus.DEACTIVATED
     svc, mock_audit = _build_svc(target)
     svc.reactivate(actor, target.id)
     assert "ACCOUNT_REACTIVATED" in str(mock_audit.record.call_args)
@@ -102,6 +104,7 @@ def test_deactivate_flush_called_before_invalidate_all() -> None:
 
     mock_repo = MagicMock()
     mock_repo.get_by_id.return_value = target
+    mock_repo.get_by_id_for_update.return_value = target
     mock_repo.flush.side_effect = lambda: call_order.append("flush")
 
     mock_session_svc = MagicMock()

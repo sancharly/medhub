@@ -68,7 +68,15 @@ _LAST_SYSADMIN_409 = {
 @router.post(
     "/{account_id}/deactivate",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={409: _LAST_SYSADMIN_409},
+    responses={
+        409: {
+            "description": (
+                "The account is the only active system administrator (problem type "
+                "last-active-system-administrator) or is not active (problem type "
+                "account-not-active); nothing was changed."
+            )
+        }
+    },
 )
 def deactivate_account(
     account_id: uuid.UUID,
@@ -79,7 +87,18 @@ def deactivate_account(
     svc.deactivate(actor, account_id)
 
 
-@router.post("/{account_id}/reactivate", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/{account_id}/reactivate",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        409: {
+            "description": (
+                "The account is not deactivated (problem type account-not-deactivated); "
+                "nothing was changed."
+            )
+        }
+    },
+)
 def reactivate_account(
     account_id: uuid.UUID,
     actor: Account = Depends(get_current_user),

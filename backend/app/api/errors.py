@@ -166,6 +166,48 @@ class LastActiveSystemAdministratorProblem(ProblemError):
         )
 
 
+class AccountNotDeactivatedProblem(ProblemError):
+    """Reactivation was asked for an account that is not DEACTIVATED (SR-034 AC 4, PRB-115).
+
+    Nothing was changed. The message names no account and no address.
+    """
+
+    status = 409
+    title = "Conflict"
+    type_slug = "account-not-deactivated"
+
+    def __init__(
+        self,
+        detail: str = "Only a deactivated account can be reactivated. Nothing was changed.",
+    ) -> None:
+        super().__init__(
+            detail,
+            errors=[
+                ProblemDetail(field="account_id", rule="account-not-deactivated", message=detail)
+            ],
+        )
+
+
+class AccountNotActiveProblem(ProblemError):
+    """Deactivation was asked for an account that is not ACTIVE (SR-034 AC 1, PRB-115).
+
+    Nothing was changed. The message names no account and no address.
+    """
+
+    status = 409
+    title = "Conflict"
+    type_slug = "account-not-active"
+
+    def __init__(
+        self,
+        detail: str = "Only an active account can be deactivated. Nothing was changed.",
+    ) -> None:
+        super().__init__(
+            detail,
+            errors=[ProblemDetail(field="account_id", rule="account-not-active", message=detail)],
+        )
+
+
 class RateLimitedError(ProblemError):
     status = 429
     title = "Too Many Requests"

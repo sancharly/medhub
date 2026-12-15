@@ -240,13 +240,14 @@ def test_only_active_administrators_count(factory, sessions, monkeypatch) -> Non
     assert _erase(_client(monkeypatch, pending, sessions), active)[0].status_code == 409
     assert _status(factory, active) == AccountStatus.ACTIVE
 
-    # none of these removes an active administrator
-    assert _deactivate(client, deactivated).status_code == 204
-    assert _deactivate(client, pending).status_code == 204
+    # none of these removes an active administrator; a deactivation of a non-active account is
+    # refused for that reason (TASK-264, account-not-active), not by the last-administrator rule
+    assert _deactivate(client, deactivated).status_code == 409
+    assert _deactivate(client, pending).status_code == 409
     assert _erase(client, deactivated)[0].status_code == 200
     assert _erase(client, pending)[0].status_code == 200
     assert _status(factory, active) == AccountStatus.ACTIVE
-    assert len(_failure_rows(factory)) == 2
+    assert len(_failure_rows(factory)) == 4
 
 
 def test_other_account_types_are_unaffected_and_take_no_lock(

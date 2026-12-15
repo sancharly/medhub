@@ -2,11 +2,11 @@
 id: RISK-008
 type: risk
 title: Personal data retained, copied or erased contrary to its lawful basis
-status: in_review
-version: "1.10"
+status: approved
+version: "1.12"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
 hazard: "PHI or PII living outside the controlled lifecycle: retained past its basis, copied into logs, or erased while still clinically or legally needed."
 cause: Worker logs write email addresses as structured fields, a retention sweep fails silently, an erasure is requested by mistake or against a duty to keep the record, or a restored backup brings erased data back → personal data exists in an uncontrolled copy, or required data is gone → the obligation in SR-024 and the GDPR requirement cannot be met.
 harm: Privacy harm to the patient and a regulatory breach; in the erase-too-much direction, loss of clinical history.
@@ -15,6 +15,10 @@ probability_initial: 3
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: e5897e626e912fa87985c592c64da7cb8d75f9d54e00c3bd3653525c90273aae
+approval_note: self-approved
 links:
   - target: SOUP-014
     relation: relates_to
@@ -63,6 +67,7 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | Later erasures applied again after a restore; age of backups bounded (CR-012) | Information | TASK-254 | none yet (planned: the TASK-254 rehearsal) |
 | Release declared not for real patient data until the legal review of record retention (CR-012 D-2) | Information | TASK-259 | none yet (planned: REL-001) |
 | Explicit confirmation showing the account's address and type before deletion | Protective | SR-034 AC 6; TASK-095, TASK-262 (PRB-111) | TS-003 TC-003.4: `AccountsPage.test.tsx` body-asserting delete tests (the screen sends the row's address and type) and `backend/tests/api/test_last_sysadmin.py::test_the_delete_confirmation_built_from_the_account_list_is_accepted` (the real API accepts them) |
+| Two controls, so an erased account cannot be made active: reactivation only from DEACTIVATED and deactivation only from ACTIVE, each reading the account row under a row lock (CR-012, PRB-115) | Design | SR-034 AC 1, AC 4; TASK-264 | TS-003 TC-003.4 and TC-003.12: `backend/tests/api/test_reactivate_only_deactivated.py` (real PostgreSQL: the refusals of a DELETED, an INACTIVE and an ACTIVE account to reactivate, of a DELETED, an INACTIVE and a DEACTIVATED account to deactivate, the two-call path, and the two races with an erasure) |
 | PII scrubbing for worker and notification logs | Protective | TASK-138 | TS-017 TC-017.1 to TC-017.3 (the same tests as the row below); passed 2026-11-15 on the branch head, TASK-226 regression |
 | Encryption at rest so residual copies are unreadable without keys | Protective | SR-022 | TR-001, TS-008 |
 | Identifiers instead of personal data at every log call; one redaction filter on every handler of the API, worker and scheduler; log-capture tests of both worker paths and of an arbitrary structured field (CR-004) | Design | SR-043; TASK-138 | TS-017 TC-017.1..3, TC-017.5, TC-017.6; started stack: `infra/log-secrets-check.sh` found no password, token, retrieval code or `infra/.env` secret in six service logs |
@@ -144,3 +149,5 @@ erasure that did not commit, whose code matches no dataset. Probability judged u
 - 1.8 (2026-11-15) — TASK-226 (CR-006 verification): the log-scrubbing row ("none yet") names TS-017 TC-017.1 to TC-017.3; the executed tests of the CR-006 rows dated; re-scored from that evidence, 2 × 2 → acceptable, unchanged. Content change, so the record stays `in_review` for the owner's acceptance.
 - 1.9 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): irreversible deletion, file deletion retries, backups and the D-2 residual assessed. **Proposed residual 2 × 2 → acceptable becomes 3 × 2 → alarp** (severity raised, ALARP justification added), for the human to decide. Content change, so the approval record is cleared and the record returns to review.
 - 1.10 (2026-12-14) — TASK-262 (PRB-111): the control row "Explicit confirmation showing the account's address and type before deletion" names TASK-262 and the web body test and API test that verify it. Scores unchanged. Content change on an approved record, so the approval record is cleared and the record returns to review for the human.
+- 1.11 (2026-12-15) — TASK-264 (PRB-115): control row added "Reactivation only from DEACTIVATED, under a row lock; an erased account cannot be made active", verified by TS-003 TC-003.4. Scores unchanged. Content change; still `in_review`, for the human.
+- 1.12 (2026-12-15) — TASK-264 round 2 (CR-012 D-17, SR-034 AC 1 version 1.6): the control row names both controls (deactivation only from ACTIVE, reactivation only from DEACTIVATED, each under a row lock) and TS-003 TC-003.12. Scores unchanged. Content change; still `in_review`, for the human.

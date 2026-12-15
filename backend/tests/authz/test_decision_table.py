@@ -378,6 +378,7 @@ def test_deactivate_by_role_and_relation(
     target = _target_for(actor, relation)
     repo = MagicMock()
     repo.get_by_id.return_value = target
+    repo.get_by_id_for_update.return_value = target
     svc = _lifecycle_service(repo)
 
     with patch("app.workers.session_tasks.propagate_session_kill"):
@@ -395,7 +396,7 @@ def test_reactivate_by_role_and_relation(
     target = _target_for(actor, relation)
     target.status = AccountStatus.DEACTIVATED
     repo = MagicMock()
-    repo.get_by_id.return_value = target
+    repo.get_by_id_for_update.return_value = target
     svc = _lifecycle_service(repo)
 
     _assert_outcome(lambda: svc.reactivate(actor, target.id), expected)
@@ -409,10 +410,12 @@ def test_lifecycle_refusal_precedes_the_lookup(role: UserType, method: str) -> N
     """SR-034 AC 1: a refused actor gets 403 even for an unknown account (no 404 oracle)."""
     repo = MagicMock()
     repo.get_by_id.return_value = None
+    repo.get_by_id_for_update.return_value = None
     expected = DENY_DEACTIVATE if method == "deactivate" else DENY_REACTIVATE
     svc = _lifecycle_service(repo)
     _assert_outcome(lambda: getattr(svc, method)(_account(role), uuid.uuid4()), expected)
     assert not repo.get_by_id.called
+    assert not repo.get_by_id_for_update.called
 
 
 @pytest.mark.parametrize("method", ["deactivate", "reactivate"])

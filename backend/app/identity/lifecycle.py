@@ -5,7 +5,11 @@ from __future__ import annotations
 import logging
 import uuid
 
-from app.api.errors import AuthorizationError
+from app.api.errors import (
+    AccountNotActiveProblem,
+    AccountNotDeactivatedProblem,
+    AuthorizationError,
+)
 from app.audit.actions import AuditAction
 from app.audit.service import AuditService
 from app.auth.session import SessionService
@@ -41,7 +45,7 @@ class LifecycleService:
         self._authz_svc = authz_svc
 
     def deactivate(self, actor: Account, account_id: uuid.UUID) -> None:
-        """Deactivate an account. SYSADMIN only. Rejects self-deactivation.
+        """Deactivate an ACTIVE account. SYSADMIN only. Rejects self-deactivation.
 
         Kills all existing sessions synchronously, then enqueues propagation.
         """
@@ -57,6 +61,8 @@ class LifecycleService:
 
             raise NotFoundError(f"Account {account_id} not found.")
 
+        # The last-administrator rule takes its advisory lock before the row lock below, as the
+        # erasure does, so the two cannot deadlock.
         refuse_removing_last_active_sysadmin(
             self._repo,
             self._audit_svc,
@@ -64,6 +70,19 @@ class LifecycleService:
             target=account,
             action=AuditAction.ACCOUNT_DEACTIVATED,
         )
+        # Only an ACTIVE account is deactivated, read under the row lock so a deactivation racing
+        # an erasure waits for it and then sees DELETED (SR-034 AC 1, PRB-115).
+        account = self._repo.get_by_id_for_update(account_id)
+        if account is None or account.status != AccountStatus.ACTIVE:
+            self._audit_svc.record(
+                actor=actor.id,
+                action=AuditAction.ACCOUNT_DEACTIVATED,
+                target_type="account",
+                target_id=str(account_id),
+                outcome=AuditOutcome.FAILURE,
+                ip=None,
+            )
+            raise AccountNotActiveProblem()
         account.status = AccountStatus.DEACTIVATED
 
         # Flush status change to DB before killing Redis sessions; ensures the account
@@ -93,16 +112,29 @@ class LifecycleService:
         )
 
     def reactivate(self, actor: Account, account_id: uuid.UUID) -> None:
-        """Reactivate a DEACTIVATED account. SYSADMIN only."""
+        """Reactivate a DEACTIVATED account only. SYSADMIN only (SR-034 AC 4)."""
         decision = self._authz_svc.decide(actor, "account:reactivate", _target(account_id))
         if not decision.allow:
             raise AuthorizationError("Only SYSADMIN can reactivate accounts.")
 
-        account = self._repo.get_by_id(account_id)
+        # The row stays locked until the transaction ends, so a reactivation racing an erasure
+        # waits for it and then sees DELETED (SR-034 AC 4, PRB-115).
+        account = self._repo.get_by_id_for_update(account_id)
         if account is None:
             from app.api.errors import NotFoundError  # noqa: PLC0415
 
             raise NotFoundError(f"Account {account_id} not found.")
+
+        if account.status != AccountStatus.DEACTIVATED:
+            self._audit_svc.record(
+                actor=actor.id,
+                action=AuditAction.ACCOUNT_REACTIVATED,
+                target_type="account",
+                target_id=str(account_id),
+                outcome=AuditOutcome.FAILURE,
+                ip=None,
+            )
+            raise AccountNotDeactivatedProblem()
 
         account.status = AccountStatus.ACTIVE
 

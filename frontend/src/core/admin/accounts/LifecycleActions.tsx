@@ -25,11 +25,15 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
   const deactivateMutation = useMutation({
     mutationFn: () => apiClient.deactivateAccount(account.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+    // A refusal means the row is stale: reload it
+    onError: () => queryClient.invalidateQueries({ queryKey: ["accounts"] }),
   });
 
   const reactivateMutation = useMutation({
     mutationFn: () => apiClient.reactivateAccount(account.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+    // A refusal means the row is stale: reload it
+    onError: () => queryClient.invalidateQueries({ queryKey: ["accounts"] }),
   });
 
   const deleteMutation = useMutation({
@@ -62,7 +66,7 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
           Deactivate
         </Button>
       )}
-      {account.state === "INACTIVE" && (
+      {account.state === "DEACTIVATED" && (
         <Button
           size="small"
           variant="outlined"
@@ -103,6 +107,11 @@ export function LifecycleActions({ account, isSelf }: LifecycleActionsProps) {
       {deactivateMutation.isError && (
         <Alert severity="error" sx={{ py: 0 }}>
           {refusalMessage(deactivateMutation.error, "The account could not be deactivated.")}
+        </Alert>
+      )}
+      {reactivateMutation.isError && (
+        <Alert severity="error" sx={{ py: 0 }}>
+          {refusalMessage(reactivateMutation.error, "The account could not be reactivated.")}
         </Alert>
       )}
       {deleteMutation.isError && (

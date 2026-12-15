@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.8"
+version: "1.9"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-14"
+updated: "2026-12-15"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -174,6 +174,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-14 | 2026-12-14, TASK-111 findings: the ten defects found by the end-to-end specs, PRB-112 to PRB-121, are corrected in this CR before Checkpoint D (TASK-263 to TASK-270). |
 | D-15 | 2026-12-14, plan gate, PRB-117: **option A**. Appointment times use the clinic's time zone, from a new required setting `CLINIC_TIME_ZONE`, in the form, the page and the e-mail, always labelled with the zone; the API rejects a time with no zone. SR-010 AC 1 and SR-035 AC 2 amended (SR-010 1.1, SR-035 1.3, `in_review`); the human re-approves them in MedTrace before TASK-268 is built. |
 | D-16 | 2026-12-14, plan gate: (a) SR-034 AC 4 gains "For an account in any other state the system refuses, changes nothing and records the refusal as a failure." (SR-034 1.5, `in_review`; TASK-264 waits for its re-approval). (b) SR-020 AC 3 states the minimum target size objectively: 24 by 24 CSS px, or the spacing exception of WCAG 2.2 SC 2.5.8 (SR-020 1.2, `in_review`). (c) The plan of TASK-263 to TASK-270 is approved, with the architect's choices: only active grants in `/me/consents` and 409 on revoking an inactive grant (TASK-263); accounts sorted by name and paged (TASK-266); group members added by e-mail address (TASK-270); a patient "My records" route (TASK-267). (d) ADR-0028 is accepted. |
+| D-17 | 2026-12-15, TASK-264 review (round 1): an erased or never-activated account could still be deactivated and then reactivated. Fixed in TASK-264: deactivation accepts only an ACTIVE account, reads the row `FOR UPDATE`, and refuses any other state with 409, no change and a FAILURE audit row. SR-034 AC 1 gains "Only an active account can be deactivated: for an account in any other state the system refuses, changes nothing and records the refusal as a failure." (SR-034 1.6, `in_review`; TASK-264 is committed only after its re-approval). |
 
 ## Scope
 
@@ -278,6 +279,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 ## Version history
 
 - 1.8 (2026-12-14) — Plan gate: D-15 decided (option A, clinic time zone) and D-16 added (SR-034 AC 4 sentence, SR-020 AC 3 minimum target size, plan of TASK-263 to TASK-270 approved with the architect's choices, ADR-0028 accepted). SR-010, SR-035 and SR-020 linked; SR-010, SR-020, SR-034 and SR-035 return to review for re-approval in MedTrace. Plan rows 10b, 10c, 10f and the plan risk updated. `in_progress`.
+- 1.9 (2026-12-15) — D-17 added (SR-034 AC 1, deactivation only of an active account, fixed in TASK-264). SR-034 returns to review for re-approval in MedTrace. `in_progress`.
 - 1.7 (2026-12-14) — D-14 (human: correct PRB-112 to PRB-121 in this CR before Checkpoint D) and D-15 (pending: PRB-117 time zone) added; the ten PRBs added as resolved by this CR; TASK-263 to TASK-270 planned as 10a to 10h with Checkpoint C2; ADR-0028 proposed; §7.4 rows added; RISK-001 and RISK-009 linked. `in_progress`.
 - 1.6 (2026-12-14) — PRB-111 added as resolved by this CR (human approval to plan it); TASK-262 planned as 8b, before Checkpoint C. `in_progress`.
 - 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.

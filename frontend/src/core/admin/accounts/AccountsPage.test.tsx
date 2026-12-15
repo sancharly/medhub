@@ -235,6 +235,100 @@ describe("AccountsPage", () => {
     expect(within(dialog).getByText(/released/i)).toBeInTheDocument();
   });
 
+  it("TASK-264 AC 4 (PRB-115): Reactivate is offered on DEACTIVATED rows only, Resend activation on INACTIVE rows only", async () => {
+    const reactivateSpy = vi.fn();
+    const rows = [
+      ...accounts,
+      {
+        id: "u3",
+        firstName: "Carol",
+        surname: "Lee",
+        email: "carol@test.com",
+        userType: "PATIENT",
+        state: "DEACTIVATED",
+        createdAt: "2024-01-01T00:00:00Z",
+      },
+      {
+        id: "u4",
+        firstName: "Dan",
+        surname: "Roe",
+        email: "erased-u4@deleted.invalid",
+        userType: "PATIENT",
+        state: "DELETED",
+        createdAt: "2024-01-01T00:00:00Z",
+      },
+    ];
+    server.use(
+      http.get(`${BASE}/accounts`, () =>
+        HttpResponse.json({ items: rows, total: rows.length, page: 1, pageSize: 20 })
+      ),
+      http.post(`${BASE}/accounts/u3/reactivate`, () => {
+        reactivateSpy();
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    renderPage(sysadminMe);
+    await waitFor(() => {
+      expect(screen.getByText(/Carol/)).toBeInTheDocument();
+    });
+
+    const rowOf = (email: string) => screen.getByText(email).closest("tr") as HTMLElement;
+    const names = (email: string) =>
+      within(rowOf(email))
+        .queryAllByRole("button")
+        .map((b) => b.textContent);
+    expect(names("alice@test.com")).toEqual(["Deactivate", "Delete"]);
+    expect(names("bob@test.com")).toEqual(["Resend activation", "Delete"]);
+    expect(names("carol@test.com")).toEqual(["Reactivate", "Delete"]);
+    expect(names("erased-u4@deleted.invalid")).toEqual([]);
+
+    await userEvent.click(
+      within(rowOf("carol@test.com")).getByRole("button", { name: "Reactivate" })
+    );
+    await waitFor(() => {
+      expect(reactivateSpy).toHaveBeenCalled();
+    });
+  });
+
+  it("TASK-264 AC 4 (PRB-115): the refusal to reactivate is shown", async () => {
+    const detail = "Only a deactivated account can be reactivated. Nothing was changed.";
+    let lists = 0;
+    server.use(
+      http.get(`${BASE}/accounts`, () => {
+        lists += 1;
+        return HttpResponse.json({
+          items: [{ ...accounts[0], id: "u3", email: "carol@test.com", state: "DEACTIVATED" }],
+          total: 1,
+          page: 1,
+          pageSize: 20,
+        });
+      }),
+      http.post(`${BASE}/accounts/u3/reactivate`, () =>
+        HttpResponse.json(
+          {
+            type: "https://medhub.example/errors/account-not-deactivated",
+            title: "Conflict",
+            status: 409,
+            detail,
+            instance: "/api/v1/accounts/u3/reactivate",
+            errors: [],
+          },
+          { status: 409, headers: { "content-type": "application/problem+json" } }
+        )
+      )
+    );
+
+    renderPage(sysadminMe);
+    await userEvent.click(await screen.findByRole("button", { name: "Reactivate" }));
+
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    // the stale row is reloaded
+    await waitFor(() => {
+      expect(lists).toBeGreaterThan(1);
+    });
+  });
+
   it("an admin can resend an activation email for an inactive account", async () => {
     const resendSpy = vi.fn();
 

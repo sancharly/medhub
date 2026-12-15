@@ -186,15 +186,18 @@ test.describe("a system administrator manages an account and a group on the page
     await expectNoPageErrors(seen);
   });
 
-  // PRB-115: "Reactivate" is offered on accounts that were never activated (INACTIVE) and not on a DEACTIVATED
-  // one, so the page cannot undo a deactivation. This test states the behaviour; it is expected to fail until
-  // PRB-115 is corrected, then `test.fail` goes.
+  // PRB-115: "Reactivate" is offered on a DEACTIVATED row, and the account then signs in again.
   test("reactivates the deactivated account on the page (PRB-115)", async ({ page }) => {
-    test.fail(true, "PRB-115: no Reactivate button on a DEACTIVATED account");
+    const seen = await watch(page);
     await signInThroughPage(page, kept.sysadmin);
     const row = page.getByRole("row", { name: new RegExp(member.email) });
+    await expect(row.getByRole("cell", { name: "DEACTIVATED", exact: true })).toBeVisible();
     await row.getByRole("button", { name: "Reactivate" }).click({ timeout: 5000 });
-    await expect(row).toContainText("ACTIVE");
+    // the state cell itself, not a substring that DEACTIVATED also contains
+    await expect(row.getByRole("cell", { name: "ACTIVE", exact: true })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Reactivate" })).toBeHidden();
+    expect(await signInStatus()).toBe(200);
+    await expectNoPageErrors(seen);
   });
 
   // PRB-116: the Delete Account dialog is not the shared confirmation dialog and does not put the focus on Cancel
@@ -213,10 +216,7 @@ test.describe("a system administrator manages an account and a group on the page
     page,
   }) => {
     const seen = await watch(page);
-    // The reactivation itself works through the API (PRB-115 is about the page).
-    const root = await Api.signedIn(BASE_URL, creds().sysadmin, creds().password);
-    await root.json("POST", `/accounts/${member.id}/reactivate`);
-    await root.dispose();
+    // The account was reactivated on the page by the test above (PRB-115).
     expect(await signInStatus()).toBe(200);
 
     const sent: { body: string | null }[] = [];
