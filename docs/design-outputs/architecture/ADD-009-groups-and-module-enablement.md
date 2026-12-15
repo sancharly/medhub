@@ -2,11 +2,15 @@
 id: ADD-009
 type: architecture-doc
 title: Groups & Module Enablement (SI-GROUPS)
-status: in_review
+status: approved
 version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: 696ad9ebe945d6a68da55fe8a429fadaed1ec5d0bd37887646133c33d7011da2
+approval_note: self-approved
 links:
   - target: SR-014
     relation: implements

@@ -2,11 +2,15 @@
 id: ADD-007
 type: architecture-doc
 title: Authorization & Consent (SI-AUTHZ)
-status: in_review
+status: approved
 version: "1.3"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: 9eed197cf81ce478ae82beeda020020099ecc033a93988826562dd0e3f73e017
+approval_note: self-approved
 links:
   - target: SR-004
     relation: implements

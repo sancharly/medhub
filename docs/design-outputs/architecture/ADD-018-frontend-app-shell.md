@@ -2,11 +2,15 @@
 id: ADD-018
 type: architecture-doc
 title: Frontend App Shell (SI-FE-SHELL)
-status: in_review
+status: approved
 version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: 76968e0fe894474ec70cd4d28c80d52a3982bfbadfaf5622bda9f0159d1e4c38
+approval_note: self-approved
 links:
   - target: SR-026
     relation: implements

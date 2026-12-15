@@ -2,11 +2,11 @@
 id: RISK-007
 type: risk
 title: Clinical information unavailable when needed
-status: in_review
+status: approved
 version: "1.24"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-14"
+updated: "2026-12-15"
 hazard: The application, its database, its object storage or its workers unavailable, or attachments unreadable.
 cause: Single-host outage, database or object-store failure, exhausted connection pool from a session leak, a missing storage SDK (PRB-002), an encryption key rotation that makes old rows unreadable, upload scratch space full under concurrent large uploads (PRB-092), a crafted Deflated DICOM object inflated without bound in the API process, or an optional module (the DICOM viewer) absent from the deployed image → the clinician cannot open the record → they proceed without it or wait.
 harm: Delayed care; decisions made without available history. No direct physical harm from the software itself.
@@ -15,6 +15,10 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-15"
+approved_digest: eae8801178230b9803e13a586bd488b581850d98be2fcc0e4c090630cecbe41b
+approval_note: self-approved
 links:
   - target: SOUP-020
     relation: relates_to
