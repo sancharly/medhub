@@ -3,7 +3,7 @@ id: "TASK-269"
 type: task
 title: "Focus Cancel in the Delete Account dialog and fit the account list to narrow screens"
 status: approved
-version: "1.3"
+version: "1.5"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-15"
@@ -88,9 +88,30 @@ Carried findings (not blocking):
 - L-2 AC 2 says every row action "is pressed". The spec presses one (Delete on the long-surname row). It checks every other action for position and cover through `elementFromPoint`. Accepted as evidence; say so in TS-012 at its next content change.
 - L-3 The `TablePagination` wrap (`AccountsPage.tsx`) is not recorded in this task's history or in the PRB-120 Resolution. Name it in the next record change.
 
+## QA check of the follow-up (2026-12-15): APPROVED
+
+The follow-up was checked on top of 5995c69. All findings are closed:
+- **M-1:** the hidden header is `1px` by `1px`, with margin -1 px, no padding or border, and `nowrap`. The probe ran on the rebuilt `dist/` at 375 and 768 px on all three engines and found the thead at (-1,-1), 1 by 1, clipped, and the menu button still reachable. Chromium's accessibility tree keeps 1 table, 8 rows and 35 cells, and 5 column headers named Name, Email, Role, Status and Actions. The new web test fails for three mutants: `width: 1` with `height: 1` (the old style), `height: 1` alone, and `width: "100%"`.
+- **L-1:** the responsive spec records DELETE requests and expects none after Cancel.
+- **L-2:** TS-012 1.12 states how "is pressed" is met.
+- **L-3:** the pagination wrap is recorded in 1.4 and in the PRB-120 Resolution.
+
+Checks, all on Node 20:
+- lint 0, typecheck 0, full vitest 923 passed and 24 skipped.
+- Prettier: the changed hunks are clean. Its remaining reports are in untouched lines, as before.
+- `git diff --check` is clean, and the records check reports 0 errors.
+- The e2e logs of 13:50 to 13:59 (rebuilt `dist/`): 144 passed and 3 skipped in each of two passes; `prb113` 1 passed.
+- Layout probe: no horizontal scroll, row buttons 64 by 44 px or larger, the focus on Cancel and Enter sending no DELETE, at 375, 768 and 1280 px on all three engines.
+
+Not blocking:
+- `top: 0; left: 0` were kept, so the hidden header still sits at the top of the document (1 px only).
+- Pre-existing: TC-012.7 in TS-012 still says "SR-020 1.2 is `in_review`", but SR-020 1.2 is approved. Correct this at the next TS-012 content change.
+
 ## Version history
 
 - 1.0 (2026-12-14) — Created (Software Architect role) for PRB-116 and PRB-120, CR-012 plan row 10g, GitHub sancharly/medhub#30. `draft`.
 - 1.1 (2026-12-14) — Plan approved by the human at the CR-012 plan gate (D-16). SR-020 AC 3 size decided (D-16). `draft`.
 - 1.2 (2026-12-15) — Implemented (Software Developer role): `autoFocus` on Cancel; below `md` the account list stacks each account with its actions wrapped under it, from `md` the table stays with breakable name and e-mail cells; web tests, the two `test.fail` removed, TS-012, TS-003, RISK-008, PRB-116 and PRB-120 updated. `in_review` for QA.
 - 1.3 (2026-12-15) — QA review round 1: APPROVED (M-1, L-1 to L-3 carried). `approved`.
+- 1.4 (2026-12-15) — Follow-up to QA round 1 (M-1, L-1 to L-3): the hidden header of the stacked list is 1 px by 1 px (`width: "1px"`, `height: "1px"`, not 100 %) with a web test that fails on the old style; the responsive spec records DELETE requests and expects none after Cancel; TS-012 says how AC 2's "is pressed" is met; the `TablePagination` toolbar wrap in `AccountsPage.tsx` (outside the plan, needed because the pagination of TASK-266 was 399 px wide at 375 px and put "Go to next page" outside the viewport) is recorded here and in the PRB-120 Resolution. `in_review` for QA.
+- 1.5 (2026-12-15) — QA check of the follow-up: APPROVED. `approved`.

@@ -3,7 +3,7 @@ id: "PRB-120"
 type: problem-report
 title: "The account list is wider than the phone and tablet widths and its row buttons are out of reach"
 status: resolved
-version: "1.5"
+version: "1.6"
 author: "Carlos Santiago Liceras"
 created: "2026-12-14"
 updated: "2026-12-15"
@@ -38,7 +38,7 @@ Not safety-relevant: the account list is complete through the API and, in Chromi
 
 ## Resolution
 
-Corrected by TASK-269 in CR-012 (plan row 10g, D-14). Below the `md` breakpoint (900 px) `AccountList.tsx` stacks each account as one row with its details first and its actions wrapped under them (`LifecycleActions` wraps), and the header row is hidden visually; from `md` the table stays. The name and e-mail cells break inside an unbroken word (`overflow-wrap: anywhere`), so a 30-letter surname or an erased address cannot widen the table. `AccountsPage.test.tsx` asserts the breakable cells and the wrapping actions (it failed before the change). The `test.fail` of the TASK-111 spec `responsive.pw.ts: the account list fits` is removed, so it must pass at 375, 768 and 1280 px on Chromium, Firefox and WebKit, judged on the fixed list, with every row action inside the viewport and the Delete button of the long-surname row pressed. As TASK-111 QA R3-L1 asked, the cause in Firefox at 1280 px is named as the erased address (the surname alone fits).
+Corrected by TASK-269 in CR-012 (plan row 10g, D-14). Below the `md` breakpoint (900 px) `AccountList.tsx` stacks each account as one row with its details first and its actions wrapped under them (`LifecycleActions` wraps), and the header row is hidden visually; from `md` the table stays. The name and e-mail cells break inside an unbroken word (`overflow-wrap: anywhere`), so a 30-letter surname or an erased address cannot widen the table. `AccountsPage.test.tsx` asserts the breakable cells and the wrapping actions (it failed before the change). The `test.fail` of the TASK-111 spec `responsive.pw.ts: the account list fits` is removed, so it must pass at 375, 768 and 1280 px on Chromium, Firefox and WebKit, judged on the fixed list, with every row action inside the viewport and the Delete button of the long-surname row pressed. The `TablePagination` toolbar of the page (TASK-266) wraps (`AccountsPage.tsx`), which the plan did not list: at 375 px the pagination was 399 px wide and put "Go to next page" outside the viewport. The header row hidden visually below `md` is 1 px by 1 px, so a screen reader does not land on a viewport-sized box. As TASK-111 QA R3-L1 asked, the cause in Firefox at 1280 px is named as the erased address (the surname alone fits).
 
 ## Version history
 
@@ -48,3 +48,4 @@ Corrected by TASK-269 in CR-012 (plan row 10g, D-14). Below the `md` breakpoint 
 - 1.3 (2026-12-14) — Records chore after TASK-111 landed (CR-012 plan row 10g): `open` to `investigating`; Resolution names the planned correction (TASK-269). Criticality unchanged, for the human.
 - 1.4 (2026-12-15) — TASK-269 (CR-012 plan row 10g): Resolution filled with the correction and its verification; Observed and Impact name the unbreakable erased address as the cause in Firefox at 1280 px (TASK-111 QA R3-L1). Status and criticality unchanged.
 - 1.5 (2026-12-15) — QA approved TASK-269: `investigating` to `resolved`. Criticality unchanged; closing is the human's, in MedTrace.
+- 1.6 (2026-12-15) — TASK-269 follow-up (QA L-3): Resolution names the `TablePagination` wrap and the 1 px hidden header. Status (`resolved`) and criticality unchanged.

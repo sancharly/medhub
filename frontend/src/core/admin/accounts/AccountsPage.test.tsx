@@ -444,6 +444,22 @@ describe("AccountsPage", () => {
     expect(actions).toHaveStyle({ flexWrap: "wrap" });
   });
 
+  it("TASK-269 QA (SR-020): below md the hidden header is 1px by 1px, not as large as the table", async () => {
+    server.use(http.get(`${BASE}/accounts`, () => HttpResponse.json(accountsResponse)));
+    renderPage(sysadminMe);
+    await screen.findByText(/Alice/);
+
+    // jsdom does not apply media queries, so read the rule emotion injected for the header
+    const css = Array.from(document.querySelectorAll("style"))
+      .map((style) => style.textContent ?? "")
+      .join("");
+    const rule = /@media[^{]*\{[^{}]*thead\{([^}]*)\}/.exec(css.replace(/\s+/g, ""));
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toContain("width:1px");
+    expect(rule![1]).toContain("height:1px");
+    expect(rule![1]).not.toMatch(/(^|;)(width|height):100%/);
+  });
+
   // TASK-266 (PRB-112): 23 accounts, 20 to a page. The server pages the list; the page offers the others.
   function pagedAccounts() {
     const rows = Array.from({ length: 23 }, (_, i) => ({

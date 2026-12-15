@@ -295,12 +295,17 @@ for (const size of WIDTHS) {
       expect(summary(findings)).toEqual([]);
       // The buttons are not only inside the viewport, they can be pressed: Delete of the row with the long
       // surname opens its confirmation, and Cancel closes it without a request.
+      const deletes: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() === "DELETE") deletes.push(request.url());
+      });
       const long = page.getByRole("row", { name: /Wolfeschlegelsteinhausenberger/ });
       await long.getByRole("button", { name: "Delete" }).click();
       const dialog = page.getByRole("dialog", { name: "Delete Account" });
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
+      expect(deletes).toEqual([]);
       await expectNoPageErrors(seen);
     });
 
