@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { clinicWallTimeToIso, formatClinicTime } from "./clinicTime";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clinicWallTime, clinicWallTimeToIso, formatClinicTime } from "./clinicTime";
 
 // TASK-268 (PRB-117, SR-010 AC 1, SR-035 AC 2): the typed time is clock time in the clinic's zone,
 // whatever zone the browser is in. vitest.config.ts puts the browser in America/New_York.
@@ -36,8 +36,19 @@ describe("clinicWallTimeToIso", () => {
     expect(clinicWallTimeToIso("2031-03-30T02:30", CLINIC)).toBeNull();
   });
 
-  it("takes the second occurrence of a time that happens twice when the clocks go back", () => {
-    expect(clinicWallTimeToIso("2031-10-26T02:30", CLINIC)).toBe("2031-10-26T02:30:00+01:00");
+  it("refuses a time that happens twice because the clocks go back", () => {
+    expect(clinicWallTimeToIso("2031-10-26T02:30", CLINIC)).toBeNull();
+    expect(clinicWallTimeToIso("2031-10-26T02:00", CLINIC)).toBeNull();
+    expect(clinicWallTimeToIso("2031-10-26T02:59", CLINIC)).toBeNull();
+  });
+
+  it("says why a time is refused", () => {
+    expect(clinicWallTime("2031-03-30T02:30", CLINIC)).toEqual({ problem: "skipped" });
+    expect(clinicWallTime("2031-10-26T02:30", CLINIC)).toEqual({ problem: "repeated" });
+    expect(clinicWallTime("tomorrow", CLINIC)).toEqual({ problem: "invalid" });
+    expect(clinicWallTime("2031-10-26T03:30", CLINIC)).toEqual({
+      iso: "2031-10-26T03:30:00+01:00",
+    });
   });
 
   it("handles a zone behind UTC and a half-hour zone", () => {
@@ -56,21 +67,58 @@ describe("clinicWallTimeToIso", () => {
 });
 
 describe("formatClinicTime", () => {
-  it("shows the clock time in the clinic zone and names the zone, not the browser's zone", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("writes the clinic's clock time as the mail does, naming the zone, not the browser's", () => {
     expect(formatClinicTime("2031-05-16T07:30:00Z", CLINIC)).toBe(
-      "5/16/2031, 9:30:00 AM (Europe/Madrid)"
+      "Friday 16 May 2031 at 09:30 (Europe/Madrid)"
+    );
+  });
+
+  it("writes the 24-hour clock and a two-digit day, as the mail does", () => {
+    expect(formatClinicTime("2031-05-06T14:45:00Z", CLINIC)).toBe(
+      "Tuesday 06 May 2031 at 16:45 (Europe/Madrid)"
+    );
+    expect(formatClinicTime("2031-05-06T22:05:00Z", CLINIC)).toBe(
+      "Wednesday 07 May 2031 at 00:05 (Europe/Madrid)"
     );
   });
 
   it("shows the same wall time as typed on both sides of a clock change", () => {
     expect(formatClinicTime("2031-03-30T00:59:00Z", CLINIC)).toBe(
-      "3/30/2031, 1:59:00 AM (Europe/Madrid)"
+      "Sunday 30 March 2031 at 01:59 (Europe/Madrid)"
     );
     expect(formatClinicTime("2031-03-30T01:00:00Z", CLINIC)).toBe(
-      "3/30/2031, 3:00:00 AM (Europe/Madrid)"
+      "Sunday 30 March 2031 at 03:00 (Europe/Madrid)"
     );
     expect(formatClinicTime("2031-10-26T01:30:00Z", CLINIC)).toBe(
-      "10/26/2031, 2:30:00 AM (Europe/Madrid)"
+      "Sunday 26 October 2031 at 02:30 (Europe/Madrid)"
     );
   });
+
+  it.each(["th-TH", "fa-IR", "ar-EG", "ja-JP-u-ca-japanese"])(
+    "does not depend on the browser's locale (%s)",
+    (locale) => {
+      // A browser whose default locale is this one: the Buddhist, Persian or Japanese calendar and
+      // non-Latin digits must not reach the page.
+      const original = Intl.DateTimeFormat;
+      vi.spyOn(Intl, "DateTimeFormat").mockImplementation(
+        ((l?: unknown, o?: object) =>
+          new original(l === undefined ? locale : (l as string), o)) as never
+      );
+      const toLocale = Date.prototype.toLocaleString;
+      vi.spyOn(Date.prototype, "toLocaleString").mockImplementation(function (
+        this: Date,
+        l?: Intl.LocalesArgument,
+        o?: Intl.DateTimeFormatOptions
+      ) {
+        return toLocale.call(this, l === undefined ? locale : l, o);
+      });
+      expect(formatClinicTime("2031-05-16T07:30:00Z", CLINIC)).toBe(
+        "Friday 16 May 2031 at 09:30 (Europe/Madrid)"
+      );
+    }
+  );
 });

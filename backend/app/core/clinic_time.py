@@ -13,8 +13,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 def zone_problem(name: str) -> str | None:
     """Why ``name`` cannot be the clinic's zone, or ``None`` when it can.
 
-    Only an IANA ``Region/City`` name carries the daylight-saving rules: a fixed offset ("+01:00")
-    or an abbreviation ("CET", "UTC") is refused, though the tz database lists some of them.
+    Only an IANA ``Region/City`` name carries the daylight-saving rules: a fixed offset ("+01:00",
+    "Etc/GMT+5") or an abbreviation ("CET", "UTC") is refused, though the tz database lists some of
+    them. ``Etc/UTC`` is the one ``Etc/`` name accepted, for a clinic on UTC.
     """
     text = name.strip()
     if not text:
@@ -22,6 +23,8 @@ def zone_problem(name: str) -> str | None:
     known = f"CLINIC_TIME_ZONE {text!r} is not a known IANA time zone"
     if "/" not in text:
         return known + " name (use the Region/City form, for example Europe/Madrid)"
+    if text.startswith("Etc/") and text != "Etc/UTC":
+        return f"CLINIC_TIME_ZONE {text!r} is a fixed offset, not a Region/City time zone"
     try:
         ZoneInfo(text)
     except (ZoneInfoNotFoundError, ValueError, OSError):

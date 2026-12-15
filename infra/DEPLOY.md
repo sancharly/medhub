@@ -101,8 +101,9 @@ What refuses an unsafe value, and where:
 
 `CLINIC_TIME_ZONE` is **not a secret** but is required, with no default (SR-010 AC 1, CR-012 D-15). Set
 it to the IANA name of the zone where appointments take place, in the `Region/City` form: `Europe/Madrid`,
-`America/Mexico_City`, `Asia/Kolkata`. A fixed offset (`+01:00`) and an abbreviation (`CET`, `UTC`) are refused,
-because only the IANA name carries the daylight-saving rules; for a clinic on UTC use `Etc/UTC`.
+`America/Mexico_City`, `Asia/Kolkata`. A fixed offset (`+01:00`, `Etc/GMT+5`) and an abbreviation (`CET`, `UTC`) are
+refused, because only the IANA name carries the daylight-saving rules; for a clinic on UTC use `Etc/UTC`, the one
+`Etc/` name accepted.
 
 - **What it does.** A doctor types an appointment time as clock time in this zone, and the appointments page, the
   in-app notification and the notification e-mail show the same clock time in this zone with the zone named
@@ -111,6 +112,30 @@ because only the IANA name carries the daylight-saving rules; for a clinic on UT
 - **Changing it later** changes the clock time shown for every existing appointment: the stored instants do not move, only
   the zone they are written in. Change it only when the clinic really moves to another zone, and tell the users.
 - **Upgrading.** An existing installation must add it to `infra/.env` before the upgrade.
+- **Appointments made before this upgrade are not corrected.** Before it, the page sent the time typed with no zone
+  and the API stored it as UTC clock time (09:30 typed was stored as 09:30 UTC). After the upgrade such an
+  appointment shows, with the zone named, the typed time plus the clinic's offset (09:30 typed, in summer in
+  `Europe/Madrid`, shows as 11:30), and the notification mail it sent said "09:30 UTC". The upgrade moves no
+  stored time. Before you tell users the system is in service, review every upcoming `PENDING` and `CONFIRMED`
+  appointment made before the upgrade. The appointments page lists them (an administrator sees every
+  appointment) but in no particular order, so every row would have to be read; list the ones to review with this
+  read-only query instead, replacing the timestamp with the moment you upgraded:
+
+  ```bash
+  docker compose -f infra/docker-compose.yml exec -T -e PGOPTIONS='-c default_transaction_read_only=on' postgres \
+    psql -U medhub -d medhub -c "SELECT id, doctor_id, patient_id, state, scheduled_at, created_at
+      FROM appointment
+      WHERE state IN ('PENDING', 'CONFIRMED') AND scheduled_at > now()
+        AND created_at < '2026-12-20 09:00+00'
+      ORDER BY scheduled_at"
+  ```
+
+  `scheduled_at` and `created_at` are shown in UTC clock time as stored. For each appointment whose time is not the
+  one intended, **schedule the appointment again at the right time** (the appointments page, as a doctor or an
+  administrator), then **contact the patient**, by a channel the clinic uses, to say which time is valid and to ask
+  them to **decline the old appointment**. Staff cannot decline, cancel or delete an appointment: only the patient
+  can decline their own, so until they do, the old row and the mail already sent still give the wrong time. A
+  stack that holds only test appointments needs no review.
 - **Start-up.** Compose stops before creating anything when it is unset or empty
   (`CLINIC_TIME_ZONE must be set`). The `backend`, `celery-worker`, `celery-beat` and `db-migrate` services exit
   with a non-zero status when it is empty or not a known IANA name, before serving or consuming anything; the

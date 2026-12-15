@@ -40,8 +40,8 @@ async function schedule(page: Page, when: string) {
 
 // The two appointments are told apart by their day. They are at noon, so a time zone does not move them to
 // another day in the list (the time of day is checked by its own test, PRB-117).
-const first = /5\/14\/2031/;
-const second = /5\/15\/2031/;
+const first = /14 May 2031/;
+const second = /15 May 2031/;
 
 test("the doctor schedules two appointments and sees them pending", async ({ page }) => {
   const seen = await watch(page);
@@ -237,9 +237,12 @@ test.describe("the time of an appointment", () => {
     await expect(page.getByLabel("Date & Time")).toBeVisible();
     await expect(page.getByText("Clinic time (Europe/Madrid)")).toBeVisible();
     await schedule(page, "2031-05-16T09:30");
-    await expect(item(page, /5\/16\/2031/)).toContainText("5/16/2031, 9:30:00 AM (Europe/Madrid)", {
-      timeout: 5000,
-    });
+    await expect(item(page, /16 May 2031/)).toContainText(
+      "Friday 16 May 2031 at 09:30 (Europe/Madrid)",
+      {
+        timeout: 5000,
+      }
+    );
     // The notification mail to the patient states the same clock time and zone.
     const [, said] = await mailTo(
       patient.email,

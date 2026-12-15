@@ -266,6 +266,20 @@ describe("AppointmentsPage time zone", () => {
     expect(sent()).toBeUndefined();
   });
 
+  it("SR-010.1: a time that happens twice when the clocks go back is not sent, and the page says why", async () => {
+    const sent = await schedule("2031-10-26T02:30");
+    expect(screen.getByRole("button", { name: /^schedule$/i })).toBeDisabled();
+    expect(screen.getByText(/happens twice/i)).toBeInTheDocument();
+    expect(sent()).toBeUndefined();
+  });
+
+  it("SR-010.1: the hour either side of the repeated hour is sent with its own offset", async () => {
+    const sent = await schedule("2031-10-26T03:30");
+    await userEvent.click(screen.getByRole("button", { name: /^schedule$/i }));
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(sent()?.scheduledAt).toBe("2031-10-26T03:30:00+01:00");
+  });
+
   it("SR-010.1: the list shows the clinic's clock time with the zone named, not the browser's", async () => {
     server.use(
       http.get(`${BASE}/me`, () => HttpResponse.json(patientMe)),
@@ -275,7 +289,7 @@ describe("AppointmentsPage time zone", () => {
     );
     renderPage();
     await waitFor(() =>
-      expect(screen.getByText("5/16/2031, 9:30:00 AM (Europe/Madrid)")).toBeInTheDocument()
+      expect(screen.getByText("Friday 16 May 2031 at 09:30 (Europe/Madrid)")).toBeInTheDocument()
     );
   });
 });

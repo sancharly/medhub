@@ -59,12 +59,32 @@ def test_an_unknown_zone_is_refused_naming_the_setting_and_the_value(
     assert "CLINIC_TIME_ZONE 'Europe/Madird' is not a known IANA time zone" in message
 
 
-@pytest.mark.parametrize("value", ["+01:00", "UTC+1", "CET", "CEST", "EST", "UTC", "../etc/passwd"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "+01:00",
+        "UTC+1",
+        "CET",
+        "CEST",
+        "EST",
+        "UTC",
+        "../etc/passwd",
+        "Etc/GMT+5",
+        "Etc/GMT-14",
+        "Etc/GMT",
+    ],
+)
 def test_a_fixed_offset_or_an_abbreviation_is_refused(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     """Only a Region/City name carries the daylight-saving rules."""
     assert "CLINIC_TIME_ZONE" in _settings_error(monkeypatch, value)
+
+
+def test_etc_utc_is_the_one_etc_name_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every other Etc/ name is a fixed offset with its sign inverted (Etc/GMT+5 is UTC-5)."""
+    monkeypatch.setenv("CLINIC_TIME_ZONE", "Etc/UTC")
+    assert Settings().clinic_time_zone == "Etc/UTC"  # type: ignore[call-arg]
 
 
 def test_the_message_holds_no_other_setting_value(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -142,6 +162,8 @@ def test_the_worker_entry_point_starts_with_a_valid_zone() -> None:
             datetime(2031, 10, 26, 2, 0, tzinfo=UTC),
             "Sunday 26 October 2031 at 03:00 (Europe/Madrid)",
         ),
+        # Afternoon, on a 24-hour clock (a 12-hour clock would write 04:45)
+        (datetime(2031, 5, 6, 14, 45, tzinfo=UTC), "Tuesday 06 May 2031 at 16:45 (Europe/Madrid)"),
         # A winter date
         (
             datetime(2031, 1, 10, 9, 30, tzinfo=UTC),

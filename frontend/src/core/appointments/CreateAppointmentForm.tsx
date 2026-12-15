@@ -6,7 +6,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { apiClient } from "../../api";
 import type { CreateAppointmentRequest } from "../../api/generated/types";
-import { clinicWallTimeToIso } from "./clinicTime";
+import { clinicWallTime } from "./clinicTime";
 
 interface CreateAppointmentFormProps {
   clinicTimeZone: string;
@@ -36,8 +36,15 @@ export function CreateAppointmentForm({ clinicTimeZone }: CreateAppointmentFormP
     mutation.mutate({ doctorId, patientId, scheduledAt: scheduledIso });
   }
 
-  const scheduledIso = scheduledAt ? clinicWallTimeToIso(scheduledAt, clinicTimeZone) : null;
-  const doesNotExist = Boolean(scheduledAt) && scheduledIso === null;
+  const wallTime = scheduledAt ? clinicWallTime(scheduledAt, clinicTimeZone) : null;
+  const scheduledIso = wallTime && "iso" in wallTime ? wallTime.iso : null;
+  const problem = wallTime && "problem" in wallTime ? wallTime.problem : null;
+  const timeProblem =
+    problem === "repeated"
+      ? `That time happens twice in ${clinicTimeZone}: the clocks go back then, so it does not say which hour is meant. Choose another time.`
+      : problem
+        ? `That time does not exist in ${clinicTimeZone}: the clocks change then. Choose another time.`
+        : null;
   const isDisabled = !doctorId.trim() || !patientId.trim() || scheduledIso === null;
 
   return (
@@ -65,12 +72,8 @@ export function CreateAppointmentForm({ clinicTimeZone }: CreateAppointmentFormP
         value={scheduledAt}
         onChange={(e) => setScheduledAt(e.target.value)}
         slotProps={{ inputLabel: { shrink: true } }}
-        error={doesNotExist}
-        helperText={
-          doesNotExist
-            ? `That time does not exist in ${clinicTimeZone}: the clocks change then. Choose another time.`
-            : `Clinic time (${clinicTimeZone})`
-        }
+        error={timeProblem !== null}
+        helperText={timeProblem ?? `Clinic time (${clinicTimeZone})`}
         required
       />
       <Button type="submit" variant="contained" disabled={isDisabled}>

@@ -3,7 +3,7 @@ id: ADD-026
 type: architecture-doc
 title: Deployment configuration, secrets and runtime users (SI-DEPLOY)
 status: in_review
-version: "1.10"
+version: "1.11"
 author: Carlos Santiago Liceras
 created: "2026-10-31"
 updated: "2026-12-15"
@@ -134,7 +134,7 @@ Settings consumed by the backend, the worker and the preflights: see `infra/DEPL
 [12-interfaces.md](../../design/12-interfaces.md). Settings added by CR-004: `DATABASE_OWNER_URL`,
 `TRUSTED_PROXIES`, `AT_REST_ENCRYPTION_KEY_ID`, `AT_REST_ENCRYPTION_RETIRED_KEYS`,
 `OBJECT_STORE_SSE_KEY`, `OBJECT_STORE_VOLUME`. Removed: `SESSION_SIGNING_KEY` (PRB-018).
-Setting added by CR-012: `CLINIC_TIME_ZONE` (TASK-268, SR-010 AC 1), the IANA name of the clinic's time zone: required, not secret, no default, validated when `Settings` is built (`Region/City` form, a name `zoneinfo` knows; an empty value, an unknown name, a fixed offset or an abbreviation is refused with a message naming the setting). The API lifespan, the worker module and `db-migrate` therefore exit non-zero before serving or consuming when it is wrong; Compose guards it with `:?` in the four Python services; `infra/.env.example` lists it and `infra/DEPLOY.md` documents it.
+Setting added by CR-012: `CLINIC_TIME_ZONE` (TASK-268, SR-010 AC 1), the IANA name of the clinic's time zone: required, not secret, no default, validated when `Settings` is built (`Region/City` form, a name `zoneinfo` knows, `Etc/UTC` the only `Etc/` name; an empty value, an unknown name, a fixed offset or an abbreviation is refused with a message naming the setting). The API lifespan, the worker module and `db-migrate` therefore exit non-zero before serving or consuming when it is wrong; Compose guards it with `:?` in the four Python services; `infra/.env.example` lists it and `infra/DEPLOY.md` documents it.
 
 ## Architecture narrative
 
@@ -177,3 +177,4 @@ names the setting; a missing grant makes a statement fail until the next `db-mig
 - 1.8 (2026-11-29) — TASK-245 (Document Writer): unit `U-DEP-SpaHeaders` added for the SPA Content-Security-Policy and Referrer-Policy and where they are set (TASK-247, CR-009); ADR-0025 added as a governing decision. Content change on an approved record, so the 1.7 approval record is removed. `in_review`. Round 2 (QA of TASK-245): the header locations are stated exactly (activation page `no-referrer`; the upload refusal has no upstream copy).
 - 1.9 (2026-12-11) — TASK-252 (CR-012, PRB-054): `U-DEP-RuntimeUsers` states that the backend image holds only `check_image_modules.py` and `migrate_object_store.py` under `/app/scripts`, the CI check, and how the seeder and the load test are copied in for a run. Content change on an approved record, so the 1.8 approval record is removed. `in_review`.
 - 1.10 (2026-12-15) — TASK-268 (CR-012 plan row 10f, PRB-117, D-15): `CLINIC_TIME_ZONE` added to the settings (required, validated at start-up, guarded in Compose). Content change on an approved record: approval cleared, `in_review`.
+- 1.11 (2026-12-15) — TASK-268 follow-up (CR-012 D-18, QA L-2): `Etc/` names other than `Etc/UTC` (fixed offsets) are refused. `in_review`.

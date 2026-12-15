@@ -3,7 +3,7 @@ id: RISK-009
 type: risk
 title: Appointment or activation notification not delivered
 status: in_review
-version: "1.9"
+version: "1.10"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-15"
@@ -84,7 +84,7 @@ verification checkpoint (TASK-226, 2026-11-15): the three enqueue sites log a WA
 
 **Change analysis (CR-012, TASK-265, 2026-12-14).** PRB-113 was a cause the 2 × 2 residual did not reflect: a task queued before the request commits could be read by a worker that found no row, and the activation or appointment mail was dropped (about one account in four made in sequence, almost all made together). Control: the three best-effort mail tasks are queued only after the outermost transaction commits and a rollback sends nothing (ADR-0028; TS-003 TC-003.11, TS-006 TC-006.6, TS-017 TC-017.12). Delivery stays best effort (a crash or a broker outage at the commit still loses the mail; WARNING and resend remain). **Scores unchanged: severity 2 × probability 2 → acceptable.**
 
-**Change analysis (CR-012, TASK-268, 2026-12-15).** PRB-117 was a cause the 2 × 2 residual did not reflect: the page sent the time typed without a zone, the API read it as UTC, and the list and the mail showed another clock time (the mail said "UTC"), so a patient could be given a time two hours off in a clinic in Madrid. Control: the time is typed as clock time in the clinic's zone (`CLINIC_TIME_ZONE`, required, validated at start-up) and sent with its offset, the API refuses a date-time without an offset, and the page, the in-app notification and the mail show the same clock time with the zone named (SR-010 AC 1, SR-035 AC 2; TS-006 TC-006.7 to TC-006.9). **Scores unchanged: severity 2 × probability 2 → acceptable.**
+**Change analysis (CR-012, TASK-268, 2026-12-15).** PRB-117 was a cause the 2 × 2 residual did not reflect: the page sent the time typed without a zone, the API read it as UTC, and the list and the mail showed another clock time (the mail said "UTC"), so a patient could be given a time two hours off in a clinic in Madrid. Control: the time is typed as clock time in the clinic's zone (`CLINIC_TIME_ZONE`, required, validated at start-up) and sent with its offset, the API refuses a date-time without an offset, and the page, the in-app notification and the mail show the same clock time with the zone named (SR-010 AC 1, SR-035 AC 2; TS-006 TC-006.7 to TC-006.9). **Scores unchanged: severity 2 × probability 2 → acceptable.** Appointments made on the page before the upgrade may still give the patient a time one or two hours off (they were stored as UTC clock time and the correction moves none of them); the control is the review in `infra/DEPLOY.md` (CR-012 D-18 b), which ends only when the patient declines the old appointment, for the owner's acceptance.
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
@@ -109,3 +109,4 @@ effect recorded in RISK-007 and RISK-008.
 - 1.7 (2026-11-15) — TASK-226 (CR-006 verification): the retries-and-logging row ("none yet") replaced by the executed tests (TS-017 TC-017.7, TS-004 TC-004.6) and their date; re-scored from that evidence, 2 × 2 → acceptable, unchanged. Content change on an approved record, so the approval record is cleared and the record returns to review for the owner's acceptance.
 - 1.8 (2026-12-14) — TASK-265 (CR-012 plan row 10c, PRB-113, ADR-0028): cause "a task queued before the commit" and its control row (the activation, resend and appointment mail are queued after the commit). Scores unchanged (2 x 2, acceptable); the new control only removes a race that dropped mail. Content change on an approved record: approval cleared, `in_review`, for the owner's acceptance.
 - 1.9 (2026-12-15) — TASK-268 (CR-012 plan row 10f, PRB-117, D-15): cause "the time typed is stored as UTC and shown shifted" and its control row (the time is stored as an instant and shown with its zone in the page, the notification and the mail). Scores unchanged (2 × 2, acceptable). Content change on an approved record: approval cleared, `in_review`, for the owner's acceptance.
+- 1.10 (2026-12-15) — TASK-268 follow-up (QA L-4): the change analysis states the residual for appointments made before the upgrade and its control (the DEPLOY.md review, D-18 b). Scores unchanged. `in_review`.

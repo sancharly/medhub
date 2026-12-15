@@ -42,27 +42,58 @@ function offsetText(ms: number): string {
   return `${sign}${pad(minutes / 60)}:${pad(minutes % 60)}`;
 }
 
+export type ClinicWallTime = { iso: string } | { problem: "invalid" | "skipped" | "repeated" };
+
+const DAY_MS = 86_400_000;
+
 /**
- * Reads the `datetime-local` value `typed` (`2031-05-16T09:30`) as clock time in `zone` and returns
- * it with that zone's offset on that date (`2031-05-16T09:30:00+02:00`). Returns null when the text
- * is not a date and time, or when that time does not exist in the zone (the hour skipped when the
- * clocks go forward). A time that happens twice (the clocks go back) is the second occurrence.
+ * Reads the `datetime-local` value `typed` (`2031-05-16T09:30`) as clock time in `zone`. The result
+ * is the time with that zone's offset on that date (`2031-05-16T09:30:00+02:00`), or the reason it
+ * cannot be sent: the text is not a date and time (`invalid`), the time does not exist because the
+ * clocks go forward (`skipped`), or it happens twice because the clocks go back (`repeated`): the
+ * text alone would not say which hour was meant, so neither is guessed.
  */
-export function clinicWallTimeToIso(typed: string, zone: string): string | null {
+export function clinicWallTime(typed: string, zone: string): ClinicWallTime {
   const match = WALL_TIME.exec(typed);
-  if (!match) return null;
+  if (!match) return { problem: "invalid" };
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
   const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute);
-  if (Number.isNaN(wallAsUtc)) return null;
-  // The offset in force depends on the instant, which depends on the offset: settle it in two steps.
-  let offset = offsetMs(zone, wallAsUtc);
-  offset = offsetMs(zone, wallAsUtc - offset);
-  const instant = wallAsUtc - offset;
-  if (wallClockAsUtc(zone, instant) !== wallAsUtc) return null;
-  return `${typed}:00${offsetText(offset)}`;
+  if (Number.isNaN(wallAsUtc)) return { problem: "invalid" };
+  // The offsets in force a day before and a day after bracket any clock change on that day.
+  const offsets = new Set([offsetMs(zone, wallAsUtc - DAY_MS), offsetMs(zone, wallAsUtc + DAY_MS)]);
+  const found = [...offsets].filter(
+    (offset) => wallClockAsUtc(zone, wallAsUtc - offset) === wallAsUtc
+  );
+  if (found.length === 0) return { problem: "skipped" };
+  if (found.length > 1) return { problem: "repeated" };
+  return { iso: `${typed}:00${offsetText(found[0])}` };
 }
 
-/** The instant as clock time in `zone`, with the zone named: `5/16/2031, 9:30:00 AM (Europe/Madrid)`. */
+/** `clinicWallTime`'s ISO string, or null when the time cannot be sent. */
+export function clinicWallTimeToIso(typed: string, zone: string): string | null {
+  const result = clinicWallTime(typed, zone);
+  return "iso" in result ? result.iso : null;
+}
+
+/**
+ * The instant as clock time in `zone`, with the zone named, written as the notification mail
+ * writes it so the two read the same: `Friday 16 May 2031 at 09:30 (Europe/Madrid)`. The locale is
+ * fixed: the browser's own would change the order, the calendar and the digits.
+ */
 export function formatClinicTime(instant: string, zone: string): string {
-  return `${new Date(instant).toLocaleString(undefined, { timeZone: zone })} (${zone})`;
+  const part: Record<string, string> = {};
+  const format = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    calendar: "gregory",
+    numberingSystem: "latn",
+    hourCycle: "h23",
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  for (const { type, value } of format.formatToParts(new Date(instant))) part[type] = value;
+  return `${part.weekday} ${part.day} ${part.month} ${part.year} at ${part.hour}:${part.minute} (${zone})`;
 }

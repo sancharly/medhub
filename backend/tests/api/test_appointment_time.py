@@ -169,3 +169,20 @@ def test_the_notification_and_the_mail_show_the_clinic_time_and_zone(
         message = s.scalars(select(InAppNotification.message)).one()
     assert f"scheduled for {shown}." in message
     assert "UTC" not in message
+
+
+def test_the_mail_uses_the_configured_zone_not_a_fixed_one(
+    world, factory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same stored instant is written in whichever zone the clinic configures."""
+    from app.core.config import get_settings  # noqa: PLC0415
+    from app.workers.email_tasks import send_appointment_notification  # noqa: PLC0415
+
+    client, doctor, patient = world
+    appointment_id = _post(client, doctor, patient, "2031-05-16T16:45:00+02:00").json()["id"]
+    monkeypatch.setenv("CLINIC_TIME_ZONE", "America/New_York")
+    get_settings.cache_clear()
+    sent = []
+    with patch("app.workers.email_tasks._send_smtp", side_effect=sent.append):
+        send_appointment_notification.run(appointment_id)  # type: ignore[attr-defined]
+    assert "scheduled for Friday 16 May 2031 at 10:45 (America/New_York)." in sent[0].body
