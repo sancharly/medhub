@@ -2,7 +2,7 @@
 id: TS-012
 type: test-specification
 title: Usability, responsiveness and theming verification
-status: in_review
+status: approved
 version: "1.19"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
@@ -103,3 +103,4 @@ SR-019 cross-browser support cannot be verified in jsdom; TC-012.7 (TASK-111) ru
 - 1.18 (2026-12-18) — TASK-255 round 6: TC-012.7 states the WebKit-for-Linux skip of CR-012 D-20 and the Firefox software GL and display. Content change to an approved record, so `in_review`.
 - 1.18 (2026-12-18) — QA review of TASK-255 (round 6): `approved` (status only; content unchanged).
 - 1.19 (2026-12-18) — TASK-255 QA round 6 (L-1): TC-012.7 says `xvfb-run` and `LIBGL_ALWAYS_SOFTWARE=1` wrap the whole run for every engine on Linux. Wording change to an approved record: `in_review`.
+- 1.19 (2026-12-18) — QA check of the TASK-255 round-6 L-1 wording: `approved` (status only; content unchanged).

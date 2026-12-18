@@ -3,7 +3,7 @@ id: "TASK-255"
 type: task
 title: "Run the end-to-end tests in CI on Chrome, Edge and Firefox"
 status: approved
-version: "1.9"
+version: "1.10"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
 updated: "2026-12-18"
@@ -55,7 +55,7 @@ One CI job starts the stack and runs the suite on the real Chrome and Edge chann
 
 ## Acceptance criteria
 
-- [ ] The job passes on a hosted run, whose URL and browser versions are recorded here.
+- [x] The job passes on a hosted run, whose URL and browser versions are recorded here. Run 50392424254 on 792f4a1, all 9 jobs passed: https://github.com/sancharly/medhub/actions/runs/50392424254 (End-to-end Tests 2026-12-18 21:30:38Z to 22:03:39Z). Browsers: Chrome 159.0.8154.112, Edge 159.0.4402.72, Firefox 159.0 (WebGL 2 on llvmpipe), WebKit 27.2 (early check, never Safari), Chromium 159.0.8154.6 (`prb113` only). Results: workflow specs 192 passed and 4 skipped (the desktop case of "the open menu offers every entry", by design, one per browser, as in earlier runs); `prb113` 1; `controls` and `csp` 8; 150-slice 12; `verify` 122 passed and 2 skipped (`s757-narrow-declared-sv1` and `s757-narrow-nowindow-sv1` on WebKit, CR-012 D-20, PRB-124); `purge` 4; every group `exit code 0`. apt packages: xvfb 2:21.1.22-1ubuntu1.3; libgl1-mesa-dri, libglx-mesa0, libegl-mesa0, libgbm1 26.2.4-1ubuntu1~26.04.1; libegl1 1.7.0-3. All were already on the runner image ("already the newest version"). (QA round 7.)
 - [x] A deliberately broken spec fails the job. (Local: `run-ci.sh purge` with one expectation broken ends `exit code 1`, and a failing step fails the job; QA round 2.)
 - [x] The pin check passes. (`infra/check_image_pins.py` exit 0, QA round 2.)
 
@@ -172,3 +172,4 @@ Static checks: infra tests OK (206), actionlint 0, `bash -n` 0, pin check 0, Pre
 - 1.9 (2026-12-18) — Round 6 (hosted run 50378429377): CR-012 D-20 skip of the two PRB-124 cases on WebKit for Linux, with a guard test; Firefox gets Mesa software GL (apt) and a virtual display (`xvfb-run`, headed) and `browser-versions.mjs` prints the console reason and WebGL 1; records TS-020 1.9, TS-012 1.18, PRB-124 1.3. `in_review`.
 - 1.9 (2026-12-18) — QA review round 6: APPROVED (M-1 ADD-024 limit for the apt packages, L-1 TS-012 wording; record-only); AC 1 open; `approved`.
 - 1.9 (2026-12-18) — QA round 6 findings M-1 (ADD-024 1.6: apt packages in the documented limit; versions recorded in `browser-versions.txt`) and L-1 (TS-012 1.19: wording) done. Status stays `approved`.
+- 1.10 (2026-12-18) — QA round 7: AC 1 met by hosted run 50392424254 (URL, browser versions and results recorded under the acceptance criteria; skips checked against the job log: 4 by-design desktop-menu skips, 2 CR-012 D-20 skips on WebKit). All acceptance criteria met; `approved`.
