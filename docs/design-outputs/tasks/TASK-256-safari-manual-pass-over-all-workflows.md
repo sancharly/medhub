@@ -3,10 +3,10 @@ id: "TASK-256"
 type: task
 title: "Safari manual pass over all user workflows"
 status: draft
-version: "1.0"
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
-updated: "2026-12-11"
+updated: "2026-12-18"
 links:
   - target: "SR-019"
     relation: implements
@@ -38,7 +38,7 @@ A human runs every SR-019 AC 1 workflow in Safari.
 
 ## Implementation detail
 
-Extend the format of `frontend/tests/dicom-reference/manual-safari-edge-protocol.md`: numbered steps, expected result, pass or fail. Include the usability check of SR-027 AC 4 per user type. The agent prepares the stack and protocol; only the human fills in results.
+Extend the format of `frontend/tests/dicom-reference/manual-safari-edge-protocol.md`: numbered steps, expected result, pass or fail. Include the usability check of SR-027 AC 4 per user type. The agent prepares the stack and protocol; only the human fills in results. Include the two narrow-window reference cases of TS-020 TC-020.11 (`s757-narrow-declared-sv1`, `s757-narrow-nowindow-sv1`) in Safari on macOS and on iOS, comparing the grey levels with `cases.json` as the reference protocol does (PRB-124: they differ by up to 3 grey levels in WebKit on Linux and the cause may reach Safari).
 
 ## Files likely touched
 
@@ -57,3 +57,4 @@ The completed protocol.
 ## Version history
 
 - 1.0 (2026-12-11) — Created at the Plan stage of CR-012 (GitHub sancharly/medhub#30).
+- 1.1 (2026-12-18) — The two narrow-window reference cases are added to the protocol (PRB-124). `draft`.

@@ -137,6 +137,14 @@ class E2eRunScript(unittest.TestCase):
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotIn("infra/certs", code)
 
+    def test_firefox_gets_software_webgl_from_one_preference_file(self):
+        e2e = ROOT / "frontend" / "tests" / "e2e"
+        prefs = json.loads((e2e / "firefox-prefs.json").read_text())
+        self.assertIs(prefs["webgl.force-enabled"], True)
+        self.assertIs(prefs["webgl.enable-webgl2"], True)
+        for name in ("playwright.config.ts", "browser-versions.mjs"):
+            self.assertIn("firefox-prefs.json", (e2e / name).read_text())
+
     def test_the_stack_logs_are_written_on_every_exit_of_a_group(self):
         self.assertIn("trap write_logs EXIT", script_text())
 

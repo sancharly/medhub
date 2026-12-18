@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 // TASK-246: the DICOM viewer in Chromium, Firefox and WebKit against a started stack (the infra Compose
@@ -17,6 +18,14 @@ import { defineConfig, devices } from "@playwright/test";
 // so a machine without them runs the three engines and `prb113` as before), Firefox and WebKit. A WebKit result is
 // an early check only: it never counts as Safari (TASK-256). E2E_REPORT_DIR, when set, adds an HTML report; a trace
 // of a failed test is always kept.
+// Firefox on a Linux machine with no GPU (a hosted runner) blocks WebGL 2 ("AllowWebgl2:false restricts context
+// creation on this system"), and the viewer rightly refuses a browser without it. These preferences let Firefox use
+// its software WebGL, which draws as a real browser does; the viewer's check and the specs are unchanged. On a
+// machine with a GPU they change nothing.
+const firefoxUserPrefs = JSON.parse(
+  readFileSync(new URL("firefox-prefs.json", import.meta.url), "utf8")
+);
+
 const channelProjects = [
   {
     name: "chrome",
@@ -66,7 +75,11 @@ export default defineConfig({
     {
       name: "firefox",
       grepInvert: /@prb113/,
-      use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 900 } },
+      use: {
+        ...devices["Desktop Firefox"],
+        viewport: { width: 1280, height: 900 },
+        launchOptions: { firefoxUserPrefs },
+      },
     },
     {
       name: "webkit",

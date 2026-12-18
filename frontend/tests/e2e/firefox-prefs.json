@@ -1,0 +1,6 @@
+{
+  "webgl.disabled": false,
+  "webgl.enable-webgl2": true,
+  "webgl.force-enabled": true,
+  "webgl.forbid-software": false
+}

@@ -3,7 +3,7 @@ id: "TASK-255"
 type: task
 title: "Run the end-to-end tests in CI on Chrome, Edge and Firefox"
 status: approved
-version: "1.5"
+version: "1.8"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
 updated: "2026-12-18"
@@ -23,6 +23,8 @@ links:
   - target: "TS-012"
     relation: relates_to
   - target: "PRB-123"
+    relation: relates_to
+  - target: "PRB-124"
     relation: relates_to
 tags: ["phase:9-integration-system-testing-compliance", "issue:30", "cr:CR-012", "ci", "tests", "control:protective"]
 ---
@@ -107,6 +109,36 @@ AC 1 stays open until the hosted run passes: record its URL and the browser vers
 - Developer logs (`scratchpad/t255/prod2.log`, `verify2.log`, `purge2.log`, `neg2.log`, `control.txt`, `fixed.txt`) match the report; `pmset -g log` shows no sleep or DarkWake on 2026-12-18 after 07:57, so the 15:34 to 15:55 runs and QA's runs stand.
 - Observation for the hosted run: the two timing cases (SR-026 AC 3, 10 s) now run on four browsers on a 2-vCPU runner; if they miss there, follow the round-2 note (leave out only those two, with the measured reason in TS-012).
 
+## QA review — round 4 (2026-12-18): CHANGES REQUESTED
+
+The code changes are sound; the finding is in the new record PRB-124.
+
+- **H-1 [HIGH] PRB-124's Impact and Safety evaluation rest on bounds and a mechanism that are not established** — `docs/problem-reports/PRB-124-narrow-window-image-drawn-up-to-3-grey-levels-off-in-webkit-on-linux.md` (Impact, Investigation, Safety evaluation).
+  1. "Up to 3 of 255 grey levels" is the size for these two test windows, not a bound. One lost stored unit is 255 / window width in grey levels; a user can narrow the window further (TS-021 controls), and if precision is what is lost, the step doubles for each doubling of the value above 2048 (4 above 4096, … 32 above 32768).
+  2. "Unsupported platform" assumes no browser that SR-019 names takes the same path. That is not shown: "Safari … passes in this run's local counterpart" is Playwright's WebKit on a Mac with a GPU, which never counts as Safari (TS-012, TASK-256); Safari on iPhone and iPad has not been run.
+  3. The cited mechanism does not fit this data: vtk.js picks half-float textures only when `hasExactHalfFloat` holds, which needs the data range inside ±2048 (`@kitware/vtk.js/Rendering/OpenGL/Texture.js`, `hasExactHalfFloat`, `setCanUseHalfFloat`), unless `preferSizeOverAccuracy` is set, which it is not. These cases span 2000 to 2100 (`cases.json`, `generate.py:210`), so that path is refused. A cause that fits the evidence just as well, with the last bit lost above 2048 and the cached values exact, is the fragment shader running at `mediump` precision as 16-bit floats on that GL. Mobile GPUs, Apple's included, really do run `mediump` as 16-bit floats, so this could reach Safari on iOS.
+  → Rewrite Impact and Safety evaluation: the size depends on the window width and the value range, the cause is open, and whether a named browser is affected is unknown. Propose `major` until the investigation shows the path is limited to platforms outside SR-019 (the human sets it). Add to Investigation: check the `hasExactHalfFloat` point; record `getShaderPrecisionFormat(FRAGMENT_SHADER, MEDIUM_FLOAT)` and `HIGH_FLOAT` precision in `browser-versions.mjs` next to the extensions; run the two #757 narrow cases in Safari on iOS and macOS as part of TASK-256's manual protocol.
+
+Checked and in order:
+- **Firefox preferences:** they only lift the blocklist and allow software WebGL in the test browser. They cannot hide a wrong image. `reference.pw.ts` compares the grey read from the canvas with `cases.json` (tolerance 1) in every engine, with no Firefox skip, so a lossy software path would fail there just as WebKit on Linux did. A real user on a blocklisted system still gets the viewer's refusal. The Firefox result in hosted CI is therefore software WebGL, which TS-012 1.17 states.
+- **The diagnostic:** `browser-versions.mjs` runs in its own browser launch before the stack starts, and asserts nothing. A thrown `evaluate` there fails the versions step with the message "cannot be launched" (accepted).
+- **SR-019** names Safari, Firefox, Chrome and Edge, not WebKit on Linux. Nothing is skipped or loosened.
+
+Static checks: infra tests OK, actionlint 0, Prettier 0 (`playwright.config.ts`, `browser-versions.mjs`, `firefox-prefs.json`), `tsc` 0, traceability 0 errors (561 records, PRB-124 included). AC 1 waits for a green hosted run, which now also needs the human's PRB-124 decision.
+
+## QA review — round 5 (2026-12-18): APPROVED
+
+H-1 of round 4 is addressed: PRB-124 1.1 states that the error grows as the window narrows and as the values rise, that the cause and whether a named browser is affected are both open, proposes `major`, and lists the investigation steps. TASK-256 1.1 adds the two narrow-window cases in Safari on macOS and iOS. The diagnostic in `browser-versions.mjs` prints precision values and asserts nothing.
+
+- **M-1 [MEDIUM] PRB-124's second hypothesis ("the fragment shader running its floats at `mediump`") does not match the code or the Mac data.** QA's round-4 wording introduced it.
+  - vtk.js puts `#ifdef GL_FRAGMENT_PRECISION_HIGH` / `precision highp float;` at the head of every shader (`@kitware/vtk.js/Rendering/OpenGL/ShaderCache.js`, `replaceShaderValues`). That macro is always defined under GLSL ES 3.00 (WebGL 2), and no Cornerstone or vtk.js shader declares `mediump` anywhere else.
+  - Chromium (SwiftShader) on the Mac reports `mediump` at 10 bits and still draws both cases within 1, which agrees: the `mediump` precision is not used.
+  - The route that would fit is a `highp` float carried in fewer than 24 significand bits, or a texture storage or sampling path on that GL. The `highp` number in `browser-versions.txt` is the relevant reading, not `mediump`.
+  - "Mobile GPUs, Apple's included, run `mediump` at 16 bits" therefore says nothing about Safari on iOS. Its exposure stays open only because it has not been run.
+  - → In PRB-124's Investigation, reword hypothesis 2 to read as above and add the Chromium observation. Keep `major` proposed until the TASK-256 Safari run, since exposure is still untested. A record-only correction, before the commit; it needs no QA re-review.
+
+Static checks: infra tests 204 OK, actionlint 0, Prettier 0 (`browser-versions.mjs`), `tsc` 0, traceability 0 errors (561 records; TASK-255, TS-012, ADD-024, PRB-123, PRB-124, CR-012, TASK-256). AC 1 still waits for a green hosted run, which also needs the human's PRB-124 decision.
+
 ## Version history
 
 - 1.0 (2026-12-11) — Created at the Plan stage of CR-012 (GitHub sancharly/medhub#30).
@@ -116,3 +148,7 @@ AC 1 stays open until the hosted run passes: record its URL and the browser vers
 - 1.4 (2026-12-18) — QA review round 2: APPROVED; AC 2 and AC 3 ticked, AC 1 open for the hosted run; `approved`.
 - 1.4 (2026-12-18) — Hosted run 50322716290 (commit 913e156) failed in all three groups before any test ran: nginx could not load `/etc/nginx/certs/server.crt`, because `infra/certs/*.crt` and `*.key` are not tracked and the checkout has none (it passed locally only because this Mac has an untracked pair). Fix, in the e2e job only: `run-ci.sh` makes a throwaway self-signed certificate (CN and SAN `localhost`, one day) into `$WORK/certs` for each run, and `infra/compose.ci-e2e.yml` mounts it over the proxy's `/etc/nginx/certs` (`docker compose config` shows one mount, the work directory); `infra/certs` is neither read nor written. `infra/tests/test_ci_e2e_stack.py` asserts the mount. Local proof with no `infra/certs` visible to the stack (scratch copy of the infra files without it): `production` on WebKit, 48 passed and 1 skipped, `prb113` 1, `controls` and `csp` 2, 150-slice 3, exit code 0. `in_review`.
 - 1.5 (2026-12-18) — QA check of the certificate fix (round 3): APPROVED. `docker compose config` of the merged files (production: base + `compose.ci-e2e.yml`; verify and purge: + `compose.ci-e2e-verify.yml`) gives the proxy one `/etc/nginx/certs` mount, from `$E2E_CERTS_DIR` (`$WORK/certs`, outside the uploaded `$WORK/out`); no script, compose file or workflow step reads or writes `infra/certs`; the `openssl req` of `make_certificate` gives CN and SAN `localhost`, `127.0.0.1`, one day, key mode 0600 (read by the proxy's root master); `openssl` is already used by the object-store job on `ubuntu-latest`; no private key in the run 50322716290 artifact. Infra tests 203 OK, actionlint, `bash -n`, pin check clean. Version 1.5 because the fix changed content after 1.4. AC 1 open for the hosted run (Chrome 159.0.8154.112 and Edge 159.0.4402.70 launched in run 50322716290). `approved`.
+- 1.6 (2026-12-18) — Hosted run 50345430157 (commit eda4492): Chrome and Edge passed everything; two causes left. (1) Firefox on the Linux runner refused every viewer test ("This browser cannot display images"): the console of the run says `WebGL creation failed: AllowWebgl2:false restricts context creation on this system`, Firefox's block of WebGL 2 on a machine with no GPU, and the viewer refuses a browser without WebGL 2 on purpose (`hasWebGl()` in `cornerstone.ts`). Environmental: the `firefox` project now starts Firefox with `frontend/tests/e2e/firefox-prefs.json` (software WebGL: `webgl.force-enabled`, `webgl.enable-webgl2`, `webgl.disabled` false, `webgl.forbid-software` false). The viewer's check, the specs and every expectation are unchanged; a real user on a GPU-less Linux machine whose Firefox blocks WebGL 2 still gets the refusal, which is correct. Not provable here (this Mac has a GPU): locally Firefox with the preferences passes the 31 `verify` tests; whether the runner's Firefox then renders is for the next hosted run, and `browser-versions.txt` now also lists each browser's WebGL 2 renderer and texture extensions. (2) WebKit on Linux: `s757-narrow-declared-sv1` and `s757-narrow-nowindow-sv1` read grey levels up to 3 off (tolerance 1) while the page's stored and scalar values are exact; neither skipped nor loosened; raised as PRB-124 with the evidence and the options for the human. TS-012 1.17 (`in_review`). `in_review`.
+- 1.7 (2026-12-18) — QA review round 4: CHANGES REQUESTED (H-1, PRB-124 Impact and Safety evaluation); `draft`.
+- 1.8 (2026-12-18) — QA round on PRB-124 (H-1) answered: PRB-124 1.1 (impact grows with a narrower window and higher values, a named browser affected is open, the half-float point corrected, the `mediump` hypothesis added, proposed criticality `major`); `browser-versions.mjs` also prints the fragment shader's `mediump` and `highp` float precision per browser, without asserting; TASK-256 1.1 (draft) carries the two narrow-window cases for Safari on macOS and iOS. `in_review`.
+- 1.8 (2026-12-18) — QA review round 5: APPROVED (M-1 on PRB-124 hypothesis 2, a record-only correction); AC 1 open; `approved`.
