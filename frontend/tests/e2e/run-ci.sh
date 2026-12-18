@@ -48,6 +48,15 @@ export T246_DIR=$WORK/creds
 export T246_OUT=$OUT/viewer
 export T111_MAIL_DIR=$E2E_MAIL_DIR
 export E2E_CHANNELS=1 # the projects chrome and msedge of playwright.config.ts
+# On Linux, Firefox runs headed on a virtual display with Mesa's software GL: without a usable GL its graphics probe
+# fails and it blocks WebGL 2 (see playwright.config.ts). xvfb-run starts the display for each command below.
+if [ "$(uname)" = Linux ]; then
+  export E2E_FIREFOX_HEADED=1
+  export LIBGL_ALWAYS_SOFTWARE=1 # Mesa's llvmpipe: the runner has no GPU
+  display() { xvfb-run -a --server-args="-screen 0 1280x1024x24" "$@"; }
+else
+  display() { "$@"; }
+fi
 
 compose_args=()
 for file in $COMPOSE_FILES; do compose_args+=(-f "$file"); done
@@ -170,7 +179,7 @@ viewer_data() {
 playwright() {
   local name=$1
   shift
-  (cd "$ROOT/frontend" && E2E_REPORT_DIR="$OUT/report-$name" ./node_modules/.bin/playwright test \
+  (cd "$ROOT/frontend" && E2E_REPORT_DIR="$OUT/report-$name" display ./node_modules/.bin/playwright test \
     -c tests/e2e/playwright.config.ts --output "$OUT/results-$name" "$@")
 }
 
@@ -194,7 +203,14 @@ case "$GROUP" in production | verify | purge) trap write_logs EXIT ;; esac
 case "$GROUP" in
   versions)
     mkdir -p "$OUT"
-    (cd "$ROOT/frontend" && node tests/e2e/browser-versions.mjs $BROWSERS) | tee "$OUT/browser-versions.txt"
+    (cd "$ROOT/frontend" && display node tests/e2e/browser-versions.mjs $BROWSERS) | tee "$OUT/browser-versions.txt"
+    # The apt packages of the software GL are not pinned (ADD-024); record what the run got. Linux only, never fatal.
+    if command -v dpkg-query >/dev/null 2>&1; then
+      {
+        echo "apt packages:"
+        dpkg-query -W xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgbm1 2>&1 || true
+      } | tee -a "$OUT/browser-versions.txt"
+    fi
     ;;
   production)
     start_stack 900

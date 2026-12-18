@@ -39,8 +39,19 @@ const { cases, tolerance } = JSON.parse(
 };
 const uploaded = map("reference");
 
+// PRB-124, CR-012 D-20: on WebKit built for Linux (the hosted runner) these two narrow-window cases are drawn up to 3
+// grey levels off (tolerance 1) and the cause is open; the human decided that CI skips them there and nowhere else
+// (WebKit on macOS and every other engine still run them). The skip is stated in TS-020 TC-020.11.
+const PRB124_CASES = ["s757-narrow-declared-sv1", "s757-narrow-nowindow-sv1"];
+
 for (const reference of cases) {
   test(`reference ${reference.id}`, async ({ page, context, baseURL, browserName }) => {
+    test.skip(
+      PRB124_CASES.includes(reference.id) &&
+        browserName === "webkit" &&
+        process.platform === "linux",
+      "PRB-124, CR-012 D-20: grey levels up to 3 off in WebKit on Linux, cause open; skipped only there"
+    );
     const seen = await watch(page);
     await signIn(context, baseURL!);
     const target = uploaded.cases[reference.id];

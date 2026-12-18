@@ -366,6 +366,11 @@ jobs:
         working-directory: backend
         run: uv sync --frozen
 
+      # Firefox needs a usable GL to be allowed WebGL 2, and the viewer refuses a browser without it (run 50378429377:
+      # "WebGL 2 not available"). Mesa's software GL and a virtual display give it one; run-ci.sh starts xvfb.
+      - name: Install a software GL and a virtual display
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgbm1
+
       # Playwright's own builds come from the lockfile (@playwright/test 1.65.1). Chrome and Edge are the
       # vendors' stable channels: their versions cannot be pinned, so the next step records them.
       - name: Install the browsers

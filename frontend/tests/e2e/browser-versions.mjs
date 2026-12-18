@@ -14,7 +14,8 @@ const launchers = {
   chromium: () => chromium.launch(),
   chrome: () => chromium.launch({ channel: "chrome" }),
   msedge: () => chromium.launch({ channel: "msedge" }),
-  firefox: () => firefox.launch({ firefoxUserPrefs }),
+  firefox: () =>
+    firefox.launch({ firefoxUserPrefs, headless: process.env.E2E_FIREFOX_HEADED !== "1" }),
   webkit: () => webkit.launch(),
 };
 
@@ -40,7 +41,16 @@ for (const name of process.argv.slice(2)) {
     const browser = await launchers[name]();
     console.log(`${name}: ${browser.version()}`);
     const page = await browser.newPage();
+    const warnings = [];
+    page.on("console", (message) => {
+      if (/webgl/i.test(message.text())) warnings.push(message.text().replace(/\s+/g, " "));
+    });
     console.log(`  ${await page.evaluate(webgl)}`);
+    // Why a browser has no WebGL 2, when the page said so (Firefox names the blocklist reason).
+    for (const warning of warnings) console.log(`  console: ${warning}`);
+    console.log(
+      `  WebGL 1: ${await page.evaluate(() => (document.createElement("canvas").getContext("webgl") ? "yes" : "no"))}`
+    );
     await browser.close();
   } catch (error) {
     failed = true;

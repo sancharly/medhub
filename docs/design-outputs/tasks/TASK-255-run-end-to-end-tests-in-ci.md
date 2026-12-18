@@ -3,7 +3,7 @@ id: "TASK-255"
 type: task
 title: "Run the end-to-end tests in CI on Chrome, Edge and Firefox"
 status: approved
-version: "1.8"
+version: "1.9"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
 updated: "2026-12-18"
@@ -139,6 +139,23 @@ H-1 of round 4 is addressed: PRB-124 1.1 states that the error grows as the wind
 
 Static checks: infra tests 204 OK, actionlint 0, Prettier 0 (`browser-versions.mjs`), `tsc` 0, traceability 0 errors (561 records; TASK-255, TS-012, ADD-024, PRB-123, PRB-124, CR-012, TASK-256). AC 1 still waits for a green hosted run, which also needs the human's PRB-124 decision.
 
+## QA review — round 6 (2026-12-18): APPROVED
+
+- **The skip is exactly CR-012 D-20.** `reference.pw.ts` calls `test.skip` only when the case id is one of the two (`s757-narrow-declared-sv1`, `s757-narrow-nowindow-sv1`), `browserName === "webkit"` and `process.platform === "linux"`, with a reason naming PRB-124 and D-20. The tolerance and the other 28 cases are unchanged, as are WebKit on macOS, Chrome, Edge, Chromium and Firefox. The browsers run on the test runner's own machine, so `process.platform` is the browser's platform. An infra test guards it. TS-020 TC-020.11, TS-012 TC-012.7, CR-012 D-20 and PRB-124 1.3 (open) state it the same way.
+- **The Firefox setup is plausible.** Without a usable GL, Firefox's graphics probe blocks every feature but WebGL 1, and the run 50378429377 output ("WebGL 2 not available" despite the preferences) fits that. Only the next hosted run proves it.
+- **`xvfb-run` and `LIBGL_ALWAYS_SOFTWARE=1` wrap the whole Playwright run on Linux, all engines, not only Firefox.**
+  - Chromium, Chrome and Edge run headless, ignore the display, and draw WebGL through their own SwiftShader.
+  - The runner has no GPU, so llvmpipe is Mesa's only driver either way.
+  - What the other engines verify is therefore not expected to change. The next run's `browser-versions.txt` renderers, compared with run 50378429377, will show it.
+  - Bash passes the `E2E_REPORT_DIR=…` prefix through the `display` function to Playwright (checked).
+- **M-1 [MEDIUM] ADD-024 now says something false.** At `U-INF-CIPipeline` it says "every tool the repository installs on it [the runner] is pinned". The new step installs `xvfb` and Mesa (`libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgbm1`) from apt without versions.
+  - SR-028 AC 8 lists actions, language runtimes and the package manager, so it does not require apt pins, and pinning apt versions on `ubuntu-latest` would break as the archive moves. Unpinned is acceptable, but the record must say so.
+  - → In ADD-024, add these packages to the documented limit (unpinned, like the runner image and the Chrome and Edge channels), and record their versions with each run, e.g. `dpkg-query -W xvfb libgl1-mesa-dri libegl-mesa0` into `browser-versions.txt`.
+  - A record change on an approved ADD, so it goes to the human's re-approval; it needs no QA re-review.
+- **L-1 [LOW] TS-012 TC-012.7 understates the scope.** It says "Firefox on the runner is given Mesa software GL and a virtual display", but both apply to the whole Playwright run on Linux. → Reword: "on Linux the Playwright run is started under `xvfb-run` with Mesa's software GL (`LIBGL_ALWAYS_SOFTWARE=1`); Firefox runs headed on that display, and the headless engines ignore it".
+
+Static checks: infra tests OK (206), actionlint 0, `bash -n` 0, pin check 0, Prettier 0 (`reference.pw.ts`, `playwright.config.ts`, `browser-versions.mjs`), `tsc` 0, traceability 0 errors (561 records; TASK-255, TS-012, TS-020, ADD-024, PRB-123, PRB-124, CR-012, TASK-256). AC 1 still waits for a green hosted run.
+
 ## Version history
 
 - 1.0 (2026-12-11) — Created at the Plan stage of CR-012 (GitHub sancharly/medhub#30).
@@ -152,3 +169,6 @@ Static checks: infra tests 204 OK, actionlint 0, Prettier 0 (`browser-versions.m
 - 1.7 (2026-12-18) — QA review round 4: CHANGES REQUESTED (H-1, PRB-124 Impact and Safety evaluation); `draft`.
 - 1.8 (2026-12-18) — QA round on PRB-124 (H-1) answered: PRB-124 1.1 (impact grows with a narrower window and higher values, a named browser affected is open, the half-float point corrected, the `mediump` hypothesis added, proposed criticality `major`); `browser-versions.mjs` also prints the fragment shader's `mediump` and `highp` float precision per browser, without asserting; TASK-256 1.1 (draft) carries the two narrow-window cases for Safari on macOS and iOS. `in_review`.
 - 1.8 (2026-12-18) — QA review round 5: APPROVED (M-1 on PRB-124 hypothesis 2, a record-only correction); AC 1 open; `approved`.
+- 1.9 (2026-12-18) — Round 6 (hosted run 50378429377): CR-012 D-20 skip of the two PRB-124 cases on WebKit for Linux, with a guard test; Firefox gets Mesa software GL (apt) and a virtual display (`xvfb-run`, headed) and `browser-versions.mjs` prints the console reason and WebGL 1; records TS-020 1.9, TS-012 1.18, PRB-124 1.3. `in_review`.
+- 1.9 (2026-12-18) — QA review round 6: APPROVED (M-1 ADD-024 limit for the apt packages, L-1 TS-012 wording; record-only); AC 1 open; `approved`.
+- 1.9 (2026-12-18) — QA round 6 findings M-1 (ADD-024 1.6: apt packages in the documented limit; versions recorded in `browser-versions.txt`) and L-1 (TS-012 1.19: wording) done. Status stays `approved`.

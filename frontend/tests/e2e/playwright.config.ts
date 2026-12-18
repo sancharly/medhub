@@ -18,10 +18,13 @@ import { defineConfig, devices } from "@playwright/test";
 // so a machine without them runs the three engines and `prb113` as before), Firefox and WebKit. A WebKit result is
 // an early check only: it never counts as Safari (TASK-256). E2E_REPORT_DIR, when set, adds an HTML report; a trace
 // of a failed test is always kept.
-// Firefox on a Linux machine with no GPU (a hosted runner) blocks WebGL 2 ("AllowWebgl2:false restricts context
-// creation on this system"), and the viewer rightly refuses a browser without it. These preferences let Firefox use
-// its software WebGL, which draws as a real browser does; the viewer's check and the specs are unchanged. On a
-// machine with a GPU they change nothing.
+// Firefox on a Linux runner with no GPU blocks WebGL 2 ("AllowWebgl2:false restricts context creation on this
+// system"), and the viewer rightly refuses a browser without it. Firefox's graphics probe (glxtest) found no usable
+// GL there, and then it allows only WebGL 1 (widget/gtk/GfxInfo.cpp and widget/GfxInfoBase.cpp: when the probe
+// fails every feature but WebGL 1 is blocked; no preference lifts that). So run-ci.sh gives it a software GL (Mesa
+// llvmpipe) and a display (xvfb) and sets E2E_FIREFOX_HEADED=1: Firefox then runs headed on that display. The
+// preferences only let it use the software WebGL. The viewer's check and the specs are unchanged; on a machine with
+// a GPU none of this changes anything.
 const firefoxUserPrefs = JSON.parse(
   readFileSync(new URL("firefox-prefs.json", import.meta.url), "utf8")
 );
@@ -78,6 +81,7 @@ export default defineConfig({
       use: {
         ...devices["Desktop Firefox"],
         viewport: { width: 1280, height: 900 },
+        headless: process.env.E2E_FIREFOX_HEADED !== "1",
         launchOptions: { firefoxUserPrefs },
       },
     },

@@ -145,6 +145,28 @@ class E2eRunScript(unittest.TestCase):
         for name in ("playwright.config.ts", "browser-versions.mjs"):
             self.assertIn("firefox-prefs.json", (e2e / name).read_text())
 
+    def test_only_the_two_prb124_cases_are_skipped_and_only_on_webkit_for_linux(self):
+        spec = (ROOT / "frontend" / "tests" / "e2e" / "reference.pw.ts").read_text()
+        self.assertIn('const PRB124_CASES = ["s757-narrow-declared-sv1", "s757-narrow-nowindow-sv1"];', spec)
+        self.assertEqual(spec.count("test.skip("), 1)
+        self.assertRegex(
+            spec,
+            r'PRB124_CASES\.includes\(reference\.id\) &&\s+browserName === "webkit" &&\s+process\.platform === "linux"',
+        )
+        for other in ("series", "controls", "csp", "purge", "clinical", "responsive"):
+            self.assertNotIn("PRB-124", (ROOT / "frontend" / "tests" / "e2e" / f"{other}.pw.ts").read_text())
+
+    def test_firefox_gets_a_software_gl_and_a_display_on_linux(self):
+        text = script_text()
+        self.assertIn("xvfb-run -a", text)
+        self.assertIn("export E2E_FIREFOX_HEADED=1", text)
+        self.assertIn("LIBGL_ALWAYS_SOFTWARE=1", text)
+        workflow = WORKFLOW.read_text()
+        job = workflow[workflow.index("\n  e2e:\n") : workflow.index("\n  # ── Image pin check")]
+        self.assertRegex(job, r"apt-get install .*xvfb.*libgl1-mesa-dri.*libegl1")
+        config = (ROOT / "frontend" / "tests" / "e2e" / "playwright.config.ts").read_text()
+        self.assertIn('headless: process.env.E2E_FIREFOX_HEADED !== "1"', config)
+
     def test_the_stack_logs_are_written_on_every_exit_of_a_group(self):
         self.assertIn("trap write_logs EXIT", script_text())
 

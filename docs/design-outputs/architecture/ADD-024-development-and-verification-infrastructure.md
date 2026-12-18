@@ -2,15 +2,11 @@
 id: ADD-024
 type: architecture-doc
 title: Development and verification infrastructure (SI-DEVINFRA)
-status: approved
-version: "1.5"
+status: in_review
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-10-21"
 updated: "2026-12-18"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-18"
-approved_digest: f02cf8b2a796887c5d2d7775b6c45e1f40e78447577b1f3fad2f33cbd9ef897e
-approval_note: self-approved
 links:
   - target: SR-028
     relation: implements
@@ -89,7 +85,9 @@ it can reach `main` (SR-028). It is part of the repository and runs on every pul
   `actions/setup-node` by commit SHA with the release tag in a comment, CI Python 3.12.15 and
   Node.js 24.22.2 (the base-image versions), `uv==0.13.7` in `backend/Dockerfile` and the four CI
   jobs that install it, and `@redocly/cli@2.77.0`. The hosted runner image (`runs-on: ubuntu-latest`,
-  with its Docker, Compose, system `pip` and `openssl`) is not pinned by any repository reference; it
+  with its Docker, Compose, system `pip` and `openssl`) and the `apt` packages the `e2e` job installs for
+  Firefox (`xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgbm1`; the archive moves, so pins would break; the job records
+  their versions in `browser-versions.txt`) are not pinned by any repository reference; it
   is a documented limit of SR-028 AC-8 (CR-005 Q-6): no released image is built on it and every tool
   the repository installs on it is pinned. The `build` job ("Docker Build") builds the backend image, which
   installs with `uv sync --frozen --no-dev`, and then runs the step "Check production dependency
@@ -114,7 +112,7 @@ it can reach `main` (SR-028). It is part of the repository and runs on every pul
   cases of `series`, whose images the script generates from the repository with `generate.py`), `verify`
   (`reference`, the 20-slice case of `series`) and `purge` (a 20 s inactivity timeout). Playwright's browsers are
   installed from the lockfile (`@playwright/test` 1.65.1); Chrome and Edge are the vendors' stable channels and
-  cannot be pinned, so the job records each browser version in its summary. The HTML report, the traces of
+  cannot be pinned (nor the `apt` packages of the software GL), so the job records each browser version in its summary. The HTML report, the traces of
   failed tests and the stack logs are uploaded as the artifact `e2e-report`; the credential files are not. The traces and the stack logs can hold the
   run's throwaway password and object-store access key (the repository is public, so anyone signed in to GitHub
   can download them); that is acceptable because both die with the job's stack.
@@ -204,3 +202,4 @@ contributor because it is not deployed.
 - 1.5 (2026-12-18) — CR-012 TASK-255 QA round 1 (L-1): the description of the uploaded artifact is corrected (traces
   and stack logs can hold the run's throwaway password and access key) and the 150-slice cases run in the
   `production` group. Content change on an approved record: approval cleared, `in_review`.
+- 1.6 (2026-12-18) — CR-012 TASK-255 QA round 6 (M-1): the `apt` packages of the `e2e` job join the documented limit of unpinned runner contents; their versions are recorded per run. Content change on an approved record: approval cleared, `in_review`.

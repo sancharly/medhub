@@ -3,7 +3,7 @@ id: "PRB-124"
 type: problem-report
 title: "A narrow-window 16-bit image is drawn up to 3 grey levels off in WebKit on Linux"
 status: open
-version: "1.2"
+version: "1.3"
 author: "Carlos Santiago Liceras"
 created: "2026-12-18"
 updated: "2026-12-18"
@@ -51,6 +51,8 @@ Evidence, as above: the page holds the exact values; only the grey read from the
 
 The job now prints, per browser, whether WebGL 2 is available, its renderer, `OES_texture_float_linear`, `EXT_color_buffer_float`, `EXT_texture_norm16` and the fragment shader's `mediump` and `highp` float precision (the `highp` figure is the relevant one) (`getShaderPrecisionFormat`), without asserting anything (`browser-versions.mjs`, in the job summary and `browser-versions.txt`). To do: read that output of the next hosted run; run the two narrow-window reference cases (`s757-narrow-declared-sv1`, `s757-narrow-nowindow-sv1`) in Safari on macOS and on iOS as part of TASK-256's manual protocol; then decide between the options below.
 
+Decision (CR-012 D-20, human): CI skips the two cases, `s757-narrow-declared-sv1` and `s757-narrow-nowindow-sv1`, on WebKit for Linux only (`browserName` webkit and `process.platform` linux, `test.skip` naming this report); WebKit on macOS and every other engine run them unchanged and the tolerance is not loosened. The report stays `open`: the skip hides no result on a supported browser, and the cause and Safari remain to be settled (TASK-256).
+
 ## Safety evaluation
 
 RISK-003 (image rendered incorrectly). A grey level is wrong by one stored unit, in proportion to the window and to how far the values lie above 2048; the clinician reads an image that is not exactly the acquired data. The size at the tested windows is small, but a narrower window gives a larger error, and a named browser (Safari, in particular on iOS) may be affected: that is not known. Proposed criticality `major` until the investigation shows that only platforms outside SR-019 are affected; the human sets the final value.
@@ -64,3 +66,4 @@ Not yet planned. Options, for the human: (a) accept WebKit on Linux as out of sc
 - 1.0 (2026-12-18) — Raised from hosted run 50345430157 during TASK-255. `open`; criticality proposed, to be set by the human.
 - 1.1 (2026-12-18) — TASK-255 QA round (H-1): impact stated as growing with a narrower window and higher values; a named browser being affected is open; the half-float point corrected and the `mediump` hypothesis added; the shader precision is now printed per browser; Safari (macOS and iOS) to be run through TASK-256. Proposed criticality `major`; `open`.
 - 1.2 (2026-12-18) — TASK-255 QA round 5 (M-1): hypothesis 2 corrected: the shaders run at `highp`, not `mediump` (vtk.js `ShaderCache.js`), consistent with Chromium passing at a 10-bit `mediump`; the fitting route is a reduced-precision `highp` or a texture path on the Linux GL. Proposed criticality stays `major` until Safari is run (TASK-256); `open`.
+- 1.3 (2026-12-18) — TASK-255 round 6: investigation line for CR-012 D-20 (CI skips the two cases on WebKit for Linux only). Status `open`; criticality unchanged, the human has not set it.
