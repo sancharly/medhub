@@ -42,6 +42,7 @@ VERIFY_DIST=$WORK/dist-verify
 WORKFLOW_SPECS=(auth.pw.ts profile.pw.ts appointments.pw.ts clinical.pw.ts responsive.pw.ts)
 
 export E2E_MAIL_DIR=$WORK/mail
+export E2E_CERTS_DIR=$WORK/certs
 export T246_BASE_URL=${E2E_BASE_URL:-https://localhost}
 export T246_DIR=$WORK/creds
 export T246_OUT=$OUT/viewer
@@ -93,6 +94,26 @@ generate_env() {
   )
 }
 
+# A self-signed certificate for the reverse proxy, valid for localhost and one day, made for each run: the checkout
+# holds none (infra/certs/*.crt and *.key are not tracked) and nothing is read from or written to infra/certs.
+make_certificate() {
+  rm -rf "$E2E_CERTS_DIR"
+  mkdir -p "$E2E_CERTS_DIR"
+  cat > "$E2E_CERTS_DIR/openssl.cnf" <<'CNF'
+[req]
+distinguished_name = dn
+x509_extensions = san
+prompt = no
+[dn]
+CN = localhost
+[san]
+subjectAltName = DNS:localhost,IP:127.0.0.1
+CNF
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -config "$E2E_CERTS_DIR/openssl.cnf" \
+    -keyout "$E2E_CERTS_DIR/server.key" -out "$E2E_CERTS_DIR/server.crt" 2> /dev/null
+  rm "$E2E_CERTS_DIR/openssl.cnf"
+}
+
 # A new stack for a group: volumes, accounts and mail of the one before are gone. $1 is the clinical inactivity
 # timeout in seconds (a shell variable wins over stack.env in Compose).
 start_stack() {
@@ -101,6 +122,7 @@ start_stack() {
   rm -rf "$T246_DIR" "$E2E_MAIL_DIR"
   mkdir -p "$T246_DIR" "$E2E_MAIL_DIR" "$OUT"
   chmod 777 "$E2E_MAIL_DIR" # the sink runs as the image's unprivileged user
+  make_certificate
   export SESSION_INACTIVITY_CLINICAL_SECONDS=$1
   if [ "$BUILD" = 1 ]; then dc up -d --build; else dc up -d --no-build --pull never; fi
   local i

@@ -3,7 +3,7 @@ id: "TASK-255"
 type: task
 title: "Run the end-to-end tests in CI on Chrome, Edge and Firefox"
 status: approved
-version: "1.4"
+version: "1.5"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
 updated: "2026-12-18"
@@ -114,3 +114,5 @@ AC 1 stays open until the hosted run passes: record its URL and the browser vers
 - 1.2 (2026-12-15) — QA review round 1: CHANGES REQUESTED (H-1, M-1, M-2, L-1 to L-3); `draft`.
 - 1.3 (2026-12-18) — QA round 1 findings fixed (H-1, M-1, M-2 with PRB-123, L-1 to L-3, AC 2); `in_review`.
 - 1.4 (2026-12-18) — QA review round 2: APPROVED; AC 2 and AC 3 ticked, AC 1 open for the hosted run; `approved`.
+- 1.4 (2026-12-18) — Hosted run 50322716290 (commit 913e156) failed in all three groups before any test ran: nginx could not load `/etc/nginx/certs/server.crt`, because `infra/certs/*.crt` and `*.key` are not tracked and the checkout has none (it passed locally only because this Mac has an untracked pair). Fix, in the e2e job only: `run-ci.sh` makes a throwaway self-signed certificate (CN and SAN `localhost`, one day) into `$WORK/certs` for each run, and `infra/compose.ci-e2e.yml` mounts it over the proxy's `/etc/nginx/certs` (`docker compose config` shows one mount, the work directory); `infra/certs` is neither read nor written. `infra/tests/test_ci_e2e_stack.py` asserts the mount. Local proof with no `infra/certs` visible to the stack (scratch copy of the infra files without it): `production` on WebKit, 48 passed and 1 skipped, `prb113` 1, `controls` and `csp` 2, 150-slice 3, exit code 0. `in_review`.
+- 1.5 (2026-12-18) — QA check of the certificate fix (round 3): APPROVED. `docker compose config` of the merged files (production: base + `compose.ci-e2e.yml`; verify and purge: + `compose.ci-e2e-verify.yml`) gives the proxy one `/etc/nginx/certs` mount, from `$E2E_CERTS_DIR` (`$WORK/certs`, outside the uploaded `$WORK/out`); no script, compose file or workflow step reads or writes `infra/certs`; the `openssl req` of `make_certificate` gives CN and SAN `localhost`, `127.0.0.1`, one day, key mode 0600 (read by the proxy's root master); `openssl` is already used by the object-store job on `ubuntu-latest`; no private key in the run 50322716290 artifact. Infra tests 203 OK, actionlint, `bash -n`, pin check clean. Version 1.5 because the fix changed content after 1.4. AC 1 open for the hosted run (Chrome 159.0.8154.112 and Edge 159.0.4402.70 launched in run 50322716290). `approved`.

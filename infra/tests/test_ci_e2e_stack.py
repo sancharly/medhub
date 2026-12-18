@@ -21,6 +21,7 @@ SCRIPT = ROOT / "frontend" / "tests" / "e2e" / "run-ci.sh"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 OVERRIDE = ROOT / "infra" / "compose.ci-e2e.yml"
 VERIFY = ROOT / "infra" / "compose.ci-e2e-verify.yml"
+DIRS = {"E2E_MAIL_DIR": "/tmp/mail", "E2E_CERTS_DIR": "/tmp/certs"}
 FIVE_SPECS = "auth.pw.ts profile.pw.ts appointments.pw.ts clinical.pw.ts responsive.pw.ts"
 
 
@@ -59,27 +60,40 @@ class E2eStackRenders(unittest.TestCase):
             self.assertIn(required, names)
 
     def test_compose_renders_the_whole_stack_and_the_mail_sink(self):
-        result = render(env_names(), [COMPOSE, OVERRIDE], {"E2E_MAIL_DIR": "/tmp/mail"})
+        result = render(env_names(), [COMPOSE, OVERRIDE], DIRS)
         self.assertEqual(result.returncode, 0, result.stderr)
         services = json.loads(result.stdout)["services"]
         self.assertTrue({"backend", "celery-worker", "frontend", "reverse-proxy", "mail-sink"} <= set(services))
         self.assertEqual(services["mail-sink"]["entrypoint"], ["python", "/mail-sink.py"])
 
+    def test_the_proxy_takes_the_certificate_made_for_the_run_not_infra_certs(self):
+        result = render(env_names(), [COMPOSE, OVERRIDE], DIRS)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        mounts = json.loads(result.stdout)["services"]["reverse-proxy"]["volumes"]
+        certs = [m for m in mounts if m["target"] == "/etc/nginx/certs"]
+        self.assertEqual([m["source"] for m in certs], ["/tmp/certs"])
+        self.assertNotIn(str(ROOT / "infra" / "certs"), [m["source"] for m in mounts])
+
+    def test_the_certificate_directory_is_required(self):
+        result = render(env_names(), [COMPOSE, OVERRIDE], {"E2E_MAIL_DIR": "/tmp/mail"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("E2E_CERTS_DIR must name", result.stderr)
+
     def test_the_verify_override_serves_the_verify_build(self):
         result = render(env_names(), [COMPOSE, OVERRIDE, VERIFY],
-                        {"E2E_MAIL_DIR": "/tmp/mail", "E2E_VERIFY_DIST": "/tmp/verify"})
+                        {**DIRS, "E2E_VERIFY_DIST": "/tmp/verify"})
         self.assertEqual(result.returncode, 0, result.stderr)
         mounts = json.loads(result.stdout)["services"]["frontend"]["volumes"]
         self.assertIn(("/tmp/verify", "/usr/share/nginx/html"), [(m["source"], m["target"]) for m in mounts])
 
     def test_a_missing_guarded_name_would_stop_the_job(self):
         result = render([n for n in env_names() if n != "POSTGRES_PASSWORD"], [COMPOSE, OVERRIDE],
-                        {"E2E_MAIL_DIR": "/tmp/mail"})
+                        DIRS)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("POSTGRES_PASSWORD must be set", result.stderr)
 
     def test_the_mail_directory_is_required(self):
-        result = render(env_names(), [COMPOSE, OVERRIDE])
+        result = render(env_names(), [COMPOSE, OVERRIDE], {"E2E_CERTS_DIR": "/tmp/certs"})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("E2E_MAIL_DIR must name", result.stderr)
 
@@ -115,6 +129,13 @@ class E2eRunScript(unittest.TestCase):
         config = (ROOT / "frontend" / "tests" / "e2e" / "playwright.config.ts").read_text()
         self.assertIn('process.env.E2E_CHANNELS === "1" ? channelProjects : []', config)
         self.assertLess(config.index("channelProjects : []"), config.index('name: "prb113"'))
+
+    def test_the_script_makes_its_own_certificate_and_never_touches_infra_certs(self):
+        text = script_text()
+        self.assertIn("make_certificate", text[text.index("start_stack() {") :])
+        self.assertIn('-keyout "$E2E_CERTS_DIR/server.key" -out "$E2E_CERTS_DIR/server.crt"', text)
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertNotIn("infra/certs", code)
 
     def test_the_stack_logs_are_written_on_every_exit_of_a_group(self):
         self.assertIn("trap write_logs EXIT", script_text())

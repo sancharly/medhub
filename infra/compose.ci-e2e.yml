@@ -6,8 +6,13 @@
 # read the activation links from (frontend/tests/e2e/mail-sink.py). The sink runs from the backend
 # image (Python, no new image to pin); the entrypoint is replaced so the backend's does not run, and
 # the mail directory is bind-mounted so the specs on the runner read the files it writes.
-# The production file is unchanged.
+# The reverse proxy's certificate is a throwaway made for the run (run-ci.sh, $E2E_CERTS_DIR): the checkout has
+# none, because infra/certs/*.crt and *.key are not tracked. The mount has the same target as the production
+# file's `./certs`, so it replaces it. The production file is unchanged.
 services:
+  reverse-proxy:
+    volumes:
+      - ${E2E_CERTS_DIR:?E2E_CERTS_DIR must name the directory holding the run's certificate}:/etc/nginx/certs:ro
   mail-sink:
     build:
       context: ../backend
