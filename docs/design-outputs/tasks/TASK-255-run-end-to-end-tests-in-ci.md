@@ -2,11 +2,11 @@
 id: "TASK-255"
 type: task
 title: "Run the end-to-end tests in CI on Chrome, Edge and Firefox"
-status: draft
-version: "1.0"
+status: approved
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-11"
-updated: "2026-12-11"
+updated: "2026-12-18"
 links:
   - target: "SR-019"
     relation: implements
@@ -21,6 +21,8 @@ links:
   - target: "SR-028"
     relation: relates_to
   - target: "TS-012"
+    relation: relates_to
+  - target: "PRB-123"
     relation: relates_to
 tags: ["phase:9-integration-system-testing-compliance", "issue:30", "cr:CR-012", "ci", "tests", "control:protective"]
 ---
@@ -52,13 +54,63 @@ One CI job starts the stack and runs the suite on the real Chrome and Edge chann
 ## Acceptance criteria
 
 - [ ] The job passes on a hosted run, whose URL and browser versions are recorded here.
-- [ ] A deliberately broken spec fails the job.
-- [ ] The pin check passes.
+- [x] A deliberately broken spec fails the job. (Local: `run-ci.sh purge` with one expectation broken ends `exit code 1`, and a failing step fails the job; QA round 2.)
+- [x] The pin check passes. (`infra/check_image_pins.py` exit 0, QA round 2.)
 
 ## Verification
 
 A hosted CI run on this branch.
 
+## Developer notes (2026-12-15)
+
+**Built.** Job `e2e` in `.github/workflows/ci.yml`; `frontend/tests/e2e/run-ci.sh` (groups `production`, `verify`, `purge`, plus `versions` and `down`; the same script runs by hand); `infra/compose.ci-e2e.yml` (mail sink from the backend image) and `infra/compose.ci-e2e-verify.yml` (serves the `--mode verify` build); `frontend/tests/dicom-reference/make-accounts.py` (the doctor and patient of the viewer groups); `frontend/tests/e2e/browser-versions.mjs`; projects `chrome` and `msedge` (real channels) and an HTML report and failure traces in `playwright.config.ts`; `infra/tests/test_ci_e2e_stack.py`; TS-012 1.15 and ADD-024 1.4 (`in_review`).
+
+- Secrets are generated per run into a file outside the repository and the compose files take `--env-file`, so `infra/.env` is never touched. `CLINIC_TIME_ZONE=Europe/Madrid`. Images are built in the job (`up --build`).
+- `prb113` runs after the engines with the five files named, `--workers 1`. The 150-slice cases of `series.pw.ts` (`ct150`, `multiframe`) are left out by name (images not in the repository) and listed in TS-012.
+- Playwright's browsers come from the lockfile (1.65.1); Chrome and Edge are vendor channels that cannot be pinned, so their versions are written to the job summary and to `browser-versions.txt` in the uploaded `e2e-report` artifact (HTML reports, traces of failed tests, stack logs; not the accounts).
+- Traces of failed tests can hold the throwaway passwords typed in them; the stack is destroyed with the job.
+- Local run of the same script (cached images, a scratch Compose project, Chromium, Firefox and WebKit only; Chrome and Edge are not installed here): `production` 143 passed, 3 skipped, 1 failed (an intermittent WebKit page error, PRB-123; 24 of 24 on a repeat), `prb113` 1 passed, `controls` and `csp` 6 passed; `verify` 93 passed; `purge` 3 passed. With one expectation of `purge.pw.ts` broken on purpose the group exits 1 (restored afterwards).
+- Only a hosted run proves: the image builds in the job, Chrome and Edge, the browser installation, upload of the artifact, run time on the runner.
+
+**Open for the hosted run:** record its URL and the browser versions under the acceptance criteria; the two other criteria (the broken spec failing the job, the pin check) have their local evidence above and in `infra/check_image_pins.py` (0 findings).
+
+## QA review — round 1 (2026-12-15): CHANGES REQUESTED
+
+- **H-1 [HIGH] The 150-slice cases are left out for a reason that is not true** — `frontend/tests/e2e/run-ci.sh` (`verify`: `--grep-invert 'ct150|multiframe'`), TS-012 TC-012.7 ("Left out by name because their images are not in the repository"). The images are made from the repository: `backend/.venv/bin/python frontend/tests/dicom-reference/generate.py series <dir> 150 512 --multiframe` needs only numpy and pydicom (in the job's `uv sync --frozen` venv), uses a seeded RNG and took 0.8 s (151 MB). Left out, TC-020.12 (SR-026 AC 3) and the 150-slice part of TC-021.6 (slice order and identity, RISK-003, which this task mitigates) were last run locally by TASK-246 (2026-11-29) and nothing re-runs them. → In `production`, generate the set into `$WORK/ct150`, `export T246_CT150`, `viewer_data … ct150`, symlink `T246_DIR/ct150` as TS-020 describes, and run `series.pw.ts --grep 'ct150|multiframe'` on the production build. If the timing cases cannot meet 10 s on a hosted runner, keep only those two out with that measured reason in TS-012, and run `ct150 uploaded shuffled` in CI.
+- **M-1 [MEDIUM] The channel projects break the documented local command** — `frontend/tests/e2e/playwright.config.ts` (projects `chrome`, `msedge`), TS-012 TC-012.7 command and the config header (`npx playwright test -c … <spec>`). A run without `--project` now runs every test on Chrome and Edge too; on the development Mac neither is installed (`node tests/e2e/browser-versions.mjs chrome msedge` → "Chromium distribution 'chrome' is not found", exit 1), so the TS-012 command fails. → Add `--project chromium --project firefox --project webkit --project prb113` to the TC-012.7 command and the header comment (or add the two projects only when an env var such as `E2E_CHANNELS=1` is set, which `run-ci.sh` sets).
+- **M-2 [MEDIUM] PRB-123 is open with no resolution planned, in a job meant to gate the release** — `docs/problem-reports/PRB-123-…md`. QA probe (`scratchpad/qa255/probe/prb123.cjs`, a doctor signed in, `goto /patients` then at once `goto` the patient's entries): WebKit raised the same `pageerror` 25 of 30 times, Chromium and Firefox 0 of 30. A fetch rejection left unhandled shows in WebKit as `Unhandled Promise Rejection: TypeError: Load failed` (20 of 20); a caught or awaited one gives none (0 of 20 each). The application's message has no "Unhandled" prefix, so it is WebKit's diagnostic for a load cut by the navigation, which Playwright reports as a page error: a test artifact, not a product defect (the kept trace shows it during the spec's own `page.goto` while the `/patients` query was in flight, and the next page loaded and passed every check). The CI job will still go red at random on it. → Record this in PRB-123's Investigation; plan its resolution in CR-012 (human decision) before the hosted run that ticks AC 1, e.g. in `helpers.ts` drop only page errors matching `/^Fetch API cannot load .* due to access control checks\.$/` raised in WebKit, or wait for `networkidle` before the `page.goto` calls of `responsive.pw.ts`.
+- **L-1 [LOW] "The accounts and passwords are not uploaded" is not accurate** — `.github/workflows/ci.yml` (comment above "Upload the report and traces"), ADD-024 1.4 (`U-INF-CIPipeline`). A QA scan of the developer's `work/out` found the run's account password in the kept traces (`fill` parameters, login request bodies) and the object-store access key in the stack logs (SeaweedFS prints `accessKey=`; the secret key is not there). The repository is public, so any signed-in GitHub user can download the artifact for 14 days. Everything is throwaway and dies with the stack, so it is acceptable. → Reword both: the credential files are not uploaded; traces of failed tests and stack logs can hold the run's throwaway password and access key, which are useless once the job's stack is gone.
+- **L-2 [LOW] 07 deployment view does not list the new CI-only overrides** — `docs/design/07-deployment-view.md:50` lists `infra/compose.ci-object-store.yml` as a CI-only override. → Add one line for `infra/compose.ci-e2e.yml` (mail sink from the backend image) and `infra/compose.ci-e2e-verify.yml` (serves the verify build), never part of a deployment.
+- **L-3 [LOW] A failure of `bootstrap-admin.py` leaves no stack logs** — `run-ci.sh` `start_stack`: under `set -e` the script exits before `finish_group`, so the artifact has no `stack-logs-<group>.txt`. → `trap 'dc logs --no-color > "$OUT/stack-logs-$GROUP.txt" 2>&1 || true' EXIT` for the group cases, or run the bootstrap with `|| { dc logs …; exit 1; }`.
+
+Judged and found in order: Chrome and Edge are in the plan (title, Objective; SR-019 names Chrome and Edge) — from the developer's local timings each added browser costs about 3.5 min locally, likely 6 to 8 min on a hosted runner, under the 90 min limit. Actions are pinned by SHA like the rest of `ci.yml` (`actions/upload-artifact@ea165f8…` is the v4.6.2 tag, checked with a read-only `gh api`); Node 24.22.2, Python 3.12.15 and uv 0.13.7 match the other jobs; `check_image_pins.py` passes (the mail sink builds from the backend Dockerfile, no new image); secrets are generated per run into `$RUNNER_TEMP`, masked, never committed, and `stack.env`/`creds` are outside the uploaded folder.
+
+Left for the hosted run whatever the verdict: AC 1 (URL, browser versions); AC 2 has local evidence only (the job's exit on a broken spec); AC 3 passes locally.
+
+## Developer notes — round 2 (2026-12-18)
+
+- **H-1** The 150-slice cases run in CI. In `production`, `run-ci.sh` makes the set (`generate.py series $WORK/ct150 150 512 --multiframe`, `T246_CT150`), uploads it with the other viewer data, links `T246_DIR/ct150` and runs `series.pw.ts --grep 'ct150|multiframe'` on the production build, in every browser. Locally 9 of 9 passed, the p95 < 10 s timing cases included (a hosted runner may be slower: if they miss, only the two timing cases are to be left out, with the measured reason in TS-012; `ct150 uploaded shuffled` stays). The `verify` group still runs only the 20-slice case. TS-012 1.16 corrected.
+- **M-1** The `chrome` and `msedge` projects exist only when `E2E_CHANNELS=1` (set by `run-ci.sh`): the TC-012.7 command is unchanged and runs the three engines and `prb113` on a machine without them. The config header and TS-012 say so.
+- **M-2 / PRB-123** (CR-012 D-19, the WebKit message is not filtered): `settle(page)` (`networkidle`) at the end of `signInThroughPage` and before the two `page.goto` calls that follow page actions (`profile.pw.ts`, `auth.pw.ts`). Proof, WebKit, the step that failed (phone, "the clinical entries and the viewer of a patient fit"), 30 repeats: 5 of 30 failed without `settle` (control), 30 of 30 passed with it. PRB-123 carries QA's evidence and the resolution; status `open` for QA, criticality `minor` confirmed by the human.
+- **L-1** The `ci.yml` comment, the `run-ci.sh` header and ADD-024 1.5 (`in_review`, approval cleared) now say the credential files are not uploaded while traces and stack logs can hold the run's throwaway password and access key. **L-2** One line for the two overrides in `docs/design/07-deployment-view.md`. **L-3** `trap write_logs EXIT` for the three groups, so a failed start or bootstrap leaves `stack-logs-<group>.txt`.
+- **AC 2** `run-ci.sh` prints `run-ci.sh <group>: exit code N`. With one expectation of `purge.pw.ts` broken on purpose (Chromium only) the log ends `run-ci.sh purge: exit code 1` (file restored, no diff). Passing groups end `exit code 0`.
+- Local runs of round 2, scratch project, caffeinate, no sleep or wake in `pmset -g log` between 15:34 and 15:55 (+0100): `production` 144 passed and 3 skipped by design, `prb113` 1, `controls` + `csp` 6, 150-slice 9; `verify` 93 passed; `purge` 3 passed; all exit 0. Infra tests 200 OK, `check_image_pins.py` 0 findings, actionlint and `bash -n` clean, Prettier and `tsc` clean. Chrome and Edge still can only be proven in the hosted run.
+
+## QA review — round 2 (2026-12-18): APPROVED
+
+AC 1 stays open until the hosted run passes: record its URL and the browser versions above (Chrome and Edge, the image build in the job, the artifact upload and the run time on a runner are proven only there).
+
+- H-1 fixed: the `production` group generates the 150-slice set and runs `series.pw.ts --grep 'ct150|multiframe'` on the production build (no verify override in that group). QA run, WebKit: the three cases passed (ct150 first image 380 to 502 ms, all slices 3.7 to 4.2 s).
+- M-1 fixed: `chrome` and `msedge` exist only with `E2E_CHANNELS=1`, which `run-ci.sh` exports; the TC-012.7 command runs the three engines and `prb113`.
+- M-2 / PRB-123 fixed per CR-012 D-19: `settle` (`networkidle`) after `signInThroughPage` and before the two follow-up `page.goto` calls. `networkidle` cannot hang here: the only polling is `useMyModules` (`refetchInterval` 50 s), and there is no EventSource or WebSocket in `frontend/src`. It hides no real error: the `pageerror` listener stays on while it waits and `expectNoPageErrors` is unchanged; it only stops the spec from cutting the page's own requests. QA, same WebKit step 30 times on a fresh stack: fixed 30 of 30; control without `settle` in sign-in 1 of 30 failed with the PRB-123 message. PRB-123 `resolved`.
+- L-1 to L-3 fixed (wording in `ci.yml`, `run-ci.sh`, ADD-024 1.5; 07 deployment view line; `trap write_logs EXIT`).
+- Developer logs (`scratchpad/t255/prod2.log`, `verify2.log`, `purge2.log`, `neg2.log`, `control.txt`, `fixed.txt`) match the report; `pmset -g log` shows no sleep or DarkWake on 2026-12-18 after 07:57, so the 15:34 to 15:55 runs and QA's runs stand.
+- Observation for the hosted run: the two timing cases (SR-026 AC 3, 10 s) now run on four browsers on a 2-vCPU runner; if they miss there, follow the round-2 note (leave out only those two, with the measured reason in TS-012).
+
 ## Version history
 
 - 1.0 (2026-12-11) — Created at the Plan stage of CR-012 (GitHub sancharly/medhub#30).
+- 1.1 (2026-12-15) — Implemented; `in_review`. Hosted evidence still to be recorded.
+- 1.2 (2026-12-15) — QA review round 1: CHANGES REQUESTED (H-1, M-1, M-2, L-1 to L-3); `draft`.
+- 1.3 (2026-12-18) — QA round 1 findings fixed (H-1, M-1, M-2 with PRB-123, L-1 to L-3, AC 2); `in_review`.
+- 1.4 (2026-12-18) — QA review round 2: APPROVED; AC 2 and AC 3 ticked, AC 1 open for the hosted run; `approved`.

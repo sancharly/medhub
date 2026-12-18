@@ -109,6 +109,16 @@ export async function signInThroughPage(page: Page, who: { email: string; passwo
   ]);
   if (await evicted.isVisible()) await evicted.click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await settle(page);
+}
+
+/**
+ * Waits until the page's own requests have finished. A spec calls it before it navigates away by address
+ * (`page.goto`): WebKit reports a request cut by that navigation as a page error ("Fetch API cannot load ...
+ * due to access control checks", PRB-123), which `expectNoPageErrors` would count against the page.
+ */
+export async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
 }
 
 /**

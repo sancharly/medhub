@@ -2,15 +2,11 @@
 id: ADD-024
 type: architecture-doc
 title: Development and verification infrastructure (SI-DEVINFRA)
-status: approved
-version: "1.3"
+status: in_review
+version: "1.5"
 author: Carlos Santiago Liceras
 created: "2026-10-21"
-updated: "2026-11-13"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-13"
-approved_digest: 3233f449d279189014e95957b261106d6665638728cc6f3d503e9d26bdeadaf0
-approval_note: self-approved
+updated: "2026-12-18"
 links:
   - target: SR-028
     relation: implements
@@ -103,6 +99,22 @@ it can reach `main` (SR-028). It is part of the repository and runs on every pul
   runs the pytest marker `object_store` (`backend/tests/integration/test_object_store_sse.py`)
   against it. The reason for the override is in
   [07 deployment view](../../design/07-deployment-view.md); the store itself is ADD-025.
+  The `e2e` job ("End-to-end Tests", TASK-255, CR-012, SR-019) builds the stack from the commit under test
+  and runs the Playwright specs of `frontend/tests/e2e` against it through the reverse proxy on the Chrome and
+  Edge channels, Firefox and WebKit (an early check that never counts as Safari). One script,
+  `frontend/tests/e2e/run-ci.sh`, starts a stack for each group with `infra/docker-compose.yml`, the CI-only
+  `infra/compose.ci-e2e.yml` (a mail sink for the activation links) and, for the groups that need a
+  `--mode verify` build, `infra/compose.ci-e2e-verify.yml`; it generates the secrets of the run (never committed;
+  `CLINIC_TIME_ZONE=Europe/Madrid`), so a local run and the job agree. The groups are `production` (the five
+  workflow specs, `prb113` alone on one worker after the engines, then `controls`, `csp` and the 150-slice
+  cases of `series`, whose images the script generates from the repository with `generate.py`), `verify`
+  (`reference`, the 20-slice case of `series`) and `purge` (a 20 s inactivity timeout). Playwright's browsers are
+  installed from the lockfile (`@playwright/test` 1.65.1); Chrome and Edge are the vendors' stable channels and
+  cannot be pinned, so the job records each browser version in its summary. The HTML report, the traces of
+  failed tests and the stack logs are uploaded as the artifact `e2e-report`; the credential files are not. The traces and the stack logs can hold the
+  run's throwaway password and object-store access key (the repository is public, so anyone signed in to GitHub
+  can download them); that is acceptable because both die with the job's stack.
+  `actions/upload-artifact` is pinned by SHA like the other actions.
 - `U-INF-Toolchain` — the monorepo toolchain configuration: `backend/pyproject.toml` tool sections,
   `.pre-commit-config.yaml`, the frontend ESLint and TypeScript configuration, and the lock files
   that pin every dependency (SR-028 AC-1).
@@ -139,6 +151,8 @@ step "Check the lock file is current") and the Docker Build step "Check producti
 (TC-013.7, TC-013.8), plus the `traceability-check` gap
 reports. [TS-008](../tests-specifications/TS-008-persistence-fhir-aligned-model-and-encryption.md) lists TC-008.8, the
 `object-store-integration` job, and the override check in `infra/tests/test_compose_object_store.py`.
+[TS-012](../tests-specifications/TS-012-usability-responsiveness-and-theming.md) TC-012.7 lists the `e2e` job; the
+stack it starts is checked by `infra/tests/test_ci_e2e_stack.py`.
 
 ## Architecture narrative
 
@@ -178,3 +192,11 @@ contributor because it is not deployed.
   `import POSTGRES_IMAGE` and `from x import POSTGRES_IMAGE` without `as`, and a `setattr()` call in the
   definition file, and a function parameter named `POSTGRES_IMAGE` in a test file; the "not seen" list
   now says `setattr` is seen inside the definition file only.
+- 1.4 (2026-12-15) — CR-012 TASK-255: `U-INF-CIPipeline` gains the job `e2e`, its script
+  `frontend/tests/e2e/run-ci.sh` and the CI-only overrides `infra/compose.ci-e2e.yml` and
+  `infra/compose.ci-e2e-verify.yml`; `actions/upload-artifact` joins the pinned actions; verification lists
+  TC-012.7 and `infra/tests/test_ci_e2e_stack.py`. Status returned to `in_review` and the approval record cleared
+  for re-approval by the human.
+- 1.5 (2026-12-18) — CR-012 TASK-255 QA round 1 (L-1): the description of the uploaded artifact is corrected (traces
+  and stack logs can hold the run's throwaway password and access key) and the 150-slice cases run in the
+  `production` group. Content change on an approved record: approval cleared, `in_review`.

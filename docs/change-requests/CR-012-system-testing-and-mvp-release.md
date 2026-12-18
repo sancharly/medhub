@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.10"
+version: "1.11"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-15"
+updated: "2026-12-18"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -51,6 +51,8 @@ links:
   - target: PRB-114
     relation: resolves
   - target: PRB-121
+    relation: resolves
+  - target: PRB-123
     relation: resolves
   - target: SR-024
     relation: relates_to
@@ -176,6 +178,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-16 | 2026-12-14, plan gate: (a) SR-034 AC 4 gains "For an account in any other state the system refuses, changes nothing and records the refusal as a failure." (SR-034 1.5, `in_review`; TASK-264 waits for its re-approval). (b) SR-020 AC 3 states the minimum target size objectively: 24 by 24 CSS px, or the spacing exception of WCAG 2.2 SC 2.5.8 (SR-020 1.2, `in_review`). (c) The plan of TASK-263 to TASK-270 is approved, with the architect's choices: only active grants in `/me/consents` and 409 on revoking an inactive grant (TASK-263); accounts sorted by name and paged (TASK-266); group members added by e-mail address (TASK-270); a patient "My records" route (TASK-267). (d) ADR-0028 is accepted. |
 | D-17 | 2026-12-15, TASK-264 review (round 1): an erased or never-activated account could still be deactivated and then reactivated. Fixed in TASK-264: deactivation accepts only an ACTIVE account, reads the row `FOR UPDATE`, and refuses any other state with 409, no change and a FAILURE audit row. SR-034 AC 1 gains "Only an active account can be deactivated: for an account in any other state the system refuses, changes nothing and records the refusal as a failure." (SR-034 1.6, `in_review`; TASK-264 is committed only after its re-approval). |
 | D-18 | 2026-12-15, TASK-268 review: (a) a clinic time that happens twice when the clocks go back is refused on the page with an explanation, like a time the clocks skip (no SR change: SR-010 AC 1 already asks for an unambiguous instant). (b) Appointments made on the page before the upgrade were stored as UTC clock time and now show shifted by the clinic offset; no data fix: DEPLOY.md tells the operator to review upcoming appointments made before the upgrade, and the PRB-117 safety evaluation records this. (c) A date-time without an offset is refused with the API's 400 `validation-error`, not the 422 that D-15 and TASK-268 AC 1 named. Done in a TASK-268 follow-up with the QA findings M-3, L-2 and the two surviving mutants. |
+| D-19 | 2026-12-18, TASK-255 review (round 1): PRB-123 (WebKit reports a page error when a spec navigates while a request is still loading; a test artifact, not a product defect) is resolved in CR-012, in TASK-255. The specs wait for the page's requests to finish before navigating; the WebKit message is not filtered, so no real failed request is hidden. |
 
 ## Scope
 
@@ -282,6 +285,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 - 1.8 (2026-12-14) — Plan gate: D-15 decided (option A, clinic time zone) and D-16 added (SR-034 AC 4 sentence, SR-020 AC 3 minimum target size, plan of TASK-263 to TASK-270 approved with the architect's choices, ADR-0028 accepted). SR-010, SR-035 and SR-020 linked; SR-010, SR-020, SR-034 and SR-035 return to review for re-approval in MedTrace. Plan rows 10b, 10c, 10f and the plan risk updated. `in_progress`.
 - 1.9 (2026-12-15) — D-17 added (SR-034 AC 1, deactivation only of an active account, fixed in TASK-264). SR-034 returns to review for re-approval in MedTrace. `in_progress`.
 - 1.10 (2026-12-15) — D-18 added (TASK-268 review: repeated hour refused, upgrade note for older appointments, 400 kept). `in_progress`.
+- 1.11 (2026-12-18) — D-19 added (PRB-123 resolved in TASK-255 by waiting before navigation); `resolves` PRB-123. `in_progress`.
 - 1.7 (2026-12-14) — D-14 (human: correct PRB-112 to PRB-121 in this CR before Checkpoint D) and D-15 (pending: PRB-117 time zone) added; the ten PRBs added as resolved by this CR; TASK-263 to TASK-270 planned as 10a to 10h with Checkpoint C2; ADR-0028 proposed; §7.4 rows added; RISK-001 and RISK-009 linked. `in_progress`.
 - 1.6 (2026-12-14) — PRB-111 added as resolved by this CR (human approval to plan it); TASK-262 planned as 8b, before Checkpoint C. `in_progress`.
 - 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.

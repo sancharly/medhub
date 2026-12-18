@@ -8,6 +8,7 @@ import {
   findAccountRow,
   goTo,
   navigationEntries,
+  settle,
   signInThroughPage,
   signOut,
   watch,
@@ -76,6 +77,7 @@ for (const role of roles) {
       admin: "/admin/groups",
       sysadmin: "/consent",
     }[role.key];
+    await settle(page);
     await page.goto(other);
     await expect(page).toHaveURL(/\/profile$/);
     await signOut(page);

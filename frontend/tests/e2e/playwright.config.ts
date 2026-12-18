@@ -11,6 +11,33 @@ import { defineConfig, devices } from "@playwright/test";
 // backend and the workers; its directory is T111_MAIL_DIR), and a first administrator made by
 // `bootstrap-admin.py` (it runs the TASK-115 command and writes T246_DIR/creds.json with a password generated
 // per run). The other accounts are made through the API and cached in T246_DIR/world.json.
+//
+// TASK-255: hosted CI runs the groups with `run-ci.sh`, on the `chrome` and `msedge` channels (the browsers
+// installed from the vendors, not Playwright's builds; projects only when E2E_CHANNELS=1, which run-ci.sh sets,
+// so a machine without them runs the three engines and `prb113` as before), Firefox and WebKit. A WebKit result is
+// an early check only: it never counts as Safari (TASK-256). E2E_REPORT_DIR, when set, adds an HTML report; a trace
+// of a failed test is always kept.
+const channelProjects = [
+  {
+    name: "chrome",
+    grepInvert: /@prb113/,
+    use: {
+      ...devices["Desktop Chrome"],
+      channel: "chrome",
+      viewport: { width: 1280, height: 900 },
+    },
+  },
+  {
+    name: "msedge",
+    grepInvert: /@prb113/,
+    use: {
+      ...devices["Desktop Edge"],
+      channel: "msedge",
+      viewport: { width: 1280, height: 900 },
+    },
+  },
+];
+
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.pw.ts",
@@ -18,8 +45,14 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 300_000,
-  reporter: [["list"]],
+  reporter: [
+    ["list"],
+    ...(process.env.E2E_REPORT_DIR
+      ? [["html", { outputFolder: process.env.E2E_REPORT_DIR, open: "never" }] as const]
+      : []),
+  ],
   use: {
+    trace: "retain-on-failure",
     baseURL: process.env.T246_BASE_URL ?? "https://localhost:18443",
     ignoreHTTPSErrors: true,
     viewport: { width: 1280, height: 900 },
@@ -40,6 +73,7 @@ export default defineConfig({
       grepInvert: /@prb113/,
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 900 } },
     },
+    ...(process.env.E2E_CHANNELS === "1" ? channelProjects : []),
     {
       // A backend check made through the API, listed last so that it runs after the browsers (one worker runs the
       // projects in this order) because it makes many accounts (auth.pw.ts).

@@ -1,0 +1,7 @@
+# CI-only override (TASK-255, CR-012, ADD-024 U-INF-CIPipeline), added after compose.ci-e2e.yml for the
+# viewer groups that need a build made with `vite build --mode verify` (TS-020 TC-020.11, TC-020.13): it
+# serves that build's directory in place of the one in the frontend image. Never used in a deployment.
+services:
+  frontend:
+    volumes:
+      - ${E2E_VERIFY_DIST:?E2E_VERIFY_DIST must name the verify build}:/usr/share/nginx/html:ro

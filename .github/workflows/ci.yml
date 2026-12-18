@@ -328,6 +328,90 @@ jobs:
         if: always()
         run: $COMPOSE down -v
 
+  # ── End-to-end tests (TASK-255, CR-012, SR-019) ─────────────────────────────────
+  # The stack is built from this commit and started as Compose does in a deployment (infra/docker-compose.yml
+  # plus the CI-only infra/compose.ci-e2e.yml), with secrets generated for the run, and the Playwright specs
+  # run against it through the reverse proxy on the Chrome and Edge channels, Firefox and WebKit. A WebKit
+  # result is an early check only: it never counts as Safari (TASK-256). One script runs the groups, so that
+  # a local run and this job agree (frontend/tests/e2e/run-ci.sh); the groups are the ones TS-012 TC-012.7 and
+  # TS-020 describe. The 150-slice images are generated from the repository (generate.py) in the first group.
+  e2e:
+    name: End-to-end Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node.js 24.22.2
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.22.2"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Python 3.12.15
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12.15"
+
+      - name: Install uv
+        run: pip install uv==0.13.7
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # The tools that make the accounts and upload the reference objects of the viewer groups (httpx).
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen
+
+      # Playwright's own builds come from the lockfile (@playwright/test 1.65.1). Chrome and Edge are the
+      # vendors' stable channels: their versions cannot be pinned, so the next step records them.
+      - name: Install the browsers
+        working-directory: frontend
+        run: ./node_modules/.bin/playwright install --with-deps chromium firefox webkit chrome msedge
+
+      - name: Record the browser versions
+        env:
+          E2E_PROJECTS: chromium chrome msedge firefox webkit
+        run: |
+          frontend/tests/e2e/run-ci.sh versions
+          {
+            echo "### Browsers"
+            echo '```'
+            cat "$RUNNER_TEMP/medhub-e2e/out/browser-versions.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Workflow specs, then the viewer specs of the production build
+        run: frontend/tests/e2e/run-ci.sh production
+
+      - name: Viewer specs on a verify build
+        if: ${{ !cancelled() }}
+        run: frontend/tests/e2e/run-ci.sh verify
+
+      - name: Viewer purge spec on a verify build with a 20 s inactivity timeout
+        if: ${{ !cancelled() }}
+        run: frontend/tests/e2e/run-ci.sh purge
+
+      # The HTML report of each run, the traces of the failed tests, the stack logs and the browser versions.
+      # The credential files stay out of it (medhub-e2e/creds). The traces of failed tests and the stack logs can hold
+      # the run's throwaway password and object-store access key: the repository is public, so anyone signed in to
+      # GitHub can download them, and they are useless once this job's stack is gone.
+      - name: Upload the report and traces
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-report
+          path: ${{ runner.temp }}/medhub-e2e/out
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: frontend/tests/e2e/run-ci.sh down
+
   # ── Image pin check ─────────────────────────────────────────────────────────
   image-pins:
     name: Image Pin Check

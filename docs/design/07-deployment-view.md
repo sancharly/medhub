@@ -48,6 +48,7 @@ Software item: SI-OBJSTORE ([05 building blocks](05-building-blocks.md)). Compos
 - Object-store start order: `object-store-preflight` completes, then `object-store` becomes healthy, then `object-store-init` completes, then `backend` starts. Any failure keeps the backend down.
 - The store runs `weed server` with master, volume server and filer bound to loopback; only S3 (8333, plus its gRPC port 18333) listens on the container address. Admin UI, WebDAV, SFTP, Iceberg, Lance and telemetry are off (SOUP-036 lists the listeners).
 - `infra/compose.ci-object-store.yml` is a CI-only override (extra non-internal network, S3 port on the runner's loopback). It is never part of a deployment (SI-DEVINFRA, ADD-024).
+- `infra/compose.ci-e2e.yml` (a mail sink started from the backend image) and `infra/compose.ci-e2e-verify.yml` (serves a `--mode verify` build of the frontend) are CI-only overrides of the end-to-end job, started by `frontend/tests/e2e/run-ci.sh`. Never part of a deployment (SI-DEVINFRA, ADD-024).
 
 ## Threads, connection pools and request limits (CR-006)
 

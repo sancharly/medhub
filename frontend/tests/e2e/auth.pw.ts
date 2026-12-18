@@ -4,6 +4,7 @@ import {
   creds,
   expectNoPageErrors,
   findAccountRow,
+  settle,
   signInThroughPage,
   signOut,
   watch,
@@ -110,6 +111,7 @@ test("a wrong password and an unknown address get the same message, and a page n
   await signInThroughPage(page, kept.patient);
   await expect(page).toHaveURL(/\/appointments$/);
   await signOut(page);
+  await settle(page);
   await page.goto("/appointments");
   await expect(page).toHaveURL(/\/login/);
   await expectNoPageErrors(seen);
