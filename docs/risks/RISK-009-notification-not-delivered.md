@@ -2,11 +2,11 @@
 id: RISK-009
 type: risk
 title: Appointment or activation notification not delivered
-status: in_review
+status: approved
 version: "1.10"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-15"
+updated: "2026-12-18"
 hazard: A patient never learns about an appointment, or cannot activate their account, because a notification was not delivered.
 cause: A dead broker, a swallowed enqueue exception, an email provider rejection, or an expired activation token with no resend → no notification reaches the patient → they miss the appointment or cannot access their data. The e-mailed activation link does not reach the activation page (PRB-070). The API process dispatches tasks to the wrong broker, so no e-mail is sent (PRB-071). A task queued before the request commits is read by a worker that finds no row, and the mail is dropped (PRB-113). The appointment time typed on the page is stored as UTC and shown in the browser's zone, so the patient is given a time that is not the one the doctor typed (PRB-117).
 harm: Missed or delayed care; frustration and extra administrative work. No direct physical harm.
@@ -15,6 +15,10 @@ probability_initial: 3
 severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-18"
+approved_digest: 6936f852e9b0debb3c7a30831783e63791a37b005d4307388c5f43722d0fdb7a
+approval_note: self-approved
 links:
   - target: SOUP-014
     relation: relates_to

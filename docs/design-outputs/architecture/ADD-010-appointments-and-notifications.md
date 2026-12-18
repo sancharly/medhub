@@ -2,11 +2,15 @@
 id: ADD-010
 type: architecture-doc
 title: Appointments & Notifications (SI-APPT)
-status: in_review
+status: approved
 version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-15"
+updated: "2026-12-18"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-18"
+approved_digest: 61690fb3841991c736874fd00c9898f9d34752d031458929010e7ed7cc73d3ac
+approval_note: self-approved
 links:
   - target: SR-010
     relation: implements

@@ -3,10 +3,10 @@ id: "PRB-122"
 type: problem-report
 title: "The account list of an administrator shows empty columns"
 status: open
-version: "1.0"
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-12-15"
-updated: "2026-12-15"
+updated: "2026-12-18"
 criticality: minor
 links:
   - target: "SR-009"
@@ -34,7 +34,7 @@ To do: confirm in a browser as an ADMIN; decide which columns the ADMIN projecti
 
 ## Safety evaluation
 
-Not safety-relevant on the evidence so far: no clinical data is shown or altered, and an ADMIN has no actions on this page (only a SYSADMIN does). The projection itself withholds the fields, so nothing is disclosed beyond SR-009. A usability and contract defect. Criticality proposed `minor`; the human sets the final value.
+Not safety-relevant on the evidence so far: no clinical data is shown or altered, and an ADMIN has no actions on this page (only a SYSADMIN does). The projection itself withholds the fields, so nothing is disclosed beyond SR-009. A usability and contract defect. Criticality `minor`, confirmed by the human on 2026-12-18.
 
 ## Resolution
 
@@ -43,3 +43,4 @@ Not yet planned.
 ## Version history
 
 - 1.0 (2026-12-15) — Raised from the TASK-266 QA review (pre-existing, not introduced by TASK-266). `open`; criticality proposed, to be set by the human.
+- 1.1 (2026-12-18) — The human confirmed the criticality `minor`. Status unchanged (`open`).

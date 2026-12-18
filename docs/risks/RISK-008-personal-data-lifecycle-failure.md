@@ -2,11 +2,11 @@
 id: RISK-008
 type: risk
 title: Personal data retained, copied or erased contrary to its lawful basis
-status: in_review
+status: approved
 version: "1.13"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-15"
+updated: "2026-12-18"
 hazard: "PHI or PII living outside the controlled lifecycle: retained past its basis, copied into logs, or erased while still clinically or legally needed."
 cause: Worker logs write email addresses as structured fields, a retention sweep fails silently, an erasure is requested by mistake or against a duty to keep the record, or a restored backup brings erased data back → personal data exists in an uncontrolled copy, or required data is gone → the obligation in SR-024 and the GDPR requirement cannot be met.
 harm: Privacy harm to the patient and a regulatory breach; in the erase-too-much direction, loss of clinical history.
@@ -15,6 +15,10 @@ probability_initial: 3
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-18"
+approved_digest: 001e781e5c9d6bad0190f67789b4a39750e7e63973b6fe9d16aa28f27846a480
+approval_note: self-approved
 links:
   - target: SOUP-014
     relation: relates_to
