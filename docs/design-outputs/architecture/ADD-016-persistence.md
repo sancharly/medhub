@@ -2,11 +2,15 @@
 id: ADD-016
 type: architecture-doc
 title: Persistence (SI-PERSIST)
-status: in_review
+status: approved
 version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: d701d790c7c2e78bee4d686cd5b3970b4e80410182b79bde921322ef0e2229f0
+approval_note: self-approved
 links:
   - target: SR-026
     relation: implements

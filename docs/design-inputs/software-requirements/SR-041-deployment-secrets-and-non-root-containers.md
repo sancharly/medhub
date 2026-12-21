@@ -1,24 +1,31 @@
 ---
-id: "SR-041"
+id: SR-041
 type: software-requirement
-title: "Deployment secrets and non-root runtime containers"
-status: in_review
+title: Deployment secrets and non-root runtime containers
+status: approved
 version: "1.1"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-10-31"
 updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: 1e56e29553ccb9fab04cadbe17f1f03f5258f146354599fbf066a384325a7d0b
+approval_note: self-approved
 links:
-  - target: "RR-003"
+  - target: RR-003
     relation: satisfies
-  - target: "NFR-007"
+  - target: NFR-007
     relation: derives_from
-  - target: "RISK-001"
+  - target: RISK-001
     relation: mitigates
-  - target: "RISK-005"
+  - target: RISK-005
     relation: mitigates
-  - target: "RISK-011"
+  - target: RISK-011
     relation: mitigates
-tags: ["control:design", "control:protective", "issue:sancharly/medhub#27"]
+tags:
+  - control:design
+  - control:protective
+  - issue:sancharly/medhub#27
 ---
 
 ## Summary

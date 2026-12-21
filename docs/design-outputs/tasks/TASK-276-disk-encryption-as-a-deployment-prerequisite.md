@@ -1,28 +1,40 @@
 ---
-id: "TASK-276"
+id: TASK-276
 type: task
-title: "State disk or volume encryption as a deployment prerequisite and correct the at-rest design text"
-status: in_review
+title: State disk or volume encryption as a deployment prerequisite and correct the at-rest design text
+status: approved
 version: "1.0"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-12-21"
 updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: 29c7e20173aaf114d6d9dfdf1609e1a305bb9ddf0d2c1a98cb3839b9932d37a2
+approval_note: self-approved
 links:
-  - target: "SR-022"
+  - target: SR-022
     relation: implements
-  - target: "RISK-001"
+  - target: RISK-001
     relation: mitigates
-  - target: "ADD-026"
+  - target: ADD-026
     relation: relates_to
-  - target: "PRB-131"
+  - target: PRB-131
     relation: relates_to
-  - target: "TASK-272"
+  - target: TASK-272
     relation: relates_to
-  - target: "TASK-113"
+  - target: TASK-113
     relation: relates_to
-  - target: "CR-012"
+  - target: CR-012
     relation: relates_to
-tags: ["phase:9-integration-system-testing-compliance", "issue:30", "cr:CR-012", "prb:PRB-131", "docs", "infra", "security", "control:protective"]
+tags:
+  - phase:9-integration-system-testing-compliance
+  - issue:30
+  - cr:CR-012
+  - prb:PRB-131
+  - docs
+  - infra
+  - security
+  - control:protective
 ---
 
 # TASK-276 — State disk or volume encryption as a deployment prerequisite and correct the at-rest design text

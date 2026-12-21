@@ -2,11 +2,15 @@
 id: SR-022
 type: software-requirement
 title: Encryption in transit and at rest
-status: in_review
+status: approved
 version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-07-07"
 updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: f5f8890cce38eac5f6beba66b114a68387267c3ba2bd228844d0c7ee90e1ee59
+approval_note: self-approved
 links:
   - target: RR-003
     relation: satisfies

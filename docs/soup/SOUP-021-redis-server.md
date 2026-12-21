@@ -2,7 +2,7 @@
 id: SOUP-021
 type: soup
 title: Redis server
-status: in_review
+status: approved
 version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-10-21"
@@ -10,6 +10,10 @@ updated: "2026-12-21"
 manufacturer: Redis Ltd.
 soup_version: 7.4.12
 anomaly_review: "2026-10-29"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: 6c382a87bf7af319ce05f9e99b8c07f2342bbe47c4aa8975e8b2d8a6a2e2b5bb
+approval_note: self-approved
 links: []
 tags:
   - soup

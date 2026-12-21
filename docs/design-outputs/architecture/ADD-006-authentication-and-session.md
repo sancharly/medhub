@@ -2,11 +2,15 @@
 id: ADD-006
 type: architecture-doc
 title: Authentication & Session (SI-AUTH)
-status: in_review
+status: approved
 version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: a684e2b4892f8126c8b3997c30e82a6ffce1579af55a36a14ad9ccb73fccd4f4
+approval_note: self-approved
 links:
   - target: SR-002
     relation: implements

@@ -1,24 +1,31 @@
 ---
-id: "SR-042"
+id: SR-042
 type: software-requirement
-title: "Originating client address and per-client rate limiting"
-status: in_review
+title: Originating client address and per-client rate limiting
+status: approved
 version: "1.1"
-author: "Carlos Santiago Liceras"
+author: Carlos Santiago Liceras
 created: "2026-10-31"
 updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: b2cc20155ab9b259daf8502dba22f5e13b857e6f28b2d9ce7797c06d927655e3
+approval_note: self-approved
 links:
-  - target: "RR-004"
+  - target: RR-004
     relation: satisfies
-  - target: "NFR-007"
+  - target: NFR-007
     relation: derives_from
-  - target: "RISK-006"
+  - target: RISK-006
     relation: mitigates
-  - target: "RISK-007"
+  - target: RISK-007
     relation: mitigates
-  - target: "RISK-005"
+  - target: RISK-005
     relation: mitigates
-tags: ["control:design", "control:protective", "issue:sancharly/medhub#27"]
+tags:
+  - control:design
+  - control:protective
+  - issue:sancharly/medhub#27
 ---
 
 ## Summary

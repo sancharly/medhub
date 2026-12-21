@@ -2,7 +2,7 @@
 id: RISK-007
 type: risk
 title: Clinical information unavailable when needed
-status: in_review
+status: approved
 version: "1.26"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
@@ -15,6 +15,10 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: b4ecf64329a2be46a0d402633056749af6836b2f2e084fce31755e51729d8a86
+approval_note: self-approved
 links:
   - target: SOUP-020
     relation: relates_to

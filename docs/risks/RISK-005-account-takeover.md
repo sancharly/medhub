@@ -2,7 +2,7 @@
 id: RISK-005
 type: risk
 title: Account takeover leading to disclosure or falsified clinical records
-status: in_review
+status: approved
 version: "1.17"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
@@ -15,6 +15,10 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 1
 acceptability: acceptable
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: f54ce2a133ff924bf4aa0d11ed2ab889f45317d33cb14cbdb0bbcd773e4e079f
+approval_note: self-approved
 links:
   - target: SOUP-012
     relation: relates_to
