@@ -60,18 +60,10 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-      redis:
-        image: redis:7.4.12-bookworm@sha256:b6b6e3dc0c0952737748e55d5d885272840c7e42ba41ab1d5489f693419882f5
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       DATABASE_URL: postgresql://medhub:testpassword@localhost:5432/medhub_test
-      REDIS_URL: redis://localhost:6379/0
+      # Throwaway CI-only password (letters, digits, - and _; 32 or more characters, as the secret rule asks).
+      REDIS_URL: redis://:ci-redis-password-0123456789abcdef-xyz@localhost:6379/0
       OBJECT_STORE_ENDPOINT: http://localhost:9000
       OBJECT_STORE_ACCESS_KEY: test-access-key
       OBJECT_STORE_SECRET_KEY: test-secret-key-24-chars-xx
@@ -96,6 +88,24 @@ jobs:
       - name: Install dependencies
         working-directory: backend
         run: uv sync --frozen
+
+      # A `services:` container cannot take a command, so Redis is started here with the same
+      # `requirepass` configuration file the Compose service writes (SR-041 AC 7). The password is
+      # the one in REDIS_URL above.
+      - name: Start Redis with a password
+        run: |
+          pw="${REDIS_URL#redis://:}"
+          pw="${pw%%@*}"
+          docker run -d --name redis -p 6379:6379 -e "REDISCLI_AUTH=$pw" \
+            --health-cmd "redis-cli ping | grep -q PONG" --health-interval 5s --health-retries 10 \
+            --entrypoint sh redis:7.4.12-bookworm@sha256:b6b6e3dc0c0952737748e55d5d885272840c7e42ba41ab1d5489f693419882f5 \
+            -c 'printf "requirepass %s\n" "$REDISCLI_AUTH" > /tmp/redis.conf && exec redis-server /tmp/redis.conf'
+          for _ in $(seq 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' redis)" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs redis
+          exit 1
 
       # Migrations run as the owner (DATABASE_OWNER_URL), as the db-migrate service does; the
       # runtime URL must name another user and password (TASK-191, ADR-0017).
@@ -171,7 +181,8 @@ jobs:
     needs: [backend-quality]
     env:
       DATABASE_URL: postgresql://medhub:testpassword@localhost:5432/medhub_test
-      REDIS_URL: redis://localhost:6379/0
+      # Throwaway CI-only password (letters, digits, - and _; 32 or more characters, as the secret rule asks).
+      REDIS_URL: redis://:ci-redis-password-0123456789abcdef-xyz@localhost:6379/0
       OBJECT_STORE_ENDPOINT: http://localhost:9000
       OBJECT_STORE_ACCESS_KEY: test-access-key
       OBJECT_STORE_SECRET_KEY: test-secret-key-24-chars-xx

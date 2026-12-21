@@ -84,5 +84,23 @@ class CiObjectStoreJobEnvironment(unittest.TestCase):
         self.assertIn("POSTGRES_PASSWORD must be set", result.stderr)
 
 
+class BackendJobsRedisPassword(unittest.TestCase):
+    """No job env may fall back to a passwordless REDIS_URL (PRB-126: the secret rule refuses it)."""
+
+    def test_every_redis_url_in_the_workflow_has_a_password_the_rule_accepts(self):
+        text = WORKFLOW.read_text()
+        urls = re.findall(r"^\s+REDIS_URL:\s*(\S+)", text, re.M)
+        self.assertGreaterEqual(len(urls), 2)  # backend-tests and openapi-lint
+        for url in urls:
+            match = re.fullmatch(r"redis://:([0-9A-Za-z_-]{32,})@[\w.-]+:\d+/\d+", url)
+            self.assertIsNotNone(match, f"REDIS_URL without a 32+ character password: {url}")
+
+    def test_no_redis_service_container_without_a_password_remains(self):
+        text = WORKFLOW.read_text()
+        self.assertNotRegex(text, r"(?m)^      redis:\n        image:")
+        self.assertIn("- name: Start Redis with a password", text)
+        self.assertIn("requirepass", text)
+
+
 if __name__ == "__main__":
     unittest.main()
