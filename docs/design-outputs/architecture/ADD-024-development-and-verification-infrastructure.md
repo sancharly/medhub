@@ -2,11 +2,15 @@
 id: ADD-024
 type: architecture-doc
 title: Development and verification infrastructure (SI-DEVINFRA)
-status: in_review
+status: approved
 version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-10-21"
-updated: "2026-12-18"
+updated: "2026-12-21"
+approved_by: Carlos Santiago Liceras
+approved_on: "2026-12-21"
+approved_digest: 3644547f4dfb3ce1d360b007e7f8c2a9635d7e109a2af64977ca487e8cd37fc9
+approval_note: self-approved
 links:
   - target: SR-028
     relation: implements
