@@ -2,15 +2,11 @@
 id: ADD-006
 type: architecture-doc
 title: Authentication & Session (SI-AUTH)
-status: approved
-version: "1.5"
+status: in_review
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-14"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-14"
-approved_digest: ca47349d7c7201cb4ca6fe06b1ca4224b2a84e5bd699cb5249b1e53bb327602f
-approval_note: self-approved
+updated: "2026-12-21"
 links:
   - target: SR-002
     relation: implements
@@ -21,6 +17,8 @@ links:
   - target: SR-030
     relation: implements
   - target: SR-034
+    relation: implements
+  - target: SR-042
     relation: implements
   - target: RISK-005
     relation: relates_to
@@ -53,6 +51,15 @@ Login, logout, password change, session lifecycle, lockout
   (`evicted_session`), which the login page shows as the notification of SR-030 AC 7 (PRB-066);
   cap contention that does not clear is answered 503 with `Retry-After: 1` and stores no session.
 - `U-AUTH-Lockout` — failed-attempt counter, 5/30-min lock, admin unlock (SR-029).
+- **CR-012 (TASK-274, PRB-134, planned).** `U-AUTH-LoginRateLimit` — failed sign-in attempts counted
+  per originating client address (SR-042 AC 1 to AC 3, the address rule of `client_address`) in Redis,
+  `rate:login_failed:<address>`, a fixed 900-second window started at the first failure (one
+  `MULTI`/`EXEC`, `EXPIRE NX`, as the retrieval limit). `U-AUTH-Login` reads the counter before it
+  verifies anything: at 20 or more it answers 429 `rate-limited` without a password hash and without
+  touching the per-account lockout; a failed evaluated attempt increments it, a success does not. The
+  first refusal of an address in a window writes one `LOGIN_RATE_LIMITED` FAILURE audit row with the
+  address and no account (SR-042 AC 6, AC 7). A request with no originating address is refused, as for
+  the retrieval limit.
 - `U-AUTH-Session` — Redis session create/refresh/invalidate, role timeouts, absolute lifetime,
   concurrency cap (SR-030). The cap check, the eviction of the oldest live session and the
   insertion of the new one are one optimistic Redis transaction (`WATCH` on the account's sorted
@@ -112,3 +119,4 @@ Participates in RISK-005 (see `docs/risks/`); the control measures are carried b
 - 1.5 (2026-11-14) — TASK-144 (CR-006): "CR-006 (planned)" removed from `U-AUTH-Session`; `SessionService.remaining_seconds` feeds `sessionExpiresInSeconds` (`GET /me`) and `expiresInSeconds` (extend). Content change, so the 1.4 approval record is cleared and the record returns to review.
 - 1.5 (2026-11-14) — TASK-144 QA round 1: `sessionExpiresInSeconds` is required on `GET /me`; `POST /auth/password` answers a wrong current password with 400 `validation-error` (`currentPassword`), not 401, because a 401 means "no valid session" to the client. Still `in_review`.
 - 1.5 (2026-11-14) — TASK-221 (CR-006, SR-030 AC 1, AC 2): `U-AUTH-Session` gains `resolve(..., slide=False)` and the non-sliding dependencies for `GET /me/modules`. Still `in_review`.
+- 1.6 (2026-12-21) — CR-012 Plan stage (Software Architect role, D-23, PRB-134): `U-AUTH-LoginRateLimit` added, marked "planned" until TASK-274 lands; implements SR-042 AC 6, AC 7 (link added). Content change on an approved record, so the 1.5 approval record is cleared and the record returns to review.

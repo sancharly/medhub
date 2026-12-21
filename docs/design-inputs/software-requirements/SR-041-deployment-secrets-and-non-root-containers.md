@@ -2,14 +2,11 @@
 id: "SR-041"
 type: software-requirement
 title: "Deployment secrets and non-root runtime containers"
-status: approved
-version: "1.0"
+status: in_review
+version: "1.1"
 author: "Carlos Santiago Liceras"
 created: "2026-10-31"
-updated: "2026-10-31"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-10-31"
-approval_note: self-approved at the ship-feature spec gate (sancharly/medhub#27)
+updated: "2026-12-21"
 links:
   - target: "RR-003"
     relation: satisfies
@@ -43,7 +40,8 @@ A **secret setting** is any setting listed as a secret in the deployment guide. 
 3. The backend and the worker refuse to start when a secret setting equals a known placeholder value, ignoring case: `changeme`, `change-me`, any value that starts with `change-me-to-`, or any value the environment template has ever shipped. `AT_REST_ENCRYPTION_KEY` is also refused when it does not decode to exactly 32 bytes. The error names the setting and never prints the value.
 4. The environment template contains no value for any secret setting, and the deployment guide states how to generate each one.
 5. The field-level encryption key and the object-store SSE key are separate settings. The deployment refuses to start when the two hold the same value. Attachments stored before the separation remain readable after it.
-6. AC 1 to AC 5 are verified against the deployment definition, the built images and a started stack, not against documentation alone.
+6. AC 1 to AC 5 and AC 7 are verified against the deployment definition, the built images and a started stack, not against documentation alone.
+7. The session and broker store (Redis) refuses every command from a client that has not authenticated with the deployment's Redis password, which is a secret setting under AC 2 to AC 4 and does not appear in any process's command-line arguments. The store is attached only to a network that it shares with the backend, the worker and the scheduler: the reverse proxy, the frontend, the database and the object-store services cannot open a connection to it.
 
 ## Origin Requirement
 
@@ -60,14 +58,17 @@ Known default credentials and root processes are the security misconfigurations 
 - A deployment boots with a known credential: unauthorized disclosure or modification of PHI (RISK-001), or account takeover through the database or mail relay (RISK-005).
 - A container escape from a root process gives an attacker the host (RISK-001).
 - A shared key widens what a compromise or a loss of that key reaches (RISK-011). Migrating attachments to a new SSE key incorrectly makes them unreadable (RISK-007, considered by RISK-011).
+- An unauthenticated session store on a network the proxy and the frontend also join lets any process there forge a session for any account (RISK-005, then RISK-001 and RISK-002; PRB-126).
 
 ### Control Measures
 
 - Required settings with no default, a start-up refusal of placeholder values, and an empty environment template (AC 2 to AC 4).
 - A non-root `USER` in every image MedHub builds (AC 1).
 - Separate keys, with a rehearsed migration of existing attachments, so that no stored object becomes unreadable (AC 5).
+- A Redis password and a network of its own for the session store (AC 7).
 - Verification on a started stack (AC 6). The TS is written at the Build stage.
 
 ## Version history
 
 - 1.0 (2026-10-31) — Initial creation (CR-004, GitHub sancharly/medhub#27). Covers what PRB-007 leaves open after CR-002: root containers, the other default secrets, and separating the field-encryption key from the object-store SSE key.
+- 1.1 (2026-12-21) — Content change, so the approval is cleared and the record returns to review (CR-012 D-23, PRB-126, TASK-272; Software Architect role). Added AC 7 (Redis requires a password and sits on a network shared only with the backend, the worker and the scheduler); AC 6 extended to AC 7. Reason: a session is a plain record in Redis, so any container on the shared network could create a session for any account.

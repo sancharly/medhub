@@ -2,11 +2,11 @@
 id: RISK-001
 type: risk
 title: Clinical data disclosed to a user without authorization or consent
-status: approved
-version: "1.10"
+status: in_review
+version: "1.11"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-15"
+updated: "2026-12-21"
 hazard: Protected health information reaching a person who has neither a role-based right nor the patient's consent to see it.
 cause: A defect or misconfiguration in the authorization or consent evaluation (a route missing the `AuthorizationService` dependency, a wrong consent union, an admin projection not applied) → the API returns clinical data or PII to the caller → the caller reads information about a patient who never granted access.
 harm: "Privacy harm: loss of confidentiality of health data, loss of trust, potential social or employment consequences for the patient; a reportable GDPR breach. No direct physical injury."
@@ -15,10 +15,6 @@ probability_initial: 4
 severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-15"
-approved_digest: 52dc61c588916e49f0d5a87315efc033a775afa7e17053dcb61081960f145df7
-approval_note: self-approved
 links:
   - target: SOUP-002
     relation: relates_to
@@ -76,6 +72,7 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | No clinical data outlives the client session: at the client inactivity timeout the query cache is cleared before the redirect and the server session is logged out, so going Back at an unattended workstation cannot re-render the PHI the clinician last loaded or reach the API with their session. The warning dialog ends the session the same way (it calls `handleExpired` instead of redirecting on its own, at the end of its countdown and on an extend answered 401) (CR-006 D-33, PRB-089; D-34, PRB-090) | Design | SR-030 AC 1, AC 2, AC 5; TASK-222 | TS-001 TC-001.13 (and TC-001.11), `frontend/src/auth/SessionActivityProvider.test.tsx`: "Back after a timeout shows no clinical data", "extend 401 then Back shows no clinical data", "timeout logs out, clears the cache and redirects once", "timeout still clears and redirects when logout fails with a 401" / "... with a network error", "clock jump with the warning open: one logout, an empty cache and one redirect", "Log out now logs out once, clears the cache and does not ask the server again", "a mutation's AuthError redirects once and clears the cache (the upload included)"; passed 2026-11-14, TASK-222 QA round 2. TC-001.14 (system level) pending (TASK-226) |
 | Decoded DICOM pixels and parsed metadata (patient name and ID) held by Cornerstone3D outside the query cache are discarded: the viewer destroys its rendering engine and purges the image cache and `wadouri.fileManager` on unmount and on every study change, and the session-end path unmounts it (viewer phase #29, ADR-0025 decision 8); a module route not enabled for the user never mounts and so requests no study (ADR-0026 decision 3) | Design | SR-017; SR-015 AC 3; TASK-102, TASK-101 | TS-020 TC-020.6 (purge on unmount and study change, executed 2026-11-27, TASK-102 round 2); **TC-020.13 executed 2026-11-29 (TASK-246) in Chromium 159, Firefox 159 and WebKit 27.2 on a started stack:** after study A one image and one file in the Cornerstone stores, none of either after leaving A, the same counts with study B, none after the session ended by inactivity (backend timeout 20 s, sign-in path); in Chromium heap snapshots after forced collections: A's Patient ID and name occur with A open and nowhere once B is open, B's occur with B open (positive control) and nowhere after the timeout. TS-005 TC-005.7 (gate, TASK-101) |
 | A `Content-Security-Policy` on every SPA response (document, assets, activation page) restricting scripts, workers, connections and framing to the MedHub origin, with `'wasm-unsafe-eval'` for the viewer codecs and no unsafe script source, so an injected or compromised script can neither load further code nor send clinical data elsewhere; set in `frontend/nginx.conf` and the proxy's SPA locations (PRB-097, CR-009, ADR-0025 decision 6). Residual: `style-src` allows inline styles (`'self' 'unsafe-inline'`), because Emotion fills its `<style>` elements at run time and neither a hash nor a nonce is possible; that permits style injection, not script execution, and the drift test pins the exact value. `font-src 'self'` stays strict: fonts are not inlined as `data:` (TASK-247) | Protective | SR-031 AC 2; TASK-247 | TS-011 TC-011.10 (`infra/tests/test_spa_csp.py` drift test and `infra/smoke-test.sh` section 15, TASK-247: exactly one policy on `/`, an asset, `/activation/x` and the over-limit refusal; executed 2026-11-28, 2026-11-29: infra tests 189 passed, smoke test 86 passed on the TASK-246 stack); the application and the viewer in Chromium, Firefox and **WebKit** (the WebKit check moved from TASK-247 to TASK-246, executed 2026-11-29) with no `securitypolicyviolation` event: sign-in, profile, patients, entries, 27 reference objects, a 20-slice series, the controls and a drag, a refusal, 150-slice and 150-frame studies (TS-020 TC-020.11, TC-020.12; TS-021 TC-021.7); the same test fails with `img-src blob` under a policy without `blob:`, so it detects a violation. `img-src` is `'self' blob:` (`data:` dropped, ADR-0025 editorial note 2026-11-29) |
+| Data at rest outside the field-encrypted columns protected by disk or volume encryption, a stated installation prerequisite with the operator's check recorded; backups kept only on an encrypted location (CR-012 D-23, PRB-131) | Protective | SR-022 AC 2, AC 9; TASK-276 | planned: inspection of `infra/DEPLOY.md` against SR-022 AC 9 in the TASK-113 review; the check commands run on a Linux host with an unencrypted Docker data directory report it as unencrypted (TASK-276) |
 
 ## Residual risk
 
@@ -106,6 +103,8 @@ the client cache, and the defect predates CR-006.
 
 **Decided by:** pending — the owner's acceptance is the approval of this record.
 
+**Change analysis (CR-012 D-23, 2026-12-21, TASK-113 security review).** One cause is added: a copy of the database volume, a backup or a discarded disk exposes the personal and health data the application stores in plain text (names, dates of birth, e-mail addresses, appointments, notification text, the audit log, attachment file names and DICOM metadata), because only two columns are field-encrypted and the volume encryption the design assumed was never required (PRB-131, `major`). It bypasses the authorization controls of this record, but needs access to the storage, not to the application. The human chose disk or volume encryption as a required, documented prerequisite (TASK-276), not further field encryption. The prerequisite is a deployment control: its evidence is each installation's recorded check, which this record cannot verify in advance. A forged session through Redis (PRB-126) also leads here; its control is in RISK-005. **Expected residual: 2 × 2 → acceptable, unchanged**, provided the installation record shows the check.
+
 ## Risks introduced by controls
 
 Viewer phase (#29, 2026-11-27): the SPA Content-Security-Policy (TASK-247) can break a page or the viewer if
@@ -126,6 +125,8 @@ decision-table test of the current behaviour of every moved check (role × actio
 is written **before** each move and must pass unchanged after it (TASK-187..189). The client
 route guard can hide a view from a role that should see it; that is a usability effect only,
 because the server decides.
+
+CR-012 D-23 (2026-12-21): disk or volume encryption protects data at rest only while the host is off or the disk is detached; a running host with the volume unlocked serves the data to anyone with host access. Host access is outside the application's controls (ADR-0010) and stays an operator responsibility stated in the deployment guide.
 
 ## Version history
 
@@ -150,3 +151,4 @@ because the server decides.
 - 1.8 (2026-11-28, same version, still `draft`) — TASK-247 outcome, decision of the human. The CSP control row and "Risks introduced by controls" record the residual `style-src 'self' 'unsafe-inline'` (inline styles only; style injection, not script execution; the drift test pins it) and that fonts are no longer inlined, so `font-src 'self'` stays strict. Scores, `acceptability` and `draft` unchanged.
 - 1.9 (2026-11-29) — TASK-246 (Software Developer role): the verification cells of the viewer's in-memory PHI row and of the CSP row filled from the executed evidence (TS-020 TC-020.13, TS-011 TC-011.10, the three-engine run); `img-src` no longer lists `data:`. **No re-scoring proposed:** the evidence shows the controls work; the residual is set by the authorization and consent controls, which TASK-246 does not touch. Stays `draft`; the owner's acceptance is the approval.
 - 1.10 (2026-12-14) — CR-012 plan row 10a (PRB-118, `critical` proposed), §7.4 change analysis (Software Developer role, TASK-263): control row added for the refused stale revoke, the list of active grants only and one active manual grant per doctor, verified by TS-002 TC-002.12. A revoke of an inactive grant answered 204 and left the doctor's access in place against the patient's withdrawal; the control closes that path. **No re-scoring proposed:** the scores stay (2 × 2, acceptable); the human re-approves. Content change on an approved record: approval record cleared, `in_review`. Same version, QA review of TASK-263 round 1: the verification cell of the new control row filled from QA's evidence (was "to be confirmed by QA"). Scores and status unchanged.
+- 1.11 (2026-12-21) — CR-012 D-23, §7.4 change analysis (Software Architect role): plain-text data at rest (PRB-131) added as a cause; disk-encryption prerequisite control row with planned verification (TASK-276); "Risks introduced by controls" extended. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.

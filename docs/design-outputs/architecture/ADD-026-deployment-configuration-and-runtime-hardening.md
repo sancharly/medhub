@@ -2,16 +2,12 @@
 id: ADD-026
 type: architecture-doc
 title: Deployment configuration, secrets and runtime users (SI-DEPLOY)
-status: approved
-version: "1.11"
+status: in_review
+version: "1.12"
 author: Carlos Santiago Liceras
 created: "2026-10-31"
-updated: "2026-12-18"
+updated: "2026-12-21"
 safety_class: B
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-18"
-approved_digest: 29aca8fd7393841836991bb7b063d844d8eb1495061fd107dbdefaa4a62e1a81
-approval_note: self-approved
 links:
   - target: SR-026
     relation: implements
@@ -82,6 +78,15 @@ concerns were spread over ADR-0010 and the deployment guide with no design recor
     SSE-key copy procedure (ADD-025);
   - ports: only the reverse proxy publishes ports (80, 443); the frontend listens on 8080 and the
     backend on 8000.
+  - **CR-012 (TASK-272, PRB-126, planned).** Redis runs with a password, `REDIS_PASSWORD`, a secret
+    setting with a `:?` guard (SR-041 AC 2 to AC 4, AC 7). The server reads it from a configuration
+    file written at container start, so it is never a command-line argument; the health check
+    authenticates through `REDISCLI_AUTH`. The backend, worker and beat get a `REDIS_URL` that
+    carries the password, built in the Compose file from `REDIS_PASSWORD`; `REDIS_URL` joins the
+    secret settings of `U-DEP-SecretRule` and is refused without a password. Redis leaves the
+    `medhub` network for an `internal: true` network `session-store`, joined only by `redis`,
+    `backend`, `celery-worker` and `celery-beat`; the proxy, the frontend, `postgres`, `db-migrate`
+    and the object-store services cannot reach it. The worker keeps `medhub` for SMTP egress.
 - `U-DEP-SecretRule` — `backend/app/core/secret_settings.py`: one rule for every secret setting
   (unset, empty, a known placeholder in any case, `change-me-to-…`, any value the template ever
   shipped; `AT_REST_ENCRYPTION_KEY` and `OBJECT_STORE_SSE_KEY` must decode to 32 bytes and differ;
@@ -93,6 +98,11 @@ concerns were spread over ADR-0010 and the deployment guide with no design recor
   preflight.
 - `U-DEP-EnvTemplate` — `infra/.env.example` with no value for any secret setting, and
   `infra/DEPLOY.md` stating how to generate each one (SR-041 AC 4).
+  **CR-012 (TASK-276, PRB-131, planned):** `infra/DEPLOY.md` states disk or volume encryption of
+  Docker's data directory and of the backup location as an installation prerequisite, with the
+  operator's check commands and the record to keep (SR-022 AC 2, AC 9). The application
+  field-encrypts only the clinical entry text and the anonymized datasets; every other value at
+  rest relies on that prerequisite.
 - `U-DEP-DbRoles` — the owner role used only by `db-migrate` (`DATABASE_OWNER_URL`) and the
   runtime role used by `backend` and `celery-worker` (`DATABASE_URL`); the grants themselves are
   `U-PER-Roles` (ADD-016) (SR-023 AC 8, ADR-0017).
@@ -182,3 +192,4 @@ names the setting; a missing grant makes a statement fail until the next `db-mig
 - 1.9 (2026-12-11) — TASK-252 (CR-012, PRB-054): `U-DEP-RuntimeUsers` states that the backend image holds only `check_image_modules.py` and `migrate_object_store.py` under `/app/scripts`, the CI check, and how the seeder and the load test are copied in for a run. Content change on an approved record, so the 1.8 approval record is removed. `in_review`.
 - 1.10 (2026-12-15) — TASK-268 (CR-012 plan row 10f, PRB-117, D-15): `CLINIC_TIME_ZONE` added to the settings (required, validated at start-up, guarded in Compose). Content change on an approved record: approval cleared, `in_review`.
 - 1.11 (2026-12-15) — TASK-268 follow-up (CR-012 D-18, QA L-2): `Etc/` names other than `Etc/UTC` (fixed offsets) are refused. `in_review`.
+- 1.12 (2026-12-21) — CR-012 Plan stage (Software Architect role, D-23): `U-DEP-Compose` gains the Redis password and the `session-store` network (TASK-272, PRB-126, SR-041 AC 7) and `U-DEP-EnvTemplate` the disk-encryption prerequisite (TASK-276, PRB-131, SR-022 AC 9), both marked "planned" until their tasks land. Content change on an approved record, so the 1.11 approval record is cleared and the record returns to review.

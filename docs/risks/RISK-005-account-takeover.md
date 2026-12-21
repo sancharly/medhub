@@ -2,11 +2,11 @@
 id: RISK-005
 type: risk
 title: Account takeover leading to disclosure or falsified clinical records
-status: approved
-version: "1.13"
+status: in_review
+version: "1.14"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-12"
+updated: "2026-12-21"
 hazard: "An attacker acting as a legitimate user: reading PHI, or writing clinical entries as a clinician."
 cause: Credential stuffing, brute force, a stolen session token (including one brought back after logout, eviction or a password change by a racing session refresh, PRB-064), or a CSRF-able mutating endpoint → the attacker authenticates or rides an authenticated session → they read or write clinical data under someone else's identity.
 harm: Wrong clinical decisions from falsified data, plus privacy harm. Recoverable if detected via the audit trail.
@@ -15,10 +15,6 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 1
 acceptability: acceptable
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: 5d626a875147d8cc2308238f8ce468f4e3165ad67229c243889c494985d846c9
-approval_note: self-approved
 links:
   - target: SOUP-012
     relation: relates_to
@@ -82,6 +78,8 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | The client's inactivity deadline and countdown follow the session expiry reported by the server (remaining time taken relative to the response, not the client clock); one source for the session query; an expired or invalid session gives one redirect to sign-in; the upload goes through the shared request helper, so a 401 there ends the session like any other request; the deadline is re-armed only by a `me` or extend response, never by mouse, keyboard or scroll activity, which has no listener (CR-006, PRB-016, PRB-019, PRB-025; D-33, PRB-087). Server enforcement of SR-030 AC 1 to AC 3 is unchanged, except that `GET /me/modules` checks the session without extending it (next row, CR-006 D-32) | Design | SR-030 AC 8, AC 4; SR-026 AC 8; TASK-143, TASK-144, TASK-222 (unit tests: TASK-146) | TASK-222 part: TS-001 TC-001.13, `frontend/src/auth/useIdleTimer.test.ts` ("activity events do not move the deadline", "no listeners registered for activity events", "a new deadline re-arms both timers", "schedules nothing until a deadline is known", "treats a deadline already in the past as expired") and "reading without requests is warned at 13 min and signed out at 15 min" (`SessionActivityProvider.test.tsx`); passed 2026-11-14, TASK-222 QA round 2. TASK-146 part (PRB-017), passed 2026-11-14, TASK-146 QA round 1: fake timers, `SessionActivityProvider.test.tsx` ("timeout logs out, clears the cache and redirects once", "Extend re-arms from expiresInSeconds", "a refreshed me re-arms", "clock jump with the warning open: one logout, an empty cache and one redirect"); upload 401, `client.test.ts` ("raises AuthError on a 401 unauthenticated problem"), `AttachmentUpload.test.tsx` ("shows the server's detail when the session has ended (401)") and "a mutation's AuthError redirects once and clears the cache (the upload included)"; `api/csrf.ts`, TS-011 TC-011.8 `frontend/src/api/csrf.test.ts` (12 tests); generated-types drift, TS-011 TC-011.9 `frontend/src/api/generated/openapiDrift.test.ts` (2 tests). System level: TS-001 TC-001.14, executed 2026-11-15 (TASK-226) on a started stack: after the logout a client timeout performs, the old session cookie is refused (`GET /me` and `GET /me/modules` 401). The whole frontend suite (412 tests, 41 files) and the backend suite (1743 passed) passed the same day |
 | The client timeout ends the session: when the client deadline passes, `handleExpired` clears the query cache, logs out on the server (best effort; a failure is ignored and still redirects) and redirects once, so neither going Back nor a session the server still holds gives the next person access. The warning dialog does not redirect on its own: at the end of its countdown, and on an extend answered 401, it calls the same `handleExpired`, which ends the session once (`sessionEnded` guard) (CR-006 D-33, PRB-089; D-34, PRB-090) | Design | SR-030 AC 1, AC 2, AC 5, AC 8; TASK-222 | TS-001 TC-001.13, `frontend/src/auth/SessionActivityProvider.test.tsx` (12 tests incl. "timeout logs out, clears the cache and redirects once", "redirects without waiting for logout to answer", "clock jump with the warning open: one logout, an empty cache and one redirect", "the dialog's tick and the expiry timer firing in one pass log out once", "extend 401 then Back shows no clinical data", "Back after a timeout shows no clinical data") and `IdleWarningDialog.test.tsx` ("extend 401 reports the ended session through onExpired", "the countdown reaching zero reports the ended session through onExpired once"); passed 2026-11-14, TASK-222 QA round 2. TC-001.14 (session cookie refused after a client timeout, system level): executed 2026-11-15 (TASK-226), script level on a started stack through nginx, sign-in, `POST /auth/logout`, then `GET /me` with the old cookie: 401 `application/problem+json`, `GET /me/modules` 401. The unit tests above passed again on the branch head the same day |
 | Background polls do not extend the session: `GET /me/modules`, polled about every 50 s by `useMyModules`, resolves the session through its own non-sliding dependency (`SessionService.resolve(..., slide=False)` behind a `get_current_user` variant that keeps the absolute-lifetime, ended-session and active-account checks); every other route keeps the sliding check, so idle expiry counts only user-driven requests (CR-006 D-32, TASK-221 QA HIGH 1) | Design | SR-030 AC 1, AC 2; TASK-221 | TS-001 TC-001.12, `backend/tests/auth/test_session_no_slide.py` (10 tests, incl. `test_polling_my_modules_does_not_extend_the_session`, `test_other_routes_still_slide_the_session`, `test_my_modules_with_an_ended_session_is_401`, `test_my_modules_for_an_inactive_account_is_401`, `test_resolve_without_slide_enforces_absolute_expiry`); passed 2026-11-14, TASK-221 QA round 2 |
+| Session store authenticated and on its own network: Redis refuses unauthenticated commands; only the backend, the worker and the scheduler can reach it (CR-012 D-23, PRB-126) | Design | SR-041 AC 7; TASK-272 | planned: TS-015 (deployment definition and started stack: an unauthenticated command refused with `NOAUTH`; no connection from the proxy, the frontend or the database container; the password in no process argument) |
+| Failed sign-in attempts limited per originating client address, refused before the password is verified (CR-012 D-23, PRB-134) | Protective | SR-042 AC 6, AC 7; TASK-274 | planned: TS-016 (real Redis: the 21st attempt after 20 failures is 429 with no hash computed, another address is unaffected, a success is not counted, one audit row per window; started stack through the proxy) |
 
 ## Residual risk
 
@@ -135,6 +133,8 @@ the server expiry, which is unchanged.
 
 **Change analysis (CR-012, Risk stage, 2026-12-11).** Three causes are removed: plain activation tokens and addresses in the broker (PRB-074, TASK-251), a seeder with known passwords in the shipped image (PRB-054, TASK-252), and the missing way to create the first administrator without a default password (SR-032 AC 8, TASK-115). The command adds one path to an administrator account: it needs host access, works only while no administrator exists, and is audited. The missing security review (PRB-103) is made in TASK-113. **Proposed residual: 3 × 1 → acceptable, unchanged**; D-21 asked for PRB-074 to be re-evaluated before the first release, and this does it.
 
+**Change analysis (CR-012 D-23, 2026-12-21, TASK-113 security review).** Two causes are added to this record. (1) A forged session (PRB-126, `critical`): Redis has no password and shares the `medhub` network with the proxy and the frontend, so a process with a foothold on that network can write `session:<id>` for any account and act as a doctor or a system administrator; it bypasses every control above that acts at sign-in. (2) Password spraying (PRB-134, `major`): the lockout counts per account, so one password tried against many accounts is never stopped, and every attempt costs an Argon2id verification. **Until TASK-272 and TASK-274 land, the probability through these causes is not 1:** the human rated PRB-126 `critical` on the PRB-043 precedent (same reachability). **Expected residual once both are verified: 3 × 1 → acceptable, unchanged**, because the forged-session path then needs the Redis password (a secret under SR-041) and a foothold on a network only three services join, and spraying is bounded to 20 failures per address per 15 minutes on top of the password policy (SR-025) and the lockout. The scores in the frontmatter are left at the approved values; they are proposals re-scored from the evidence in TASK-258.
+
 ## Risks introduced by controls
 
 Aggressive lockout enables a denial-of-service against a known account — RISK-007; mitigated by administrator-initiated unlock.
@@ -156,6 +156,8 @@ That is an availability effect (RISK-004, RISK-007), recovered by Extend or a si
 the timeout leaves the session to the server's own idle expiry. The cache is cleared and the redirect happens
 anyway.
 
+CR-012 D-23 (2026-12-21): the per-address sign-in limit can refuse legitimate users who share one public address with an attacker or with many mistyping colleagues, for up to 15 minutes (availability, RISK-004, RISK-007); successes are not counted and the limit is well above one account's lockout. The Redis password is one more secret whose loss or mismatch stops the stack at start-up (a deployment-time availability effect with a message naming the setting).
+
 ## Version history
 
 - 1.2 (2026-10-31) — CR-004 Risk stage, §7.4 change analysis (Software Architect role). Control rows added for the CR-004 controls with their planned verification; expected residual stated in "Residual risk"; "Risks introduced by controls" extended. Scores not changed: they are re-scored from the evidence at verification (TASK-202). Content change, so the approval record is cleared and the record returns to review.
@@ -174,3 +176,4 @@ anyway.
 - 1.11 (2026-11-14, same version, still `in_review`) — Client-session row: the PRB-017 items (fake timers, upload 401, `csrf.ts`, generated-types drift) filled with the TASK-146 tests after QA approved them.
 - 1.12 (2026-11-15) — TASK-226 (CR-006 verification): the two "pending (TASK-226)" cells filled with the TC-001.14 result and the date of the unit runs; re-scored from that evidence, 3 × 1 → acceptable, unchanged. Content change on an approved record, so the approval record is cleared and the record returns to review for the owner's acceptance.
 - 1.13 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): PRB-074, PRB-054, PRB-103 and the first-administrator command assessed. Scores unchanged (3 × 1 → acceptable). Content change, so the approval record is cleared and the record returns to review.
+- 1.14 (2026-12-21) — CR-012 D-23, §7.4 change analysis (Software Architect role): forged sessions through an unauthenticated Redis (PRB-126) and password spraying (PRB-134) added as causes; two control rows with planned verification (TASK-272, TASK-274); "Risks introduced by controls" extended. Scores unchanged (3 × 1 → acceptable expected once verified). Content change, so the approval record is cleared and the record returns to review.

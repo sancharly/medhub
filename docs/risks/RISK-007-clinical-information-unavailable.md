@@ -2,11 +2,11 @@
 id: RISK-007
 type: risk
 title: Clinical information unavailable when needed
-status: approved
-version: "1.24"
+status: in_review
+version: "1.25"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-15"
+updated: "2026-12-21"
 hazard: The application, its database, its object storage or its workers unavailable, or attachments unreadable.
 cause: Single-host outage, database or object-store failure, exhausted connection pool from a session leak, a missing storage SDK (PRB-002), an encryption key rotation that makes old rows unreadable, upload scratch space full under concurrent large uploads (PRB-092), a crafted Deflated DICOM object inflated without bound in the API process, or an optional module (the DICOM viewer) absent from the deployed image → the clinician cannot open the record → they proceed without it or wait.
 harm: Delayed care; decisions made without available history. No direct physical harm from the software itself.
@@ -15,10 +15,6 @@ probability_initial: 2
 severity_residual: 3
 probability_residual: 2
 acceptability: alarp
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-15"
-approved_digest: eae8801178230b9803e13a586bd488b581850d98be2fcc0e4c090630cecbe41b
-approval_note: self-approved
 links:
   - target: SOUP-020
     relation: relates_to
@@ -131,6 +127,7 @@ occur); the score is severity × P2, the probability that the hazardous situatio
 | Deflated objects inflated on the frame path with a bounded decompressor before pydicom reads them: an inflated data set above `dicom_max_decoded_bytes` (1 GiB) is refused with the AC 6 problem `dicom_decoded_size_exceeded`, holding at most the bound plus one chunk in memory (CR-008, SOUP-015 review 2026-11-25) | Protective | SR-017 AC 6, AC 10; TASK-234 | TS-019 TC-019.7 (a deflate bomb under 1 MiB stored is refused without inflating it in full; a valid deflated object decodes), passed 2026-11-26 (TASK-239) |
 | Deflated DICOM uploads inflated with the same bounded helper (`app.modules.dicom_support`) before upload validation reads them: an inflated data set above `dicom_max_decoded_bytes` (1 GiB) is refused with a 400 problem `dicom_decoded_size_exceeded` and nothing is stored; other syntaxes unchanged (CR-008 D-B, PRB-094) | Protective | SR-013 AC 6; TASK-240 | TS-007 TC-007.18 (bomb refused without full inflation, nothing stored; valid deflated upload accepted), passed 2026-11-26 (TASK-239); negative control: inflation check removed and two tests fail, restored and they pass; started stack 2026-11-26: a 1 044 152-byte Deflated upload inflating above 1 GiB answered 400 `dicom_decoded_size_exceeded` in 1.8 s, the backend container stayed at 152 to 153 MiB (idle 152 MiB), no worker restart, no attachment row; a small valid Deflated upload was accepted and downloaded byte-identical |
 | The patient reaches their own entries and files from the menu: a "My records" entry opens `/my-records`, the existing clinical entries view for the signed-in account, read-only; a patient who cannot reach their own entries is a clinical-information-unavailable case (CR-012, PRB-119) | Design | SR-007 AC 2; TASK-267 | TS-002 TC-002.6, TC-002.9 (route x role matrix: PATIENT only), TS-012 TC-012.7 (the patient opens the entries and the viewer from the menu, on three engines). Passed 2026-12-14 (QA, TASK-267 round 2): TC-002.6 and TC-002.9 in the web suite (915 passed); the TC-012.7 spec 5 of 5 on each of Chromium, Firefox and WebKit, and the five workflow specs 142 expected, 0 unexpected on a freshly reset stack; the API refuses another patient's entries (403) and a patient's write (403) |
+| The public activation-link check reads at most one account row, by an indexed lookup on the token hash (CR-012 D-23, PRB-130) | Design | SR-026 AC 6; TASK-273 | planned: TS-018 TC-018.6 extended to `GET /activation/{token}` (1 and 1 001 accounts, same statements, one row; `EXPLAIN` uses the index; a `list()` scan fails it) |
 
 ## Residual risk
 
@@ -237,6 +234,8 @@ initial deployment scale only once PRB-057 is resolved or explicitly accepted. *
 PRB-057 is resolved or at the first release, whichever comes first; the residual must be
 re-accepted at every release.
 
+**Change analysis (CR-012 D-23, 2026-12-21, TASK-113 security review).** PRB-130 (`major`): `GET /activation/{token}`, public and not rate-limited, reads the whole account table on every call, so any client can load the API in proportion to the number of accounts. The row "Data-access cost does not grow with the data" above claims the one-row activation check as verified by TC-018.6, but that test covers `ActivationService.activate` (the POST) only; the claim does not hold for the GET route until TASK-273. Also related: password spraying keeps the API busy with Argon2id work (PRB-134, control in RISK-005, TASK-274). **Expected residual: 3 × 2 → alarp, unchanged.**
+
 ## Risks introduced by controls
 
 The CR-002 controls of RISK-012 add availability effects to this record, by design:
@@ -332,3 +331,4 @@ CR-008 (2026-11-25), availability effects introduced by its controls:
 - 1.23 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): backup procedure (PRB-057, TASK-254) and the audit pool assessed. Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.
 - 1.24 (2026-12-14) — CR-012 TASK-267 (PRB-119, PRB-121): control row added for the patient's menu entry to their own clinical entries and files (SR-007 AC 2). Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.
 - 1.24 (2026-12-14) — QA filled the verification cell of the TASK-267 control row from its round 2 runs. Version and status unchanged; the record stays `in_review` for the human.
+- 1.25 (2026-12-21) — CR-012 D-23, §7.4 change analysis (Software Architect role): the full account scan of the activation-link check (PRB-130) assessed; the one-row claim corrected as not covering the GET route; control row with planned verification (TASK-273). Scores unchanged (3 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.

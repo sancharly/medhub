@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.15"
+version: "1.17"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-19"
+updated: "2026-12-21"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -56,6 +56,16 @@ links:
     relation: resolves
   - target: PRB-125
     relation: resolves
+  - target: PRB-126
+    relation: resolves
+  - target: PRB-130
+    relation: resolves
+  - target: PRB-131
+    relation: resolves
+  - target: PRB-132
+    relation: resolves
+  - target: PRB-134
+    relation: resolves
   - target: SR-024
     relation: relates_to
   - target: SR-026
@@ -75,6 +85,12 @@ links:
   - target: SR-020
     relation: relates_to
   - target: SR-031
+    relation: relates_to
+  - target: SR-022
+    relation: relates_to
+  - target: SR-041
+    relation: relates_to
+  - target: SR-042
     relation: relates_to
   - target: RISK-001
     relation: relates_to
@@ -138,6 +154,16 @@ links:
     relation: relates_to
   - target: TASK-271
     relation: relates_to
+  - target: TASK-272
+    relation: relates_to
+  - target: TASK-273
+    relation: relates_to
+  - target: TASK-274
+    relation: relates_to
+  - target: TASK-275
+    relation: relates_to
+  - target: TASK-276
+    relation: relates_to
   - target: TASK-113
     relation: relates_to
   - target: TASK-256
@@ -186,6 +212,8 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-20 | 2026-12-18, TASK-255 hosted runs 50345430157 and 50378429377: WebKit on Linux (not a browser SR-019 names) draws the two narrow-window reference cases (`s757-narrow-declared-sv1`, `s757-narrow-nowindow-sv1`) up to 3 grey levels off, tolerance 1; cause unknown (PRB-124). CI skips only these two cases on WebKit on Linux, with the reason in TS-020; every other engine and case is unchanged. The Safari pass (TASK-256, macOS and iOS) decides whether the viewer needs a fix; PRB-124 stays open until then. |
 | D-21 | 2026-12-19, TASK-112 findings: PRB-125 (the clinical entries page of a patient with 500 entries shows its entries in 0.4 s but its attachment links only after 6.1 s p95 under SR-026 AC 9 load, over the 3 s budget) is fixed in this CR by a new task, and TASK-112 is rerun after it. The budget is not changed. Criticality set to `minor` by the human. |
 | D-22 | 2026-12-19, TASK-271 plan gate: the human approved TASK-271 with one `ATTACHMENT_ACCESS` audit row per call of the patient attachment list (target `patient`, a new closed-set target type), not one per entry, a deliberate change to the audit trail; the per-entry list and the per-attachment download rows are unchanged. Records ADD-012 1.11 and RISK-006 1.10 (`in_review`) re-approved in MedTrace before TASK-271 is committed. No SR change (SR-023 AC 2, AC 7 and AC 9 are met by the per-call row). |
+| D-23 | 2026-12-21, TASK-113 security review (`docs/security/security-review-mvp.md`, PRB-126 to PRB-135): (a) criticality: PRB-126 `critical`; PRB-130, PRB-131, PRB-134 `major`; PRB-127, PRB-128, PRB-129, PRB-132, PRB-133, PRB-135 `minor`. (b) Fixed in this CR before the release: PRB-126 (Redis password, Redis off the proxy and frontend network; TASK-272), PRB-130 (activation-link check reads at most one account row, SR-026 AC 6, TC-018.6 extended to the GET route; TASK-273), PRB-134 (per-client sign-in limit; TASK-274), PRB-132 (react-router-dom and the other production npm packages with advisory fixes, under SOUP management; TASK-275). (c) PRB-131: disk or volume encryption is a required deployment prerequisite, documented in DEPLOY.md with the design text corrected; fixed in this CR as a documentation change (TASK-276). (d) PRB-127, PRB-128, PRB-129, PRB-133, PRB-135 are not fixed now; REL-001 lists them as known residual anomalies. (e) TASK-113's signature waits for TASK-272 to TASK-276 and the review's update for the changed code. Records drafted for re-approval in MedTrace: SR-022 1.6, SR-041 1.1, SR-042 1.1 (the limit of 20 failures per 900 s is the architect's proposal), ADD-006 1.6, ADD-026 1.12, RISK-001 1.11, RISK-005 1.14, RISK-007 1.25. |
+| D-24 | 2026-12-21, plan gate for TASK-272 to TASK-276: the human approved all five. TASK-274's limit is 20 failed sign-ins per client address per 900 s, with only the first refusal per address and window audited (a deliberate narrowing of SR-023 AC 1 for refused attempts). TASK-275 is traced to SR-019, not SR-031. |
 
 ## Scope
 
@@ -198,7 +226,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 
 **Out of scope**
 
-- The residual anomalies of D-4, login rate limiting, automated backups, and SOUP upgrades. A support problem found by TASK-257 gets a PRB.
+- The residual anomalies of D-4 and of D-23 (d), automated backups, and SOUP upgrades other than those of TASK-275. A support problem found by TASK-257 gets a PRB. (Login rate limiting was out of scope until D-23 brought it in.)
 - New runtime dependencies: none are added. New load tools (k6, locust): not needed, `backend/scripts/load_test.py` suffices.
 
 ## Risk analysis (§7.4)
@@ -224,6 +252,11 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | Group member added by e-mail address, with an error message (TASK-270, PRB-114) | None: an address is resolved to an account under the same authorization; the audit keeps the id only | None (not safety-relevant) | — |
 | Attachments of a patient's entries listed in one request (TASK-271, PRB-125, D-21, D-22) | No new hazard; the page's listing is audited once per call targeting the patient instead of once per entry, so the trail no longer names the entries (reconstructed from creation times while entries and attachments stay append-only outside erasure); one new read path to review (TASK-113) | Restores the SR-026 AC 1 budget for the 500-entry page; same `clinical:read` decision, access control unchanged; audit granularity changed by decision D-22 | RISK-007, RISK-001, RISK-006 (1.10) |
 | Backup and restore procedure (TASK-254) | A restore brings erased personal data back | Reduces permanent loss | RISK-007, RISK-008 |
+| Redis password and its own internal network (TASK-272, PRB-126, D-23) | None new; one more required secret: a missing or wrong value stops the stack at start-up with a message naming it | Removes the forged-session path through an unauthenticated session store | RISK-005 (1.14), RISK-001, RISK-002 |
+| Activation-link check by indexed token-hash lookup, migration 0016 (TASK-273, PRB-130, D-23) | None new; answers unchanged | Restores SR-026 AC 6 for the public GET route; the API cost no longer grows with the accounts | RISK-007 (1.25) |
+| Failed sign-ins limited per originating client address, 20 per 900 s, one audit row per address and window (TASK-274, PRB-134, D-23) | Users sharing one public address with an attacker can be refused for up to 15 minutes (availability); successes are not counted | Bounds password spraying and the Argon2id load; the per-account lockout is unchanged | RISK-005 (1.14), RISK-007, RISK-004 |
+| react-router-dom and transitive production packages upgraded within their major versions (TASK-275, PRB-132, D-23) | A patch release can change routing behaviour; checked by the unit, route and workflow specs | Removes advisories with a fix; remaining ones recorded with reachability in the SOUP reviews | RISK-010, RISK-001 |
+| Disk or volume encryption a stated installation prerequisite; design text corrected (TASK-276, PRB-131, D-23) | None new; the control lives with the operator, whose recorded check is the evidence per installation | Covers the plain-text data at rest that the application does not field-encrypt | RISK-001 (1.11) |
 | Verification, CI and records | None | Verifies existing controls | RISK-003, RISK-010, RISK-012 |
 
 §7.4.1: the change does not raise the software safety class. The worst harm stays that of class B; RISK-002, severity 4 with no direct causation by the software, is unchanged. Scores in the RISK records are proposals until the human approves them.
@@ -263,8 +296,14 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | | **Checkpoint D** | CI green on the whole matrix | | hosted CI |
 | 12 | TASK-112 | Performance | S | |
 | 12a | TASK-271 | Patient's attachments in one request (PRB-125, D-21, D-22); then TASK-112 rerun | M | Plan approved (D-22); ADD-012 1.11 and RISK-006 1.10 re-approved before the commit |
-| 13 | TASK-113 | Security review | S | human signature |
-| 14 | TASK-256 | Safari pass | S | human |
+| 13 | TASK-113 | Security review | S | human signature, after 13a to 13e and the review's update for their code |
+| 13a | TASK-272 | Redis password and own network (PRB-126, critical) | M | SR-041 1.1, ADD-026 1.12 re-approved |
+| 13b | TASK-273 | Activation-link check by token hash (PRB-130) | S | parallel possible |
+| 13c | TASK-274 | Per-client sign-in limit (PRB-134) | M | SR-042 1.1, ADD-006 1.6 re-approved; TASK-272 |
+| 13d | TASK-275 | Production npm upgrades with SOUP records (PRB-132) | M | parallel possible |
+| 13e | TASK-276 | Disk-encryption prerequisite and design text (PRB-131) | S | SR-022 1.6 re-approved; TASK-272 (same files) |
+| | **Checkpoint D3** | 13a to 13e QA approved; the five workflow specs on three engines and the hosted end-to-end run green; `docs/security/security-review-mvp.md` updated for the changed code; then the human signs TASK-113 | | human |
+| 14 | TASK-256 | Safari pass | S | human; after 13c and 13d (login page and router change) |
 | | **Checkpoint E** | Code frozen; any later code change repeats 12 to 14 as affected | | |
 | 15 | TASK-257 | SOUP and support review | M | web access |
 | 16 | TASK-258 | TP-002, TR-003, risk re-scoring | M | human approval |
@@ -282,6 +321,9 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | SR-010, SR-035 (D-15) or SR-034 (D-16) not re-approved in time | TASK-268 moves behind TASK-269 and TASK-270, TASK-264 behind TASK-267; TASK-266 and TASK-269 follow TASK-264; Checkpoint C2 waits for all |
 | ADR-0028 changes when tasks are sent; tests that patch `.delay` without committing stop seeing the call | TASK-265 reviews every test of the three sites; a reproduction test with a second connection proves the order |
 | TASK-263 to TASK-270 edit the e2e specs that TASK-111 is still finishing | They start only once TASK-111 is approved |
+| The sign-in limit or the Redis password breaks a CI or e2e path that signs in or talks to Redis | TASK-272 and TASK-274 run every e2e group and the smoke test on a started stack; successes are not counted |
+| The npm upgrade changes behaviour after the Safari pass | TASK-256 runs after TASK-275 |
+| TASK-112 is not rerun for 13a to 13e | None of the measured pages or operations changes; the session store adds one `AUTH` per pooled connection. QA of TASK-272 confirms no measurable change on the started stack, or TASK-112 is rerun |
 
 ## Verification approach
 
@@ -299,6 +341,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 - 1.13 (2026-12-19) — D-21 added (PRB-125 fixed in this CR, TASK-112 rerun after it); `resolves` PRB-125. `in_progress`.
 - 1.14 (2026-12-19) — TASK-271 planned as 12a (Software Architect role): one request for the attachments of a patient's entries, same authorization and audit rows; TASK-112 rerun after it. §7.4 row added; ADD-012 1.11 drafted (`in_review`). `in_progress`.
 - 1.15 (2026-12-19) — D-22 added (TASK-271 plan approved with one audit row per call of the patient attachment list). §7.4 row and plan row 12a updated; RISK-006 1.10 drafted (`in_review`). `in_progress`.
+- 1.16 (2026-12-21) — D-23 added (TASK-113 security review: criticalities, PRB-126, 130, 131, 132, 134 fixed in this CR, the others residual); `resolves` PRB-126, PRB-130, PRB-131, PRB-132, PRB-134; TASK-272 to TASK-276 planned as 13a to 13e with Checkpoint D3, TASK-113's signature after them; §7.4 rows, plan risks and out-of-scope text updated; SR-022, SR-041, SR-042, ADD-006, ADD-026, RISK-001, RISK-005, RISK-007 drafted `in_review`. `in_progress`.
 - 1.7 (2026-12-14) — D-14 (human: correct PRB-112 to PRB-121 in this CR before Checkpoint D) and D-15 (pending: PRB-117 time zone) added; the ten PRBs added as resolved by this CR; TASK-263 to TASK-270 planned as 10a to 10h with Checkpoint C2; ADR-0028 proposed; §7.4 rows added; RISK-001 and RISK-009 linked. `in_progress`.
 - 1.6 (2026-12-14) — PRB-111 added as resolved by this CR (human approval to plan it); TASK-262 planned as 8b, before Checkpoint C. `in_progress`.
 - 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.
@@ -307,3 +350,4 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 - 1.2 (2026-12-11) — PRB-105 (log-secrets-check step 5, found in TASK-251) added as resolved by this CR. `in_progress`.
 - 1.1 (2026-12-11) — Plan approved by the human: D-7 to D-11 added, TASK-260 planned, `in_progress`.
 - 1.0 (2026-12-11) — Created (Software Architect role, GitHub sancharly/medhub#30).
+- 1.17 (2026-12-21) — D-24 added (plan gate for TASK-272 to TASK-276; rate limit 20 per 900 s; TASK-275 traced to SR-019). `in_progress`.
