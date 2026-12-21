@@ -3,10 +3,10 @@ id: TS-001
 type: test-specification
 title: Authentication, password policy, lockout and session verification
 status: approved
-version: "1.12"
+version: "1.13"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-11"
+updated: "2026-12-21"
 links:
   - target: SR-002
     relation: verifies
@@ -43,7 +43,7 @@ Exact SOUP versions: the `soup` records in [`../../soup/`](../../soup/).
 |---|---|---|---|---|
 | TC-001.1 | SR-002 | `backend/tests/auth/test_login_service.py` | Valid credentials return a session; invalid ones return the same generic failure with comparable timing | All cases pass; no message distinguishes unknown user from wrong password |
 | TC-001.2 | SR-025 | `backend/tests/auth/test_password_service.py` | Complexity, history and reuse rules enforced server-side | Every rule has a rejecting and an accepting case |
-| TC-001.3 | SR-029 | `backend/tests/auth/test_lockout.py`, `backend/tests/api/test_lockout_integration.py` | Account locks after the configured failures and unlocks per policy; the login route uses the service | Lock, reject-while-locked and unlock all covered end to end |
+| TC-001.3 | SR-029 | `backend/tests/auth/test_lockout.py`, `backend/tests/api/test_lockout_integration.py` | Account locks after the configured failures and unlocks per policy; the login route uses the service | Lock, reject-while-locked and unlock all covered end to end; the cases still pass with the per-address sign-in limit of SR-042 AC 6 in place (TC-016.6, TASK-274: a lockout of 5 failures stays below the limit of 20 per address, and a refused attempt never touches the lockout) |
 | TC-001.4 | SR-030 | `backend/tests/auth/test_session_service.py`, `backend/tests/auth/test_cookies.py` | Sessions are opaque, expire on idle and absolute limits, are revocable, and cookies are Secure/HttpOnly/SameSite=Strict | Each session attribute asserted explicitly |
 | TC-001.5 | SR-030 | `frontend/src/auth/LoginPage.test.tsx`, `frontend/src/auth/IdleWarningDialog.test.tsx`, `frontend/src/auth/useIdleTimer.test.ts`, `frontend/src/auth/RequireAuth.test.tsx` | The UI warns before expiry, extends on request and redirects an unauthenticated user; `useIdleTimer.test.ts` pins the timers: warning at the deadline minus 2 minutes, expiry at the deadline, no timers before a deadline is known, a deadline already past is expired, a new deadline re-arms both timers, and mouse, key, click, touch and scroll events neither move the deadline nor are listened to (`activity events do not move the deadline`, `no listeners registered for activity events`) | Warning, extend and redirect paths covered; user input does no session-timer work (SR-026 AC 8, TASK-222) |
 | TC-001.6 | SR-030 (AC 7) | `backend/tests/auth/test_session_cap_concurrency.py` (`test_concurrent_logins_keep_exactly_the_cap`, 20 repetitions, real Redis `redis:7.4.12-bookworm` container, 10 simultaneous logins at a cap of 3), `backend/tests/auth/test_session_service.py` (`test_cap_holds_over_many_sequential_logins`, `test_cap_transaction_retries_after_concurrent_write`, `test_cap_transaction_gives_up_after_bounded_attempts`, `test_concurrency_cap_evicts_oldest`, `test_new_member_score_above_a_future_scored_member`) | The cap check, eviction and insertion are one optimistic Redis transaction (WATCH/MULTI/EXEC): concurrent logins leave exactly 3 sessions in the account set and as keys, the three pre-existing (oldest) sessions are evicted, every login at the cap evicts exactly one distinct session, and no evicted session key remains; a write between WATCH and EXEC makes the attempt retry; contention that never clears raises after a bounded number of attempts and stores nothing; the score of a new member is never below the newest existing score, so a member scored in the future is the first evicted | All 20 repetitions pass; sequential behaviour unchanged; retry and give-up paths covered |
@@ -92,3 +92,5 @@ The client side of SR-030 is verified by the unit tests of TC-001.5, TC-001.11 a
 - 1.11 (2026-11-15) — QA review of TASK-226 (round 2): `approved` (status only; content unchanged).
 - 1.12 (2026-12-11) — TASK-260 (CR-012, PRB-088): TC-001.11 says the wrong-current-password test asserts one `PASSWORD_CHANGE_FAILED` FAILURE row (TC-009.15), no longer "no audit row". Content change on an approved record, so the status returns to `in_review`.
 - 1.12 (2026-12-11) — QA review of TASK-260 (round 2): `approved` (status only; content unchanged; `updated` corrected to the 1.12 date).
+- 1.13 (2026-12-21) — TASK-274 (CR-012 D-23, PRB-134): TC-001.3 notes that the lockout cases still pass with the per-address sign-in limit in place (`test_lockout.py`, `test_lockout_integration.py` and `test_auth_router.py` run in the full backend suite; the router tests now give the route a fakeredis, because the route reads and writes the limit's counter). Content change on an approved record, so the status returns to `in_review`; no approval record.
+- 1.13 (2026-12-21) — QA review of TASK-274 (round 2): `approved` (status only; content unchanged).

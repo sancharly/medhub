@@ -11,6 +11,8 @@
 # PRB-061: the Celery worker and beat run (sections 11 and 12)
 # SR-041 AC 5: the object store's SSE key is its own value and reaches only the store (section 12)
 # SR-041 AC 7: Redis refuses commands without its password and only its three clients reach it (section 10b)
+# SR-042 AC 6: the 21st failed sign-in from one client address is refused with 429, another address is not
+#   (section 16, opt-in with SMOKE_LOGIN_LIMIT=1, never on production)
 
 set -uo pipefail
 
@@ -721,6 +723,90 @@ else
         header_check "over-limit upload 400" "https://localhost/api/v1/attachments" "$EXPECTED_CSP" "strict-origin-when-cross-origin" \
             -X POST -H "Content-Type: application/octet-stream" -H "Content-Length: 160000000" --data-binary "" --max-time 10
         header_check "GET /healthz (the API's own headers)" "https://localhost/healthz" "-" "strict-origin-when-cross-origin"
+    fi
+fi
+
+# ── 16. Failed sign-ins per client address (SR-042 AC 6, PRB-134, TASK-274) ──
+# Opt-in: SMOKE_LOGIN_LIMIT=1, on a throwaway or test stack only. It writes 20 LOGIN_FAILURE rows and
+# one LOGIN_RATE_LIMITED row into the append-only audit log and briefly limits two client addresses,
+# so it must never run on a production stack (infra/DEPLOY.md). Through the reverse proxy, 20 failed
+# sign-ins from this client (names no account that exists) are answered 401 and the 21st 429; a
+# sign-in sent from a second client address (the backend container, whose own address the proxy
+# forwards) is still evaluated (401). Only the counters of the two addresses the check used are
+# removed, before and after it; every other address keeps its limit.
+echo ""
+echo "-- Failed sign-ins per client address (SR-042 AC 6) --"
+if [ "${SMOKE_LOGIN_LIMIT:-}" != "1" ]; then
+    echo "  [SKIP] SMOKE_LOGIN_LIMIT=1 not set — sign-in limit check skipped (writes audit rows: not for production)"
+elif [ -z "$(compose ps -q reverse-proxy 2>/dev/null)" ] || [ -z "$(compose ps -q backend 2>/dev/null)" ] \
+        || ! command -v curl >/dev/null 2>&1; then
+    echo "  [SKIP] stack not running or curl missing — sign-in limit check skipped"
+else
+    LOGIN_MARKER="smoke$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
+    # Counters of the form "<address> <count>", one per line.
+    login_counters() {
+        compose exec -T backend python -c '
+from app.api.deps import get_redis
+r = get_redis()
+for key in sorted(r.scan_iter("rate:login_failed:*")):
+    value = r.get(key)
+    if value is not None:
+        print(key.decode().split(":", 2)[2], value.decode())' 2>/dev/null | tr -d '\r'
+    }
+    # forget_addresses ADDRESS... -> remove the counter and the refusal mark of these addresses only.
+    forget_addresses() {
+        compose exec -T -e ADDRESSES="$*" backend python -c '
+import os
+from app.api.deps import get_redis
+r = get_redis()
+for address in os.environ["ADDRESSES"].split():
+    r.delete("rate:login_failed:" + address, "rate:login_refused:" + address)' >/dev/null 2>&1
+    }
+    login_from_here() {
+        curl -sk -o /dev/null -w '%{http_code}' --max-time 20 -X POST https://localhost/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"${LOGIN_MARKER}-$1@example.com\",\"password\":\"Wrong-Horse-Battery-9!\"}" 2>/dev/null
+    }
+    login_from_other() {
+        compose exec -T backend python -c '
+import json, ssl, urllib.error, urllib.request
+context = ssl.create_default_context()
+context.check_hostname = False
+context.verify_mode = ssl.CERT_NONE
+body = json.dumps({"email": "'"$LOGIN_MARKER"'-other@example.com", "password": "Wrong-Horse-Battery-9!"}).encode()
+request = urllib.request.Request("https://reverse-proxy/api/v1/auth/login", data=body, headers={"Content-Type": "application/json"})
+try:
+    print(urllib.request.urlopen(request, context=context, timeout=20).status)
+except urllib.error.HTTPError as error:
+    print(error.code)' 2>&1 | tail -n 1 | tr -d '\r'
+    }
+    # Find the two addresses: one failed sign-in from each, and what changed in Redis is theirs.
+    BEFORE=$(login_counters)
+    login_from_here probe >/dev/null
+    login_from_other >/dev/null
+    AFTER=$(login_counters)
+    OTHER_ADDR=$(compose exec -T backend python -c 'import socket; print(socket.gethostbyname(socket.gethostname()))' 2>/dev/null | tr -d '\r\n')
+    CHANGED=$(printf '%s\n' "$AFTER" | grep -vxF -f <(printf '%s\n' "$BEFORE") || true)
+    HOST_ADDR=$(printf '%s\n' "$CHANGED" | awk -v other="$OTHER_ADDR" 'NF && $1 != other { print $1 }')
+    if [ -z "$OTHER_ADDR" ] || [ -z "$HOST_ADDR" ] || [ "$(printf '%s\n' "$HOST_ADDR" | wc -l | tr -d ' ')" != "1" ]; then
+        check "the two client addresses of the sign-in limit check can be told apart" "other '$OTHER_ADDR', this client '$HOST_ADDR'"
+    else
+        forget_addresses "$HOST_ADDR" "$OTHER_ADDR"
+        EVALUATED=0
+        for i in $(seq 1 20); do
+            [ "$(login_from_here "$i")" = "401" ] && ((EVALUATED++)) || true
+        done
+        FIRST_REFUSAL=$(login_from_here 21)
+        SECOND_REFUSAL=$(login_from_here 22)
+        [ "$EVALUATED" = "20" ] && check "20 failed sign-ins from one client are each answered 401" "ok" \
+            || check "20 failed sign-ins from one client are each answered 401" "$EVALUATED of 20"
+        [ "$FIRST_REFUSAL" = "429" ] && [ "$SECOND_REFUSAL" = "429" ] \
+            && check "the 21st and 22nd failed sign-ins from that client are answered 429" "ok" \
+            || check "the 21st and 22nd failed sign-ins from that client are answered 429" "got '$FIRST_REFUSAL' and '$SECOND_REFUSAL'"
+        OTHER=$(login_from_other)
+        [ "$OTHER" = "401" ] && check "a sign-in from a second client address through the proxy is still evaluated (401)" "ok" \
+            || check "a sign-in from a second client address through the proxy is still evaluated (401)" "got '$OTHER'"
+        forget_addresses "$HOST_ADDR" "$OTHER_ADDR"
     fi
 fi
 

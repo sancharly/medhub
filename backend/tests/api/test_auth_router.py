@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
+import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 
@@ -90,7 +91,7 @@ class TestLoginEndpoint:
             return_value=account,
         ):
             client.app.dependency_overrides[_get_login_service] = lambda: mock_login_svc
-            client.app.dependency_overrides[get_redis] = lambda: MagicMock()
+            client.app.dependency_overrides[get_redis] = lambda: fakeredis.FakeRedis()
 
             def override_db():
                 yield MagicMock()
@@ -116,7 +117,7 @@ class TestLoginEndpoint:
         mock_login_svc.login.return_value = login_failure
 
         client.app.dependency_overrides[_get_login_service] = lambda: mock_login_svc
-        client.app.dependency_overrides[get_redis] = lambda: MagicMock()
+        client.app.dependency_overrides[get_redis] = lambda: fakeredis.FakeRedis()
 
         def override_db():
             yield MagicMock()
@@ -142,7 +143,6 @@ class TestLoginEndpoint:
 
     def test_fourth_login_reports_evicted_session(self, client):
         # SR-030 AC 7 (PRB-066): real LoginService and SessionService over fakeredis
-        import fakeredis
 
         from app.auth.password import PasswordService
 
@@ -191,7 +191,7 @@ class TestLoginEndpoint:
         login_svc = LoginService(repo, PasswordService(), session_svc, audit)
 
         client.app.dependency_overrides[_get_login_service] = lambda: login_svc
-        client.app.dependency_overrides[get_redis] = lambda: MagicMock(get=lambda *_: None)
+        client.app.dependency_overrides[get_redis] = lambda: fakeredis.FakeRedis()
 
         def override_db():
             yield MagicMock()

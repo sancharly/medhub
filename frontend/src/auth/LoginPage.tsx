@@ -45,6 +45,11 @@ export function LoginPage() {
   const hasError = login.isError;
   // 503: the session cap could not be applied (TASK-205); the credentials were not refused.
   const isBusy = login.error instanceof ApiError && login.error.problem.status === 503;
+  // 429: too many failed sign-ins from this client address (SR-042 AC 6); the server's message.
+  const rateLimitMessage =
+    login.error instanceof ApiError && login.error.problem.status === 429
+      ? login.error.problem.detail
+      : undefined;
 
   return (
     <Box
@@ -77,7 +82,9 @@ export function LoginPage() {
 
         {hasError && (
           <Alert severity="error" sx={{ mb: 2 }} data-testid="login-error">
-            {isBusy ? "Sign-in is busy. Please try again." : "Invalid email or password."}
+            {isBusy
+              ? "Sign-in is busy. Please try again."
+              : (rateLimitMessage ?? "Invalid email or password.")}
           </Alert>
         )}
 

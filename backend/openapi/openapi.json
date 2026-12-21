@@ -40,6 +40,9 @@
               }
             }
           },
+          "429": {
+            "description": "Too many failed sign-in attempts from this client address."
+          },
           "503": {
             "description": "Session cap contention; retry after 1 second."
           },

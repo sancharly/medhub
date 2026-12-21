@@ -213,8 +213,15 @@ class RateLimitedError(ProblemError):
     title = "Too Many Requests"
     type_slug = "rate-limited"
 
-    def __init__(self, detail: str = "Too many requests. Please try again later.") -> None:
+    def __init__(
+        self,
+        detail: str = "Too many requests. Please try again later.",
+        *,
+        retry_after: int | None = None,
+    ) -> None:
         super().__init__(detail)
+        if retry_after is not None:
+            self.headers = {"Retry-After": str(retry_after)}
 
 
 class AttachmentIntegrityError(ProblemError):

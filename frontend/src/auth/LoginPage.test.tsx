@@ -140,6 +140,36 @@ describe("LoginPage", () => {
     expect(screen.queryByText(/invalid email or password/i)).not.toBeInTheDocument();
   });
 
+  it("shows the 429 message and keeps the e-mail when too many sign-ins failed (SR-042 AC 6)", async () => {
+    const message = "Too many failed sign-in attempts from this network. Try again later.";
+    server.use(
+      http.post(`${BASE}/auth/login`, () =>
+        HttpResponse.json(
+          {
+            type: "/errors/rate-limited",
+            title: "Too Many Requests",
+            status: 429,
+            detail: message,
+            errors: [],
+          },
+          {
+            status: 429,
+            headers: { "Content-Type": "application/problem+json", "Retry-After": "600" },
+          }
+        )
+      )
+    );
+
+    renderLogin();
+    await userEvent.type(screen.getByLabelText(/email/i), "p@test.com");
+    await userEvent.type(screen.getByLabelText(/password/i), "pass");
+    await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/invalid email or password/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/email/i)).toHaveValue("p@test.com");
+  });
+
   it("shows eviction notice and navigates to app on Continue (SR-030.7)", async () => {
     server.use(
       http.post(`${BASE}/auth/login`, () =>

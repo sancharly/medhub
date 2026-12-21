@@ -27,6 +27,7 @@ from app.auth.cookies import clear_session_cookie
 from app.auth.csrf import require_csrf
 from app.auth.lockout import LockoutService
 from app.auth.login import LoginFailure, LoginService
+from app.auth.login_rate_limit import LoginRateLimit
 from app.auth.password import PasswordPolicyError, PasswordService
 from app.auth.session import Session as UserSession
 from app.auth.session import SessionCapContentionError, SessionService
@@ -54,7 +55,10 @@ def _get_login_service(
 @router.post(
     "/login",
     response_model=LoginResponse,
-    responses={503: {"description": "Session cap contention; retry after 1 second."}},
+    responses={
+        429: {"description": "Too many failed sign-in attempts from this client address."},
+        503: {"description": "Session cap contention; retry after 1 second."},
+    },
 )
 def login(
     db: DbSession,
@@ -67,14 +71,20 @@ def login(
     """Authenticate; set session+CSRF cookies; return user summary."""
     ip = client_address(request)
     audit_svc = AuditService(AuditRepository(db))
+    limit = LoginRateLimit(r, audit_svc)
+    # Counted before it is evaluated, so attempts in flight cannot get past the limit; refused
+    # before any lookup, password hash or lockout update (SR-042 AC 6). A success is released.
+    limit.reserve(ip)
     lockout_svc = LockoutService(r, audit_svc)
     try:
         result = svc.login(body.email, body.password, ip, response, lockout_svc=lockout_svc)
     except SessionCapContentionError as exc:
+        limit.release(ip)  # the credentials were right: not a failure
         raise SessionCapContentionProblem() from exc
 
     if isinstance(result, LoginFailure):
         raise UnauthenticatedError("Invalid credentials.")
+    limit.release(ip)  # a success is not counted
 
     # result is LoginSuccess
     session = result.session

@@ -3,7 +3,7 @@ id: ADD-006
 type: architecture-doc
 title: Authentication & Session (SI-AUTH)
 status: in_review
-version: "1.6"
+version: "1.8"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
 updated: "2026-12-21"
@@ -51,15 +51,20 @@ Login, logout, password change, session lifecycle, lockout
   (`evicted_session`), which the login page shows as the notification of SR-030 AC 7 (PRB-066);
   cap contention that does not clear is answered 503 with `Retry-After: 1` and stores no session.
 - `U-AUTH-Lockout` — failed-attempt counter, 5/30-min lock, admin unlock (SR-029).
-- **CR-012 (TASK-274, PRB-134, planned).** `U-AUTH-LoginRateLimit` — failed sign-in attempts counted
+- **CR-012 (TASK-274, PRB-134).** `U-AUTH-LoginRateLimit` (`backend/app/auth/login_rate_limit.py`, counting in `backend/app/core/rate_limit.py`, shared with the retrieval limit) — failed sign-in attempts counted
   per originating client address (SR-042 AC 1 to AC 3, the address rule of `client_address`) in Redis,
   `rate:login_failed:<address>`, a fixed 900-second window started at the first failure (one
-  `MULTI`/`EXEC`, `EXPIRE NX`, as the retrieval limit). `U-AUTH-Login` reads the counter before it
-  verifies anything: at 20 or more it answers 429 `rate-limited` without a password hash and without
-  touching the per-account lockout; a failed evaluated attempt increments it, a success does not. The
+  `MULTI`/`EXEC`, `EXPIRE NX`, as the retrieval limit). `U-AUTH-Login` counts the attempt before it
+  verifies anything (`reserve`): past 20 it answers 429 `rate-limited` without a password hash and without
+  touching the per-account lockout; a success takes its count back (`release`), so what stays is the
+  failures, and an attempt whose evaluation raises stays counted. Counting first is what stops attempts
+  in flight at the same time (Argon2id is slow) from getting past the limit. The
   first refusal of an address in a window writes one `LOGIN_RATE_LIMITED` FAILURE audit row with the
   address and no account (SR-042 AC 6, AC 7). A request with no originating address is refused, as for
-  the retrieval limit.
+  the retrieval limit. If the audit write of the first refusal fails, its refusal mark is deleted so the
+  next refusal writes the row. The bucket is per exact address: the reverse proxy listens on IPv4 only
+  today, and if IPv6 is ever enabled the bucket must be the /64 prefix, or one client rotates addresses
+  inside its /64 (arc42 section 11).
 - `U-AUTH-Session` — Redis session create/refresh/invalidate, role timeouts, absolute lifetime,
   concurrency cap (SR-030). The cap check, the eviction of the oldest live session and the
   insertion of the new one are one optimistic Redis transaction (`WATCH` on the account's sorted
@@ -120,3 +125,5 @@ Participates in RISK-005 (see `docs/risks/`); the control measures are carried b
 - 1.5 (2026-11-14) — TASK-144 QA round 1: `sessionExpiresInSeconds` is required on `GET /me`; `POST /auth/password` answers a wrong current password with 400 `validation-error` (`currentPassword`), not 401, because a 401 means "no valid session" to the client. Still `in_review`.
 - 1.5 (2026-11-14) — TASK-221 (CR-006, SR-030 AC 1, AC 2): `U-AUTH-Session` gains `resolve(..., slide=False)` and the non-sliding dependencies for `GET /me/modules`. Still `in_review`.
 - 1.6 (2026-12-21) — CR-012 Plan stage (Software Architect role, D-23, PRB-134): `U-AUTH-LoginRateLimit` added, marked "planned" until TASK-274 lands; implements SR-042 AC 6, AC 7 (link added). Content change on an approved record, so the 1.5 approval record is cleared and the record returns to review.
+- 1.7 (2026-12-21) — TASK-274 (CR-012 D-23, PRB-134): the "planned" marker of `U-AUTH-LoginRateLimit` removed; the unit is built (`LoginRateLimit.refuse_if_limited` before the account lookup, `record_failure` after an evaluated failure; the counting helper `count_attempt` is shared with the retrieval limit; `RateLimitedError` carries `Retry-After`). Content change, so `in_review`; no approval record.
+- 1.8 (2026-12-21) — TASK-274 QA round 1: the attempt is counted before it is evaluated and a success releases it (no attempt in flight gets past the limit; a request that fails with a server error stays counted); the refusal mark is deleted when its audit write fails; the IPv6 /64 note added. Content change, so `in_review`; no approval record.

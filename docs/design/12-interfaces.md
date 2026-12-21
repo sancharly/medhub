@@ -81,6 +81,12 @@ Complete list and generation commands: `infra/DEPLOY.md`, "Secret settings", and
 | `ATTACHMENT_MAX_BYTES` | 157286400 | 157286400 | 150 MiB; the proxy allows 151m |
 | `DICOM_MAX_STORED_BYTES`, `DICOM_MAX_DECODED_BYTES` | 157286400, 1073741824 | same | Read by the DICOM module through `module_settings` |
 
+### Problem response added by CR-012 (TASK-274)
+
+| Status | Problem type | When | Notes |
+|--------|--------------|------|-------|
+| `429` | `rate-limited` | `POST /auth/login`: the originating client address has 20 failed sign-in attempts in the current 900-second window, or the request has no peer address | `Retry-After` is the seconds left in the window; the same body for any account name; the credentials are not evaluated. Additive: the 429 is documented on the operation, so `openapi.json` and `openapi.ts` gain a response entry and no schema changes |
+
 ### Problem responses added by CR-004
 
 | Status | Problem type | When | Notes |

@@ -10,7 +10,7 @@ Retrospective review of the authentication, session, authorization, identity, au
 | Reviewer | software-developer agent, for the human's signature |
 | Status | Draft for signature. Not signed. |
 | Records | TASK-113, PRB-103 (the deviation: the review was not done before the merge, CR-012 D-6), PRB-126 to PRB-135 (findings) |
-| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a). 2026-12-21, TASK-273: PRB-130 resolved (section 4b); SR-026 AC 6 and SR-033 rows re-checked |
+| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a). 2026-12-21, TASK-273: PRB-130 resolved (section 4b); SR-026 AC 6 and SR-033 rows re-checked. 2026-12-21, TASK-274: PRB-134 resolved (section 4c; count-before-evaluation after QA round 1); SR-002, SR-029 and SR-042 rows re-checked |
 
 ## 1. Scope and method
 
@@ -67,6 +67,8 @@ Test paths are under `backend/tests/` unless they begin with `infra/` or `fronte
 | 3 | `api/deps.py:56-91`; 34 of 39 operations answer 401 without a session, the other 5 are public by design (SR-031 AC 5) | `api/test_auth_router.py`; `frontend/src/auth/RequireAuth.test.tsx:33` | met |
 | 4 | `auth/password.py:37` (Argon2id), `:40` (dummy hash); passwords are never passed to a logger (`core/logging.py` redaction as well) | `auth/test_password_service.py:42,220`; `test_login_service.py:194` | met |
 
+Re-checked after TASK-274 (PRB-134): AC 2 (a generic failure that does not say which part was wrong) is unchanged. The new 429 depends on the client address only, never on the account name, so it tells an attacker nothing about an account (`api/routers/auth.py`, `auth/login_rate_limit.py`; `auth/test_login_rate_limit.py::test_the_refusal_is_the_same_for_an_existing_a_locked_and_an_unknown_account`). Verdict unchanged: met.
+
 ### SR-022 Encryption in transit and at rest
 
 | AC | Code | Test | Verdict |
@@ -117,6 +119,8 @@ Test paths are under `backend/tests/` unless they begin with `infra/` or `fronte
 | 4 | `lockout.py:90`, `login.py:125-144` | `test_lockout.py:45`; `test_login_service.py:276`; `test_lockout_integration.py:150` | met |
 | 5 | `lockout.py:80-88` audits ACCOUNT_LOCKOUT with the account id, the source address and the time, for a known account only. The closed audit fields cannot hold the attempted username, and a lockout of an unknown address is not audited | `test_lockout.py:126` | partly (PRB-133) |
 | 6 | `login.py:99-108` (locked and wrong password give the same response) | `test_login_service.py:151`; `test_lockout_integration.py:79` | met |
+
+Re-checked after TASK-274 (PRB-134): AC 1 to AC 6 are unchanged. A refused attempt never reaches `LockoutService` (no counter changes: `auth/test_login_rate_limit.py::test_the_21st_attempt_is_refused_before_any_hash_or_lockout_update`), an evaluated failure counts and locks as before, and the lockout and unlock tests pass (`auth/test_lockout.py`, `api/test_lockout_integration.py`; full backend suite 2114 passed). The per-address limit of 20 is above the lockout of 5, so one account still locks first. PRB-133 (AC 5) is unchanged.
 
 ### SR-030 Session management
 
@@ -175,6 +179,8 @@ Re-checked after TASK-272 (PRB-126): the session record is a plain `session:<id>
 | 3 | `docker-compose.yml:56,95` (`TRUSTED_PROXIES: 10.77.77.2`, fixed proxy address) | `infra/tests/test_compose_trusted_proxy.py:36,61,76`; `test_client_address.py:60` | met |
 | 4 | `api/routers/anonymized_data.py:28-47` | `api/test_anonymized_retrieve.py:134,149,180` | met |
 | 5 | same | `api/test_anonymized_retrieve.py:140` | met |
+| 6 (added by CR-012 D-23, SR-042 1.1, met after TASK-274) | `auth/login_rate_limit.py` (`LoginRateLimit`, 20 failures per address in 900 s), `core/rate_limit.py` (`count_attempt`), `api/routers/auth.py` (`login`: the check first, the count after an evaluated failure, never after a success) | `auth/test_login_rate_limit.py` (`TestFailedSignInsAreLimitedPerAddress`); started stack: `infra/smoke-test.sh` section 16 | met |
+| 7 (as AC 6) | `auth/login_rate_limit.py` (`SET rate:login_refused:<address> NX EX`, one `LOGIN_RATE_LIMITED` FAILURE row with the address and no actor or username), `audit/actions.py` | `auth/test_login_rate_limit.py` (`TestTheRefusalIsAuditedOncePerAddressAndWindow`) | met |
 
 ### SR-043 Personal data excluded from application logs
 
@@ -196,10 +202,10 @@ Re-checked after TASK-272 (PRB-126): the session record is a plain `session:<id>
 
 | Verdict | Criteria |
 |---|---|
-| met | 66 (65 at `1618db3` plus SR-041 AC 7, added by CR-012 D-23 and met after TASK-272) |
+| met | 68 (65 at `1618db3` plus SR-041 AC 7 (met after TASK-272) and SR-042 AC 6 and AC 7 (met after TASK-274), all added by CR-012 D-23) |
 | partly | 8 (SR-022 AC 2, SR-023 AC 7, SR-025 AC 4, AC 5, AC 7, SR-029 AC 5, SR-031 AC 5, AC 6) |
 | not met | 1 (SR-025 AC 6) |
-| Total | 75 (73 criteria of the 12 SRs, plus SR-033 AC 9 and SR-034 AC 8) |
+| Total | 77 (75 criteria of the 12 SRs, plus SR-033 AC 9 and SR-034 AC 8) |
 
 ## 3. The code new in CR-012
 
@@ -246,7 +252,7 @@ human sets the criticality; an open `critical` PRB blocks the release gate. No o
 | PRB-131 | Only the clinical entry description and the anonymized dataset are field-encrypted. Names, dates of birth, e-mail, appointments, notification text, and health data in attachment file names and DICOM metadata are plain text, and the volume encryption the design relies on is neither configured nor required by the deployment guide | major | SR-022 AC 2 |
 | PRB-132 | `npm audit --omit=dev` reports 19 advisories (8 high), among them `react-router-dom` 7.18.0 (direct, fix 7.18.5); `adm-zip` through `dcmjs` has no fix. Dev-only: 5 critical (section 5). Overlaps TASK-257 | minor | SR-031 |
 | PRB-133 | The lockout audit row cannot carry the attempted username (closed fields), and a lockout of an unknown address is not audited | minor | SR-029 AC 5 |
-| PRB-134 | `POST /auth/login` has no per-client rate limit: password spraying across accounts is unbounded and each attempt costs an Argon2id hash (`auth/login.py:80-96`); `docs/design/11-risks-and-technical-debt.md:43` lists it as open | major | SR-031, SR-042, RISK-005 |
+| PRB-134 | `POST /auth/login` has no per-client rate limit: password spraying across accounts is unbounded and each attempt costs an Argon2id hash (`auth/login.py:80-96`); `docs/design/11-risks-and-technical-debt.md:43` lists it as open | major | SR-031, SR-042, RISK-005; resolved by TASK-274, section 4c |
 | PRB-135 | Test isolation: `tests/audit/test_authz_decision_audit.py::test_allowed_deletion_of_own_account_writes_one_row` returns 503 when `tests/identity/test_activation.py` runs before it (`uv run pytest tests/identity/test_activation.py tests/audit/test_authz_decision_audit.py`). Not a product defect | minor | none |
 
 Already open PRBs that bear on this checklist and are not duplicated: PRB-109 (SR-025 AC 6 and 7 enforced in
@@ -302,6 +308,43 @@ the same `_validate_token` rule as the POST. The two rows below were re-checked 
 
 The route is still public and not rate-limited (D-23): a call costs one index probe, as an unauthenticated
 `GET /healthz` does. A per-client limit on the activation routes stays possible under SR-042.
+
+### 4c. Update after TASK-274: PRB-134 resolved
+
+PRB-134 (`POST /auth/login` had no per-client rate limit) is resolved by TASK-274 (CR-012 D-23), made on top of
+`a3cdd1b`, in the commit of TASK-274. A commit cannot name its own hash, so this document names the task; the
+human's sign-off of TASK-113 (section 8) records the hash of the commit signed, which contains TASK-274. PRB-134
+stays `open` in its record until QA approves TASK-274 and `resolved` then; the human closes it in MedTrace.
+The SR-002, SR-029 and SR-042 rows (section 2) were re-checked against that commit's tree.
+
+`LoginRateLimit` (`auth/login_rate_limit.py`) is called first in `login`; it counts the attempt before it is evaluated (the hash is slow, so a count taken afterwards let attempts in flight through: QA measured 39 evaluated against a limit of 20), and a success takes its count back. Redis key `rate:login_failed:<address>`,
+the address from `client_address(request)` (SR-042 AC 1 to AC 3, so a forged `X-Forwarded-For` from an untrusted
+peer counts against the peer). At 20 failures in a 900-second window, which starts at the first failure and is
+not extended, every further attempt from the address is answered 429 `rate-limited` with `Retry-After`, before
+the account lookup, any Argon2id verification or any lockout update. Wrong password, unknown address, locked or
+inactive account count as failures; a success and a busy session cap (503) do not; a request that fails with a server error stays counted. A request with no peer address is refused. The first
+refusal of an address and window writes one `LOGIN_RATE_LIMITED` FAILURE row (address only, no actor, no
+username); later refusals write none, so a flood adds one audit row, not one per request.
+
+| Probe | Result |
+|---|---|
+| 20 failed sign-ins against 20 accounts from one address, then a valid password | 429; the password hasher is not called; no `lockout:*` key changes (real Redis with a password, real PostgreSQL) |
+| 429 for an existing, a locked and an unknown account | the same body and status |
+| The same attempt from a second address through the same trusted proxy | evaluated and succeeds |
+| 19 failures, a success, a failure | the success is not counted; the next attempt is still evaluated, the one after is refused |
+| After the window; later failures inside the window | the address is evaluated again; the window is not extended |
+| 19 failures, then 20 simultaneous attempts | exactly one evaluated, 19 refused, one `LOGIN_RATE_LIMITED` row (`auth/test_login_rate_limit.py::TestAttemptsInFlightCannotGetPastTheLimit`) |
+| The audit write of the first refusal fails | the refusal mark is deleted; the next refusal writes the row |
+| 50 further refusals | no further audit row; no `LOGIN_FAILURE` row for a refused attempt |
+| Started stack through the reverse proxy (`infra/smoke-test.sh` section 16 with `SMOKE_LOGIN_LIMIT=1`, project `rds274`, generated secrets; the section removes only the counters of the two addresses it used, a counter of another address survived two runs) | 20 failed sign-ins 401, the 21st and 22nd 429; a sign-in from the backend container, a second client address, 401; the database holds one `LOGIN_RATE_LIMITED` row, FAILURE, with the address, no actor, no target |
+| e2e workflow specs on chromium, firefox and webkit, and `prb113` | 144 passed, 3 skipped as before, 1 passed; no `LOGIN_RATE_LIMITED` row (12 `LOGIN_FAILURE` rows on that stack) |
+
+Residual points: smoke section 16 writes audit rows, so it is opt-in (`SMOKE_LOGIN_LIMIT=1`) and `infra/DEPLOY.md` says never to set it on a production stack. The bucket is per exact address; the proxy listens on IPv4 only, and if IPv6 is ever enabled the bucket must be the /64 prefix (ADD-006, arc42 section 11). A clinic whose users share one public address can be locked out of sign-in for up to 15 minutes
+by someone failing 20 times from that address (a success never counts, each account still locks at 5); this is
+recorded in RISK-005 "Risks introduced by controls" and the numbers are the human's to approve in SR-042 AC 6.
+Counting is in Redis, so a flush of Redis (or its loss) resets the counters. A Redis outage makes sign-in fail
+with a server error, as it already did for the lockout and the session store. The activation routes stay
+unthrottled (section 4b).
 
 ## 5. Dependency audit
 

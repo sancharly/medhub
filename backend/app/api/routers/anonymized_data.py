@@ -14,6 +14,7 @@ from app.auth.session import SessionService
 from app.authz.consent import ConsentService
 from app.authz.service import AuthorizationService
 from app.core.client_address import client_address
+from app.core.rate_limit import count_attempt
 from app.db.repositories.account_repo import AccountRepository
 from app.db.repositories.anonymized_dataset_repo import AnonymizedDatasetRepository
 from app.db.repositories.audit_repo import AuditRepository
@@ -36,12 +37,7 @@ def _check_rate_limit(address: str | None, r: redis_lib.Redis) -> None:
     if address is None:  # no peer at all: refuse rather than share a bucket
         raise RateLimitedError("Too many retrieval attempts. Try again later.")
     key = f"rate:anonymized_retrieve:{address}"
-    # One MULTI/EXEC: the increment is atomic, and NX starts the window only when the key has no
-    # expiry yet, so later attempts never extend it.
-    pipe = r.pipeline(transaction=True)
-    pipe.incr(key)
-    pipe.expire(key, _RATE_LIMIT_WINDOW_SECONDS, nx=True)
-    count = int(pipe.execute()[0])
+    count = count_attempt(r, key, _RATE_LIMIT_WINDOW_SECONDS)
     if count > _RATE_LIMIT_MAX_ATTEMPTS:
         raise RateLimitedError("Too many retrieval attempts. Try again later.")
 
