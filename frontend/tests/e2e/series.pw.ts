@@ -1,15 +1,18 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   REFERENCE_DIR,
   cspViolations,
   map,
   openFromEntries,
+  readSeries,
   record,
   signIn,
+  sliceState,
+  timedOpen,
   waitOutcome,
   watch,
+  type Series,
   type VerifyHook,
 } from "./helpers";
 
@@ -20,29 +23,10 @@ import {
 // Each slice carries its number as eight bright or dark cells (bits, most significant first); the identity
 // panel's Laterality alternates L, R with the slice number.
 
-interface Series {
-  count: number;
-  size: number;
-  bits: number;
-  points: { x: number; y: number }[];
-}
-const SERIES_JSON = (dir: string) =>
-  JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as Series;
-
 /** Disagreements between the two ways of reading the canvas in the 20-slice test. */
 const wrong2: string[] = [];
 
 const decode = (grey: number[]) => grey.reduce((n, g) => n * 2 + (g > 128 ? 1 : 0), 0);
-
-/** "Slice i of n" from the image state, or null. */
-async function sliceState(page: Page): Promise<{ i: number; n: number } | null> {
-  const text = await page
-    .getByLabel("Image state")
-    .innerText()
-    .catch(() => "");
-  const match = /Slice\s*(\d+)\s*of\s*(\d+)/.exec(text);
-  return match ? { i: Number(match[1]), n: Number(match[2]) } : null;
-}
 
 /** The grey levels at image pixels, from the viewer canvas: the image is fitted and centred in the canvas. */
 function canvasGrey(
@@ -113,7 +97,7 @@ test("20-slice series: slice index, marker and identity on the rendered pixels (
   browserName,
 }) => {
   const seen = await watch(page);
-  const spec = SERIES_JSON(join(REFERENCE_DIR, "fixtures", "series20"));
+  const spec = readSeries(join(REFERENCE_DIR, "fixtures", "series20"));
   const uploaded = map("series20");
   await signIn(context, baseURL!);
   const attachments = Object.values(uploaded.cases.series20.attachments) as string[];
@@ -149,96 +133,6 @@ test("20-slice series: slice index, marker and identity on the rendered pixels (
   expect(row.csp).toEqual([]);
 });
 
-/** One cold run: a new context, the entries page, then the click on "Open in viewer" to the first image. */
-async function timedOpen(
-  browser: Browser,
-  baseURL: string,
-  patientId: string,
-  attachmentId: string,
-  expected: number
-) {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, baseURL });
-  const page = await context.newPage();
-  const seen = await watch(page);
-  await page.addInitScript((expected: number) => {
-    const t: {
-      click: number | null;
-      first: number | null;
-      loaded: number | null;
-      sawLoading: boolean;
-    } = {
-      click: null,
-      first: null,
-      loaded: null,
-      sawLoading: false,
-    };
-    (window as unknown as { __t: typeof t }).__t = t;
-    document.addEventListener(
-      "click",
-      (event) => {
-        if ((event.target as Element | null)?.closest?.('a[href*="/studies/"]'))
-          t.click = performance.now();
-      },
-      true
-    );
-    const nonBlank = () => {
-      const canvas = document.querySelector<HTMLCanvasElement>('[aria-label="DICOM image"] canvas');
-      if (!canvas || !canvas.width) return false;
-      const copy = document.createElement("canvas");
-      copy.width = 32;
-      copy.height = 32;
-      const context = copy.getContext("2d", { willReadFrequently: true })!;
-      context.drawImage(canvas, 0, 0, 32, 32);
-      return context.getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 !== 3 && v > 0);
-    };
-    const tick = () => {
-      const text =
-        document.querySelector<HTMLElement>('[aria-label="Image state"]')?.innerText ?? "";
-      if (t.click !== null) {
-        if (t.first === null && /Slice\s*\d+\s*of\s*\d+/.test(text) && nonBlank())
-          t.first = performance.now();
-        if (t.first !== null && /Loading/.test(text)) t.sawLoading = true;
-        const total = Number(/Slice\s*\d+\s*of\s*(\d+)/.exec(text)?.[1] ?? 0);
-        if (t.first !== null && t.loaded === null && total === expected && !/Loading/.test(text))
-          t.loaded = performance.now();
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }, expected);
-  await signIn(context, baseURL);
-  await page.goto(`/patients/${patientId}/clinical-entries`);
-  const link = page.locator(`a[href$="/studies/${attachmentId}"]`);
-  await link.waitFor({ state: "visible", timeout: 60_000 });
-  await link.click();
-  await page.waitForFunction(
-    () => (window as unknown as { __t: { loaded: number | null } }).__t.loaded !== null,
-    null,
-    { timeout: 120_000 }
-  );
-  const t = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __t: { click: number; first: number; loaded: number; sawLoading: boolean };
-        }
-      ).__t
-  );
-  const state = await sliceState(page);
-  const result = {
-    firstImageMs: Math.round(t.first - t.click),
-    allLoadedMs: Math.round(t.loaded - t.click),
-    sawLoading: t.sawLoading,
-    state,
-    notices: await page.getByRole("alert").allInnerTexts(),
-    csp: await cspViolations(page),
-    console: seen.console,
-    pageErrors: seen.pageErrors,
-  };
-  await context.close();
-  return result;
-}
-
 const RUNS = 5;
 for (const shape of ["ct150", "multiframe"] as const) {
   test(`${shape}: five cold runs, click to first image (TC-020.12, SR-026 AC 3)`, async ({
@@ -247,7 +141,7 @@ for (const shape of ["ct150", "multiframe"] as const) {
     browserName,
   }) => {
     const uploaded = map("ct150");
-    const spec = SERIES_JSON(join(process.env.T246_DIR!, "ct150"));
+    const spec = readSeries(join(process.env.T246_DIR!, "ct150"));
     const attachmentId =
       shape === "ct150"
         ? (uploaded.cases.ct150.attachments["slice-075.dcm"] as string)
@@ -287,7 +181,7 @@ test("ct150 uploaded shuffled: order, per-slice markers and identity on all 150 
 }) => {
   const seen = await watch(page);
   const uploaded = map("ct150");
-  const spec = SERIES_JSON(join(process.env.T246_DIR!, "ct150"));
+  const spec = readSeries(join(process.env.T246_DIR!, "ct150"));
   await signIn(context, baseURL!);
   await openFromEntries(
     page,

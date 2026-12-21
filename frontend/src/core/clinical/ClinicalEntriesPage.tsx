@@ -73,7 +73,7 @@ export function ClinicalEntriesPage({
 
       {data && data.length > 0 ? (
         <>
-          <ClinicalEntryList entries={data} />
+          <ClinicalEntryList entries={data} patientId={patientId} />
           {isDoctor && (
             <Box sx={{ mt: 1 }}>
               {data.map((entry) => (

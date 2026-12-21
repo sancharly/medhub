@@ -1,7 +1,13 @@
 import { readFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 // Shared by the TASK-246 specs. T246_DIR holds `creds.json` (kept outside the repository) and the
 // `map-*.json` files written by the upload step; T246_OUT receives the results.
@@ -198,4 +204,115 @@ export function expectForbidden(result: { status: number; detail: string }) {
 
 export async function expectNoPageErrors(seen: Watch) {
   expect(seen.pageErrors).toEqual([]);
+}
+
+// The 150-slice timing of TS-020 TC-020.12, shared by `series.pw.ts` and `perf.pw.ts` (TASK-112).
+
+export interface Series {
+  count: number;
+  size: number;
+  bits: number;
+  points: { x: number; y: number }[];
+}
+export const readSeries = (dir: string) =>
+  JSON.parse(readFileSync(join(dir, "series.json"), "utf8")) as Series;
+
+/** "Slice i of n" from the image state, or null. */
+export async function sliceState(page: Page): Promise<{ i: number; n: number } | null> {
+  const text = await page
+    .getByLabel("Image state")
+    .innerText()
+    .catch(() => "");
+  const match = /Slice\s*(\d+)\s*of\s*(\d+)/.exec(text);
+  return match ? { i: Number(match[1]), n: Number(match[2]) } : null;
+}
+
+/** One cold run: a new context, the entries page, then the click on "Open in viewer" to the first image. */
+export async function timedOpen(
+  browser: Browser,
+  baseURL: string,
+  patientId: string,
+  attachmentId: string,
+  expected: number
+) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, baseURL });
+  const page = await context.newPage();
+  const seen = await watch(page);
+  await page.addInitScript((expected: number) => {
+    const t: {
+      click: number | null;
+      first: number | null;
+      loaded: number | null;
+      sawLoading: boolean;
+    } = {
+      click: null,
+      first: null,
+      loaded: null,
+      sawLoading: false,
+    };
+    (window as unknown as { __t: typeof t }).__t = t;
+    document.addEventListener(
+      "click",
+      (event) => {
+        if ((event.target as Element | null)?.closest?.('a[href*="/studies/"]'))
+          t.click = performance.now();
+      },
+      true
+    );
+    const nonBlank = () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[aria-label="DICOM image"] canvas');
+      if (!canvas || !canvas.width) return false;
+      const copy = document.createElement("canvas");
+      copy.width = 32;
+      copy.height = 32;
+      const context = copy.getContext("2d", { willReadFrequently: true })!;
+      context.drawImage(canvas, 0, 0, 32, 32);
+      return context.getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 !== 3 && v > 0);
+    };
+    const tick = () => {
+      const text =
+        document.querySelector<HTMLElement>('[aria-label="Image state"]')?.innerText ?? "";
+      if (t.click !== null) {
+        if (t.first === null && /Slice\s*\d+\s*of\s*\d+/.test(text) && nonBlank())
+          t.first = performance.now();
+        if (t.first !== null && /Loading/.test(text)) t.sawLoading = true;
+        const total = Number(/Slice\s*\d+\s*of\s*(\d+)/.exec(text)?.[1] ?? 0);
+        if (t.first !== null && t.loaded === null && total === expected && !/Loading/.test(text))
+          t.loaded = performance.now();
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, expected);
+  await signIn(context, baseURL);
+  await page.goto(`/patients/${patientId}/clinical-entries`);
+  const link = page.locator(`a[href$="/studies/${attachmentId}"]`);
+  await link.waitFor({ state: "visible", timeout: 60_000 });
+  await link.click();
+  await page.waitForFunction(
+    () => (window as unknown as { __t: { loaded: number | null } }).__t.loaded !== null,
+    null,
+    { timeout: 120_000 }
+  );
+  const t = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __t: { click: number; first: number; loaded: number; sawLoading: boolean };
+        }
+      ).__t
+  );
+  const state = await sliceState(page);
+  const result = {
+    firstImageMs: Math.round(t.first - t.click),
+    allLoadedMs: Math.round(t.loaded - t.click),
+    sawLoading: t.sawLoading,
+    state,
+    notices: await page.getByRole("alert").allInnerTexts(),
+    csp: await cspViolations(page),
+    console: seen.console,
+    pageErrors: seen.pageErrors,
+  };
+  await context.close();
+  return result;
 }

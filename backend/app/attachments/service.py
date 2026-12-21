@@ -348,3 +348,31 @@ class AttachmentService:
             ip=None,
         )
         return self._attachment_repo.list_for_clinical_entry(entry_id)
+
+    def list_patient_attachments(self, actor: object, patient_id: uuid.UUID) -> list[Attachment]:
+        """List the attachments of all of a patient's clinical entries (TASK-271, PRB-125).
+
+        The decision is the one of the per-entry list. One ``AUTHZ_ALLOWED`` row and one
+        ``ATTACHMENT_ACCESS`` row targeting the patient are written per allowed call, however many
+        entries there are (CR-012 D-22); a denied call writes only its ``AUTHZ_DENIED`` row.
+        """
+        from app.db.models.account import Account  # noqa: PLC0415
+
+        actor_acct: Account = actor  # type: ignore[assignment]
+
+        self._authz_svc.authorize(
+            actor_acct,
+            "clinical:read",
+            Resource(resource_type="attachment", owner_id=None, patient_id=patient_id),
+        )
+        entry_ids = self._clinical_repo.ids_for_patient(patient_id)
+        attachments = self._attachment_repo.list_for_clinical_entries(entry_ids)
+        self._audit_svc.record(
+            actor=actor_acct.id,
+            action=AuditAction.ATTACHMENT_ACCESS,
+            target_type="patient",
+            target_id=str(patient_id),
+            outcome=AuditOutcome.SUCCESS,
+            ip=None,
+        )
+        return attachments

@@ -20,6 +20,13 @@ class ClinicalRepository(Repository[ClinicalEntry]):
         )
         return list(result.scalars().all())
 
+    def ids_for_patient(self, patient_id: uuid.UUID) -> list[uuid.UUID]:
+        """The ids of the patient's entries (the lookup by ``ix_clinical_entry_patient_id``)."""
+        result = self._session.execute(
+            select(ClinicalEntry.id).where(ClinicalEntry.patient_id == patient_id)
+        )
+        return list(result.scalars().all())
+
     def list_for_patient_ordered(self, patient_id: uuid.UUID) -> list[ClinicalEntry]:
         result = self._session.execute(
             select(ClinicalEntry)

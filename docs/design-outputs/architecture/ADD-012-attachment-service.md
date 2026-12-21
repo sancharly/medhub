@@ -3,13 +3,13 @@ id: ADD-012
 type: architecture-doc
 title: Attachment Service (SI-ATTACH)
 status: approved
-version: "1.10"
+version: "1.11"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-26"
+updated: "2026-12-21"
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-26"
-approved_digest: e23e3c4445e762441ca4671dc99eaebec2c0b40b0acb7ed1bf8fc38327697b95
+approved_on: "2026-12-21"
+approved_digest: a2e44fe3736324375093499352d360f611f992bbf9075c4c99eca9bbd962e393
 approval_note: self-approved
 links:
   - target: SR-013
@@ -85,6 +85,19 @@ Upload/fetch attachment binaries via object storage, authorized
   an ORM instance. An aborted pass 2 therefore leaves the SUCCESS row and one FAILURE row after it
   (SR-013 AC 5). The download holds no pooled connection during the transfer.
 
+- **CR-012 (TASK-271, PRB-125).** `U-ATT-List` — lists attachment metadata (no content) for
+  one clinical entry (`GET /clinical-entries/{entry_id}/attachments`, used by the DICOM viewer) or for all
+  the entries of one patient (`GET /patients/{patient_id}/attachments`, used by the clinical entries
+  page, so the page makes one attachment request whatever the number of entries; SR-026 AC 1, AC 9).
+  Both make one `clinical:read` decision on the patient (resource `attachment`) and write one
+  `ATTACHMENT_ACCESS` SUCCESS row per call in the request transaction (SR-023 AC 2, AC 7, AC 10):
+  the entry list targets the entry id; the patient list targets the patient (`target_type` `patient`,
+  CR-012 D-22), whatever the number of entries. Entries and attachments are removed only by erasure,
+  so the items a patient-list call returned are among those created up to the row's timestamp: possibly
+  with extra items, uploads in progress during the read (their `created_at` is the start of the upload's
+  transaction), never with a missing one while the database and the API share one clock (arc42 §8.4). The patient list reads the patient's entries, then their attachments by
+  clinical entry, both by index (SR-026 AC 6), so it returns exactly the union of the per-entry lists.
+
 Class B requires decomposition down to software units, not per-unit detailed design
 (§5.4.2–5.4.4 are class C). Each unit above is independently unit-testable and is the granularity
 at which unit verification records (TS) are written.
@@ -129,3 +142,4 @@ Participates in RISK-002, RISK-007, RISK-011 (see `docs/risks/`); the control me
 - 1.8 (2026-11-13) — TASK-227 (CR-006, ADR-0023): `U-ATT-Fetch` commits its audit rows before the body and follows the generator rule (plain values, own-transaction FAILURE row). Content change, so the 1.7 approval record is cleared and the record returns to review.
 - 1.9 (2026-11-14) — TASK-225 (Document Writer): the "CR-006 (planned, ADR-0021)" marker is removed; `U-ATT-Upload` (TASK-135) and `U-ATT-Fetch` (TASK-217) are implemented as described. Wording only. Content change on an approved record, so the 1.8 approval record is cleared and the record returns to review.
 - 1.10 (2026-11-25) — CR-008 TASK-238 (Document Writer): `U-ATT-Upload` bounds the inflation of a Deflated DICOM upload before validation (TASK-240, PRB-094). Content change on an approved record, so the 1.9 approval record is cleared and the record returns to review.
+- 1.11 (2026-12-19) — CR-012 Plan stage (Software Architect role, TASK-271, PRB-125, D-21): `U-ATT-List` described, with the planned list of a patient's attachments in one request; marked "planned" until TASK-271 lands. Content change on an approved record, so the 1.10 approval record is cleared and the record returns to review. Same version (not approved since), after the plan gate (CR-012 D-22): the patient list writes one `ATTACHMENT_ACCESS` row per call targeting the patient, not one per entry. Still `in_review`. TASK-271 implemented: the "planned" marker of `U-ATT-List` is removed; the unit is built as described. Still `in_review`. TASK-271 QA M-1: the reconstruction sentence states the window of an upload in progress and the one-clock condition. Still `in_review`.

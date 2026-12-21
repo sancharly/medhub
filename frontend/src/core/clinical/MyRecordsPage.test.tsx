@@ -32,7 +32,7 @@ describe("MyRecordsPage", () => {
           },
         ]);
       }),
-      http.get(`${BASE}/clinical-entries/e1/attachments`, () => HttpResponse.json([])),
+      http.get(`${BASE}/patients/me-1/attachments`, () => HttpResponse.json([])),
       http.get(`${BASE}/me/modules`, () => HttpResponse.json({ modules: [] }))
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -39,6 +39,7 @@ _TARGETS: dict[str, str] = {
     "consent": _UUID,
     "consent_grant": _UUID,
     "group": _UUID,
+    "patient": _UUID,
     "patient_roster": _UUID,
     "anonymized_dataset": _UUID,
     "group_membership": _UUID_PAIR,

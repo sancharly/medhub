@@ -3,10 +3,10 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.12"
+version: "1.15"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
-updated: "2026-12-18"
+updated: "2026-12-19"
 branch: enabler/phase-9-system-testing
 risk_impact: affects_controls
 links:
@@ -53,6 +53,8 @@ links:
   - target: PRB-121
     relation: resolves
   - target: PRB-123
+    relation: resolves
+  - target: PRB-125
     relation: resolves
   - target: SR-024
     relation: relates_to
@@ -134,6 +136,8 @@ links:
     relation: relates_to
   - target: TASK-112
     relation: relates_to
+  - target: TASK-271
+    relation: relates_to
   - target: TASK-113
     relation: relates_to
   - target: TASK-256
@@ -180,6 +184,8 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-18 | 2026-12-15, TASK-268 review: (a) a clinic time that happens twice when the clocks go back is refused on the page with an explanation, like a time the clocks skip (no SR change: SR-010 AC 1 already asks for an unambiguous instant). (b) Appointments made on the page before the upgrade were stored as UTC clock time and now show shifted by the clinic offset; no data fix: DEPLOY.md tells the operator to review upcoming appointments made before the upgrade, and the PRB-117 safety evaluation records this. (c) A date-time without an offset is refused with the API's 400 `validation-error`, not the 422 that D-15 and TASK-268 AC 1 named. Done in a TASK-268 follow-up with the QA findings M-3, L-2 and the two surviving mutants. |
 | D-19 | 2026-12-18, TASK-255 review (round 1): PRB-123 (WebKit reports a page error when a spec navigates while a request is still loading; a test artifact, not a product defect) is resolved in CR-012, in TASK-255. The specs wait for the page's requests to finish before navigating; the WebKit message is not filtered, so no real failed request is hidden. |
 | D-20 | 2026-12-18, TASK-255 hosted runs 50345430157 and 50378429377: WebKit on Linux (not a browser SR-019 names) draws the two narrow-window reference cases (`s757-narrow-declared-sv1`, `s757-narrow-nowindow-sv1`) up to 3 grey levels off, tolerance 1; cause unknown (PRB-124). CI skips only these two cases on WebKit on Linux, with the reason in TS-020; every other engine and case is unchanged. The Safari pass (TASK-256, macOS and iOS) decides whether the viewer needs a fix; PRB-124 stays open until then. |
+| D-21 | 2026-12-19, TASK-112 findings: PRB-125 (the clinical entries page of a patient with 500 entries shows its entries in 0.4 s but its attachment links only after 6.1 s p95 under SR-026 AC 9 load, over the 3 s budget) is fixed in this CR by a new task, and TASK-112 is rerun after it. The budget is not changed. Criticality set to `minor` by the human. |
+| D-22 | 2026-12-19, TASK-271 plan gate: the human approved TASK-271 with one `ATTACHMENT_ACCESS` audit row per call of the patient attachment list (target `patient`, a new closed-set target type), not one per entry, a deliberate change to the audit trail; the per-entry list and the per-attachment download rows are unchanged. Records ADD-012 1.11 and RISK-006 1.10 (`in_review`) re-approved in MedTrace before TASK-271 is committed. No SR change (SR-023 AC 2, AC 7 and AC 9 are met by the per-call row). |
 
 ## Scope
 
@@ -216,6 +222,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | Appointment time stored as an instant and shown with its zone (TASK-268, PRB-117, D-15 option A) | A new required setting `CLINIC_TIME_ZONE`: a wrong zone shifts every time shown, the same way for everyone; start-up refuses a missing or unknown zone | Removes a wrong time communicated to the patient | RISK-009 |
 | Delete dialog focus on Cancel; account list fits narrow screens (TASK-269, PRB-116, PRB-120) | None | Restores the safe default of the erasure confirmation (SR-027 AC 5) | RISK-008 |
 | Group member added by e-mail address, with an error message (TASK-270, PRB-114) | None: an address is resolved to an account under the same authorization; the audit keeps the id only | None (not safety-relevant) | — |
+| Attachments of a patient's entries listed in one request (TASK-271, PRB-125, D-21, D-22) | No new hazard; the page's listing is audited once per call targeting the patient instead of once per entry, so the trail no longer names the entries (reconstructed from creation times while entries and attachments stay append-only outside erasure); one new read path to review (TASK-113) | Restores the SR-026 AC 1 budget for the 500-entry page; same `clinical:read` decision, access control unchanged; audit granularity changed by decision D-22 | RISK-007, RISK-001, RISK-006 (1.10) |
 | Backup and restore procedure (TASK-254) | A restore brings erased personal data back | Reduces permanent loss | RISK-007, RISK-008 |
 | Verification, CI and records | None | Verifies existing controls | RISK-003, RISK-010, RISK-012 |
 
@@ -255,6 +262,7 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | 11 | TASK-255 | Browsers in CI | M | push, hosted CI |
 | | **Checkpoint D** | CI green on the whole matrix | | hosted CI |
 | 12 | TASK-112 | Performance | S | |
+| 12a | TASK-271 | Patient's attachments in one request (PRB-125, D-21, D-22); then TASK-112 rerun | M | Plan approved (D-22); ADD-012 1.11 and RISK-006 1.10 re-approved before the commit |
 | 13 | TASK-113 | Security review | S | human signature |
 | 14 | TASK-256 | Safari pass | S | human |
 | | **Checkpoint E** | Code frozen; any later code change repeats 12 to 14 as affected | | |
@@ -288,6 +296,9 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 - 1.10 (2026-12-15) — D-18 added (TASK-268 review: repeated hour refused, upgrade note for older appointments, 400 kept). `in_progress`.
 - 1.11 (2026-12-18) — D-19 added (PRB-123 resolved in TASK-255 by waiting before navigation); `resolves` PRB-123. `in_progress`.
 - 1.12 (2026-12-18) — D-20 added (the two narrow-window reference cases skipped on WebKit on Linux in CI; PRB-124 open until the Safari pass). `in_progress`.
+- 1.13 (2026-12-19) — D-21 added (PRB-125 fixed in this CR, TASK-112 rerun after it); `resolves` PRB-125. `in_progress`.
+- 1.14 (2026-12-19) — TASK-271 planned as 12a (Software Architect role): one request for the attachments of a patient's entries, same authorization and audit rows; TASK-112 rerun after it. §7.4 row added; ADD-012 1.11 drafted (`in_review`). `in_progress`.
+- 1.15 (2026-12-19) — D-22 added (TASK-271 plan approved with one audit row per call of the patient attachment list). §7.4 row and plan row 12a updated; RISK-006 1.10 drafted (`in_review`). `in_progress`.
 - 1.7 (2026-12-14) — D-14 (human: correct PRB-112 to PRB-121 in this CR before Checkpoint D) and D-15 (pending: PRB-117 time zone) added; the ten PRBs added as resolved by this CR; TASK-263 to TASK-270 planned as 10a to 10h with Checkpoint C2; ADR-0028 proposed; §7.4 rows added; RISK-001 and RISK-009 linked. `in_progress`.
 - 1.6 (2026-12-14) — PRB-111 added as resolved by this CR (human approval to plan it); TASK-262 planned as 8b, before Checkpoint C. `in_progress`.
 - 1.5 (2026-12-13) — D-13 added (human decision on the TASK-115 review); TASK-261 planned before Checkpoint C. `in_progress`.

@@ -152,6 +152,11 @@ export class ApiClient {
     return this.request<Attachment[]>("GET", `/clinical-entries/${entryId}/attachments`);
   }
 
+  /** The attachments of all of a patient's clinical entries, in one request (PRB-125). */
+  listPatientAttachments(patientId: string): Promise<Attachment[]> {
+    return this.request<Attachment[]>("GET", `/patients/${patientId}/attachments`);
+  }
+
   getAttachmentUrl(attachmentId: string): string {
     return `${this.baseUrl}/attachments/${attachmentId}`;
   }

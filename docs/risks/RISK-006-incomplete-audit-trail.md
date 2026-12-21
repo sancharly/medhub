@@ -3,10 +3,10 @@ id: RISK-006
 type: risk
 title: Audit trail incomplete, so a wrong disclosure or entry goes undetected
 status: approved
-version: "1.9"
+version: "1.10"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-12-12"
+updated: "2026-12-21"
 hazard: Security-relevant or clinical-data events not recorded, or recorded without the information needed to reconstruct them.
 cause: A code path bypasses `AuditService`, an audit row is rolled back with the failed request that recorded it, the client IP is not captured, the scrub drops needed context, or the log store is writable → an incident cannot be reconstructed → a wrong disclosure or falsified entry is never noticed or corrected.
 harm: "Indirect: the harms of RISK-001/002/005 persist uncorrected, and the legal obligation to notify cannot be met."
@@ -16,8 +16,8 @@ severity_residual: 2
 probability_residual: 2
 acceptability: acceptable
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-12-12"
-approved_digest: 2ebd417e2a6fc2f475fcfc147070de31eced2f6795cf7d95e6f5c2845b5e1d66
+approved_on: "2026-12-21"
+approved_digest: 883190184038abd193751247e9f0498ce9c74dd705fc31102cb1e4d78e3af4eb
 approval_note: self-approved
 links:
   - target: SOUP-008
@@ -111,6 +111,8 @@ exhaustion) and PRB-032 (no log correlation). Confirmed at verification (TASK-20
 
 **Change analysis (CR-012, Risk stage, 2026-12-11).** PRB-058 and PRB-060 are corrected by TASK-250, and PRB-088 by TASK-260 (a failed current-password check on the password change is recorded as a FAILURE row, written independently): refusal rows no longer depend on the request pool, and an allowed decision keeps its row when the request fails (ADR-0016 amendment, proposed). New cause: a busy audit pool fails the request instead of losing the row, an availability effect (RISK-007). **Proposed residual: 2 × 2 → acceptable, unchanged.** Planned verification: TS-009, real PostgreSQL with the request pool exhausted.
 
+**Change analysis (CR-012 D-22, TASK-271, 2026-12-19).** The clinical entries page lists a patient's attachments with one call (PRB-125). By the human's decision at the plan gate, that call writes one `ATTACHMENT_ACCESS` SUCCESS row targeting the patient (new `target_type` `patient`) and one `AUTHZ_ALLOWED` row, instead of the page writing one pair per entry. No event goes unrecorded: every access to the list is recorded with actor, patient, timestamp and source address (SR-023 AC 2, AC 6), every decision has its row (AC 7), and opening or downloading a file is still recorded per attachment. What changes is the granularity: the row does not name the entries. The list is reconstructed from the database, because the application never updates, moves or deletes an entry or attachment except by erasure: the items listed are among the patient's attachments created up to the row's timestamp, possibly with extra items from uploads in progress during the read, never with a missing one while the database and the API share one clock (see "Risks introduced by controls"). Fewer rows per page also lower the load on the independent audit pool (ADR-0016). **Proposed residual: 2 × 2 → acceptable, unchanged.** The question an investigation of a disclosure asks, who saw which patient's attachment list and when, is answered exactly; only the item list is an upper bound, and the content of a file is still audited per opening or download. The cause does not raise the probability that a wrong disclosure goes undetected, so probability stays 2 and severity 2. Verified by TS-009 TC-009.16 (`backend/tests/attachments/test_patient_attachment_list.py`: two rows per allowed call for 0, 1 and 50 entries, one `AUTHZ_DENIED` row and no access row on a denied call, the per-entry list unchanged, a failed commit serves nothing and stores no access row, `patient` takes a UUID only; and `backend/tests/audit/test_audit_no_secrets.py` over every target type), real PostgreSQL, all passing (TASK-271 AC 3, QA approved 2026-12-19).
+
 ## Risks introduced by controls
 
 Richer audit content increases the PHI footprint of the logs — RISK-008 covers log-side PII, tracked by TASK-138.
@@ -160,6 +162,18 @@ CR-004 (2026-10-31):
   order is preserved by the timestamps. A FAILURE written by the response generator after the request
   session is closed must still reach the database (TASK-227 test 3 (c)).
 
+CR-012 D-22 (2026-12-19, TASK-271): the patient attachment list is audited per call, not per entry.
+A query by entry id no longer finds the page's listings; an investigator queries by patient
+(`target_type` `patient`) and derives the items from the creation times, which holds while
+entries and attachments stay append-only outside erasure. If a later change lets the application
+edit, move or delete an entry or attachment, that change must revisit this row (record what was
+listed, or keep the history). The derived list is an upper bound: `created_at` is the start of the
+upload's transaction (PostgreSQL `now()`), opened before the file (up to 150 MiB) is streamed to
+the store, and the row's timestamp is the API's clock after the read, so any upload in progress
+during the read can appear as an extra item, over a window as long as one upload. No listed item
+is missing as long as the database and the API share one clock (one host, ADR-0010); a deployment
+that separates them must revisit this rule.
+
 CR-006 D-30 (2026-11-14, TASK-228): the row lock makes an overlapping sweep wait for the other
 sweep's per-dataset transaction (one delete and one insert); no new hazard. `SKIP LOCKED` was rejected because
 a skipped dataset whose lock holder rolls back would not be erased or counted in that pass.
@@ -181,3 +195,4 @@ a skipped dataset whose lock holder rolls back would not be erased or counted in
 - 1.7 (2026-11-14) — CR-006 D-30, §7.4 change analysis (Software Architect role): control row added for the locked retention row (PRB-084, duplicate `ANONYMIZED_DATASET_ERASED` row, TASK-228) with planned verification; "Risks introduced by controls" extended. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
 - 1.8 (2026-11-14) — TASK-228 verification: planned verification of the locked retention row replaced by the tests that ran. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
 - 1.9 (2026-12-11) — CR-012 Risk stage, §7.4 change analysis (Software Architect role): PRB-058 and PRB-060 control (TASK-250) assessed. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review.
+- 1.10 (2026-12-19) — CR-012 D-22, §7.4 change analysis (Software Architect role): the patient attachment list of TASK-271 (PRB-125) is audited with one row per call targeting the patient; change analysis and "Risks introduced by controls" added, with the reconstruction rule and its condition. Scores unchanged (2 × 2 → acceptable). Content change, so the approval record is cleared and the record returns to review. Same version (not approved since), TASK-271 QA M-1 and M-2: the reconstruction window of an upload in progress and the one-clock condition stated, with why they leave 2 × 2 unchanged; the planned verification replaced by TS-009 TC-009.16, all passing. Still `in_review`.

@@ -74,10 +74,8 @@ function mockMeAndModules(modules: string[] = []) {
   );
 }
 
-function mockEmptyAttachments(entryId = "e2") {
-  server.use(
-    http.get(`${BASE}/clinical-entries/${entryId}/attachments`, () => HttpResponse.json([]))
-  );
+function mockEmptyAttachments() {
+  server.use(http.get(`${BASE}/patients/${PATIENT_ID}/attachments`, () => HttpResponse.json([])));
 }
 
 function renderPage(userType = "DOCTOR") {
@@ -103,8 +101,7 @@ function renderPage(userType = "DOCTOR") {
 describe("ClinicalEntriesPage", () => {
   it("SR-012 AC-4 / SR-006-007: renders list in reverse-chronological order", async () => {
     mockMeAndModules();
-    mockEmptyAttachments("e1");
-    mockEmptyAttachments("e2");
+    mockEmptyAttachments();
     server.use(
       http.get(`${BASE}/patients/${PATIENT_ID}/clinical-entries`, () =>
         HttpResponse.json([olderEntry, newerEntry])
@@ -125,8 +122,7 @@ describe("ClinicalEntriesPage", () => {
 
   it("SR-012 AC-1: create form submit POSTs to /patients/{id}/clinical-entries and list refetches", async () => {
     mockMeAndModules();
-    mockEmptyAttachments("e2");
-    mockEmptyAttachments("e3");
+    mockEmptyAttachments();
     const postSpy = vi.fn();
     const newEntry = {
       id: "e3",
@@ -251,7 +247,7 @@ describe("ClinicalEntriesPage", () => {
       http.get(`${BASE}/patients/${PATIENT_ID}/clinical-entries`, () =>
         HttpResponse.json([newerEntry])
       ),
-      http.get(`${BASE}/clinical-entries/e2/attachments`, () => HttpResponse.json(uploaded)),
+      http.get(`${BASE}/patients/${PATIENT_ID}/attachments`, () => HttpResponse.json(uploaded)),
       http.post(`${BASE}/clinical-entries/e2/attachments`, () => {
         postSpy();
         const callNum = postSpy.mock.calls.length;
@@ -305,7 +301,7 @@ describe("ClinicalEntriesPage", () => {
       http.get(`${BASE}/patients/${PATIENT_ID}/clinical-entries`, () =>
         HttpResponse.json([newerEntry])
       ),
-      http.get(`${BASE}/clinical-entries/e2/attachments`, () => HttpResponse.json(uploaded)),
+      http.get(`${BASE}/patients/${PATIENT_ID}/attachments`, () => HttpResponse.json(uploaded)),
       http.post(`${BASE}/clinical-entries/e2/attachments`, () => {
         postSpy();
         const attachment = {
@@ -349,7 +345,7 @@ describe("ClinicalEntriesPage", () => {
       http.get(`${BASE}/patients/${PATIENT_ID}/clinical-entries`, () =>
         HttpResponse.json([newerEntry])
       ),
-      http.get(`${BASE}/clinical-entries/e2/attachments`, () => HttpResponse.json(uploaded)),
+      http.get(`${BASE}/patients/${PATIENT_ID}/attachments`, () => HttpResponse.json(uploaded)),
       http.post(`${BASE}/clinical-entries/e2/attachments`, () => {
         postSpy();
         const attachment = {
@@ -393,7 +389,7 @@ describe("ClinicalEntriesPage", () => {
 
   it("SR-012 AC-4: shows the authoring doctor's name, not the raw authorId", async () => {
     mockMeAndModules();
-    mockEmptyAttachments("e2");
+    mockEmptyAttachments();
     server.use(
       http.get(`${BASE}/patients/${PATIENT_ID}/clinical-entries`, () =>
         HttpResponse.json([newerEntry])
@@ -414,7 +410,7 @@ describe("ClinicalEntriesPage", () => {
 
   it("SR-007 read-only: patient role sees no create form", async () => {
     mockMeAndModules();
-    mockEmptyAttachments("e2");
+    mockEmptyAttachments();
     server.use(
       http.get(`${BASE}/patients/${PATIENT_ID}/clinical-entries`, () =>
         HttpResponse.json([newerEntry])

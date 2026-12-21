@@ -27,8 +27,8 @@
 | **Reach — cross-browser**        | Run core workflows on Safari/Firefox/Chrome/Edge                              | No functional errors, layout intact                              | SR-019                 |
 | **Reach — responsive**           | Core workflows on phone/tablet/desktop                                        | Operable, no horizontal scroll of primary content                | SR-020                 |
 | **Usability**                    | Each user type does its core task                                             | Completable with on-screen guidance only                         | SR-027.4               |
-| **Performance — routine**        | List appointments / clinical entries                                          | < 3 s under normal load                                          | SR-026.1               |
-| **Performance — DICOM**          | Open a typical study                                                          | Initial rendered image < 10 s                                    | SR-026.3               |
+| **Performance — routine**        | List appointments / clinical entries (500 entries), under the normal load of SR-026 AC 9 | p95 < 3 s; TASK-112 rerun 2026-12-19 (after PRB-125, TASK-271): the entries page of 500 entries is complete in 0.33 s p95 with one attachment request (6.1 s and about 500 requests before); every other page and operation within 0.26 s | SR-026.1, SR-026 AC 9, TS-018 TC-018.13 |
+| **Performance — DICOM**          | Open a 150-slice CT series 10 times under the normal load of SR-026 AC 9      | Initial rendered image < 10 s, every opening (TASK-112 runs: 0.54 to 0.86 s) | SR-026.3, TS-018 TC-018.13 |
 | **Performance — concurrency**    | 20 authenticated clients issue mixed reads and writes at once against one API worker | No 5xx and no worker kill; the 3 s budgets hold; a slow database or object-store call does not delay unrelated requests (baseline `8028685`: 210 transport errors and 10 worker kills; after TASK-136: 0 and 0) | SR-026 AC 5 (D-3), TS-018 |
 | **Performance — data-access cost** | List a user's groups for 1, 10 and 100 memberships; look up by appointment time, consent appointment, patient, clinical entry or doctor | Constant number of queries; the query plan uses the index (migrations 0011, 0012) | SR-026 AC 6, TS-018 TC-018.7, TC-018.8 |
 | **Performance — initial payload** | `npm run build` on the production configuration                              | Initial JavaScript at most 165 kB gzip (160.1 kB after TASK-145; 172.55 kB before); each lazy route group is its own chunk; the build fails otherwise | SR-026 AC 7, TS-018 TC-018.10 |
@@ -36,24 +36,24 @@
 | **Resilience — acknowledged writes** | A commit fails after the handler returned                                    | The client receives a 5xx, not the success status; an immediate read after a 2xx finds the write | SR-012 AC 5, SR-023 AC 10 |
 | **Security — session deadline**  | The client idle timer runs while the server session is slid or not             | The client deadline is never later than the server's; `GET /me/modules` polling does not extend the session; at the client timeout the server session is ended | SR-030 AC 1, AC 2, AC 8 |
 
-## Load figures that bind the tests (CR-006)
+## Load figures that bind the tests (CR-006, CR-012)
 
-SR-026 AC 5 fixes the concurrency test at **20 authenticated clients on one API worker** (CR-006 D-3), with 20 threads and 40 connections deployed (section 7). The figures below remain the planning assumption for the other budgets; the 50 concurrent users of that table are not the SR-026 AC 5 test, which is the stricter, measurable one. Attachment bounds: **150 MiB** per attachment (`attachment_max_bytes`, D-2) and, for the DICOM viewer, **150 MiB stored and 1 GiB decoded** (`dicom_max_stored_bytes`, `dicom_max_decoded_bytes`). SR-026 AC 8 (inactivity tracking re-armed at most once per second) describes activity tracking that the client no longer has; whether the criterion is moot is an open decision of CR-006 (P-20).
+SR-026 AC 5 fixes the concurrency test at **20 authenticated clients on one API worker** (CR-006 D-3), with 20 threads and 40 connections deployed (section 7). SR-026 AC 9 defines the "normal load" of AC 1 to AC 3, below. Attachment bounds: **150 MiB** per attachment (`attachment_max_bytes`, D-2) and, for the DICOM viewer, **150 MiB stored and 1 GiB decoded** (`dicom_max_stored_bytes`, `dicom_max_decoded_bytes`). SR-026 AC 8 (inactivity tracking re-armed at most once per second) describes activity tracking that the client no longer has; whether the criterion is moot is an open decision of CR-006 (P-20).
 
-## "Normal load" — MVP working assumption (pending stakeholder confirmation)
+## "Normal load" (SR-026 AC 9)
 
-SR-026 defines its budgets "under normal load" but gives no figures. To make the performance scenarios above objective and testable, the following concrete values are adopted as a **labeled assumption for a single-tenant medical-center prototype**. They are engineering assumptions, **not confirmed requirements**, and are pending stakeholder confirmation; the performance tests verify against these numbers until they are revised.
+SR-026 AC 9 (1.8) fixes the load under which the budgets of AC 1 to AC 3 are measured; it replaces the working assumption this section held before CR-012. AC 1 and AC 2 are met when the 95th percentile of the measured times is within the budget, AC 3 when every measured opening is.
 
-| Parameter                    | Assumed MVP value                                                                    | Notes                                                                      |
+| Parameter                    | Value (SR-026 AC 9)                                                                  | Notes                                                                      |
 |------------------------------|--------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| Concurrent active users      | **50** (peak ~100)                                                                   | One medical center; doctors + admin + patients active together             |
-| Sustained API request rate   | **~10 req/s** (peak ~25 req/s)                                                       | Routine interactive traffic, excludes bulk uploads                         |
-| Typical DICOM study          | **CT/MRI ~150–300 slices**, ~512×512, **~50–150 MB**; X-ray a single ~10–30 MB image | "Initial rendered image < 10 s" (SR-026.3) is first-slice, not full-volume |
-| Clinical entries per patient | up to **~500** historical entries                                                    | Bounds list/pagination performance (SR-026.1)                              |
-| Routine-op response target   | **< 3 s** at the above concurrency (SR-026.1/2)                                      | Page nav, listings, save clinical entry                                    |
-| Single deployment host       | commodity VM, **e.g. 4 vCPU / 8–16 GB RAM**                                          | Matches single-host Docker Compose MVP (ADR-0010)                          |
+| Users logged in and active   | **50**                                                                               | One medical center; doctors + admin + patients active together             |
+| Sustained API request rate   | **10 requests/s**                                                                    | Routine interactive traffic, excludes bulk uploads                         |
+| Single deployment host       | **4 vCPU, 8 to 16 GB**                                                               | One host, Docker Compose (ADR-0010), one API worker                        |
+| Clinical entries per patient | **500** for the patient whose record is listed                                       | The 500-entry list and its page are measured                               |
+| Typical DICOM study          | **CT/MRI series of 150 to 300 slices, ~512 x 512**; X-ray one image of 10 to 30 MB   | "Initial rendered image" is the first slice, not the whole volume          |
+| Routine-op response target   | **< 3 s** (p95) at the above load (SR-026 AC 1, AC 2); first image **< 10 s**, every opening (AC 3) |                                                              |
 
-These are the figures performance/system tests (SR-026.4) target until a stakeholder provides authoritative numbers; revising them does not change the architecture, only the test thresholds.
+The peak figures that the earlier assumption listed (100 users, 25 requests/s) are not part of AC 9 and are not tested. The load is generated by `backend/scripts/load_test.py` (50 clients, `--think-ms 4900`, a patient with 500 entries from `seed --big-patient-entries 500`) and the pages and series openings are timed with Playwright while it runs (`frontend/tests/e2e/run-ci.sh perf`, `perf.pw.ts`); the run and its result are in TASK-112 and TS-018 TC-018.13. Revising a figure of AC 9 is a change of the SR, not of the test.
 
 ## Quality goal priority (from section 01)
 

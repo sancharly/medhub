@@ -19,7 +19,7 @@ export function AttachmentUpload({ entryId, patientId }: AttachmentUploadProps) 
     mutationFn: (files: File[]) =>
       Promise.all(files.map((file) => apiClient.uploadAttachment(entryId, file))),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["attachments", entryId] });
+      queryClient.invalidateQueries({ queryKey: ["attachments", "patient", patientId] });
       queryClient.invalidateQueries({ queryKey: ["clinicalEntries", patientId] });
     },
   });

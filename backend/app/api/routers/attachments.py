@@ -136,6 +136,20 @@ def list_attachments(
 
 
 @router.get(
+    "/patients/{patient_id}/attachments",
+    response_model=list[AttachmentResponse],
+)
+def list_patient_attachments(
+    patient_id: uuid.UUID,
+    actor: Account = Depends(get_current_user),
+    svc: AttachmentService = Depends(_get_attachment_service),
+) -> list[AttachmentResponse]:
+    """List the attachments of all of a patient's clinical entries, in one request."""
+    attachments = svc.list_patient_attachments(actor, patient_id)
+    return [AttachmentResponse.model_validate(a) for a in attachments]
+
+
+@router.get(
     "/attachments/{attachment_id}",
     responses={
         502: {

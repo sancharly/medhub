@@ -228,6 +228,29 @@ class TestListAttachments:
         assert resp.status_code == 401
 
 
+class TestListPatientAttachments:
+    def test_returns_the_service_result(self, client):
+        actor = _make_account(UserType.PATIENT)
+        patient_id = uuid.uuid4()
+        att = _make_attachment()
+        _auth_as(client, actor)
+
+        mock_att_svc = MagicMock(spec=AttachmentService)
+        mock_att_svc.list_patient_attachments.return_value = [att]
+        client.app.dependency_overrides[_get_attachment_service] = lambda: mock_att_svc
+
+        resp = client.get(f"/api/v1/patients/{patient_id}/attachments")
+
+        client.app.dependency_overrides = {}
+        assert resp.status_code == 200
+        assert [a["id"] for a in resp.json()] == [str(att.id)]
+        mock_att_svc.list_patient_attachments.assert_called_once_with(actor, patient_id)
+
+    def test_requires_auth(self, client):
+        resp = client.get(f"/api/v1/patients/{uuid.uuid4()}/attachments")
+        assert resp.status_code == 401
+
+
 _NON_LATIN1_CASES = [
     (
         "résumé 患者 #1.txt",

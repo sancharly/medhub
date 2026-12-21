@@ -19,6 +19,9 @@ Two sub-commands:
       docker compose -f infra/docker-compose.yml exec -T -e LOAD_TEST_PASSWORD \
           -e PYTHONPATH=/app backend python "$D/load_test.py" seed --clients 20
       docker compose -f infra/docker-compose.yml exec -T backend rm -rf "$D"
+  ``--big-patient-entries N`` also makes the patient ``lt-bigpatient@load.test`` with N clinical
+  entries written by ``lt-doctor-0`` and its consent (SR-026 AC 9: a listed patient has 500
+  entries; TASK-112 times the pages of AC 1 with Playwright while the load runs).
 * ``run``   Needs only httpx and the base URL; runs from anywhere that reaches the API. Prints a
   table and, with ``--json``, writes the result for the verification record.
 
@@ -51,6 +54,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 DOMAIN = "load.test"
+BIG_PATIENT = f"lt-bigpatient@{DOMAIN}"
 POOL_TIMEOUT_MARKER = "QueuePool limit"
 # Weights of the routine mix (SR-026): mostly reads, some writes, a few attachments.
 MIX: tuple[tuple[str, int], ...] = (
@@ -80,34 +84,77 @@ def _password() -> str:
 # ---------------------------------------------------------------------------
 
 
-def seed(clients: int) -> None:
-    from sqlalchemy import select  # noqa: PLC0415
+def seed(clients: int, big_patient_entries: int = 0) -> None:
+    from sqlalchemy import func, select  # noqa: PLC0415
 
     from app.auth.password import PasswordService  # noqa: PLC0415
     from app.db.models.account import Account, AccountStatus, UserType  # noqa: PLC0415
+    from app.db.models.clinical import ClinicalEntry  # noqa: PLC0415
+    from app.db.models.consent import ConsentGrant, ConsentSourceType  # noqa: PLC0415
     from app.db.repositories.session import get_engine, get_session_factory  # noqa: PLC0415
 
     password_hash = PasswordService().hash(_password())
+
+    def account(db: Any, email: str, user_type: UserType, first: str, surname: str) -> Any:
+        found = db.execute(select(Account).where(Account.email == email)).scalar_one_or_none()
+        if found:
+            return found
+        found = Account(
+            email=email,
+            password_hash=password_hash,
+            user_type=user_type,
+            status=AccountStatus.ACTIVE,
+            first_name=first,
+            surname=surname,
+            password_changed_at=datetime.now(UTC),
+        )
+        db.add(found)
+        return found
+
     with get_session_factory(get_engine())() as db:
         for n in range(clients):
-            for role, user_type in (("doctor", UserType.DOCTOR), ("patient", UserType.PATIENT)):
-                email = _email(role, n)
-                exists = db.execute(select(Account.id).where(Account.email == email)).first()
-                if exists:
-                    continue
+            account(db, _email("doctor", n), UserType.DOCTOR, "LoadDoctor", str(n))
+            account(db, _email("patient", n), UserType.PATIENT, "LoadPatient", str(n))
+        db.flush()
+        if big_patient_entries:
+            doctor = account(db, _email("doctor", 0), UserType.DOCTOR, "LoadDoctor", "0")
+            patient = account(db, BIG_PATIENT, UserType.PATIENT, "LoadBig", "Patient")
+            db.flush()
+            has_consent = db.execute(
+                select(ConsentGrant.id).where(
+                    ConsentGrant.patient_id == patient.id,
+                    ConsentGrant.doctor_id == doctor.id,
+                    ConsentGrant.active,
+                )
+            ).first()
+            if not has_consent:
                 db.add(
-                    Account(
-                        email=email,
-                        password_hash=password_hash,
-                        user_type=user_type,
-                        status=AccountStatus.ACTIVE,
-                        first_name=f"Load{role.title()}",
-                        surname=str(n),
-                        password_changed_at=datetime.now(UTC),
+                    ConsentGrant(
+                        patient_id=patient.id,
+                        doctor_id=doctor.id,
+                        source_type=ConsentSourceType.MANUAL,
+                        active=True,
+                    )
+                )
+            existing = db.execute(
+                select(func.count())
+                .select_from(ClinicalEntry)
+                .where(ClinicalEntry.patient_id == patient.id)
+            ).scalar_one()
+            now = datetime.now(UTC)
+            for i in range(existing + 1, big_patient_entries + 1):
+                db.add(
+                    ClinicalEntry(
+                        patient_id=patient.id,
+                        author_doctor_id=doctor.id,
+                        occurred_at=now - timedelta(minutes=big_patient_entries - i),
+                        description=f"Load entry {i}",
                     )
                 )
         db.commit()
     print(f"seeded {clients} doctors and {clients} patients")
+    if big_patient_entries:
+        print(f"seeded {BIG_PATIENT} with {big_patient_entries} clinical entries")
 
 
 # ---------------------------------------------------------------------------
@@ -345,6 +392,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             )
         # Setup traffic is not part of the measurement.
         stats.reset()
+        if ready:
+            print("measuring", flush=True)  # a caller that times pages waits for this line
         start = time.perf_counter()
         deadline_holder["end"] = start + args.duration
         await asyncio.gather(probe(), *(client_loop(ctx) for ctx in ready))
@@ -364,6 +413,12 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     seed_p = sub.add_parser("seed", help="create the test accounts (inside the backend container)")
     seed_p.add_argument("--clients", type=int, default=20)
+    seed_p.add_argument(
+        "--big-patient-entries",
+        type=int,
+        default=0,
+        help="also make a patient with this many clinical entries, for lt-doctor-0 (default none)",
+    )
     run_p = sub.add_parser("run", help="run the load test")
     run_p.add_argument(
         "--base-url", required=True, help="API root, e.g. http://backend:8000/api/v1"
@@ -381,7 +436,7 @@ def main() -> None:
     run_p.add_argument("--json", help="write the result to this file")
     args = parser.parse_args()
     if args.command == "seed":
-        seed(args.clients)
+        seed(args.clients, args.big_patient_entries)
         return
     result = asyncio.run(run(args))
     print_table(result)

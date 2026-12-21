@@ -9,6 +9,11 @@
 #                                            150-slice cases of `series` (the images are made by generate.py)
 #   frontend/tests/e2e/run-ci.sh verify      a `--mode verify` build: `reference` and the 20-slice case of `series`
 #   frontend/tests/e2e/run-ci.sh purge       a `--mode verify` build and a 20 s clinical inactivity timeout: `purge`
+#   frontend/tests/e2e/run-ci.sh perf        the production build under the normal load of SR-026 AC 9 (TASK-112): the
+#                                            load test (50 clients, about 10 requests/s, PERF_DURATION s, default 1200)
+#                                            runs beside `perf.pw.ts`, which times the pages of AC 1 and opens the
+#                                            150-slice series PERF_SERIES_RUNS times (AC 3). Not run by CI: it wants a
+#                                            stack limited to 4 CPU and 8 GB and a machine with nothing else running
 #   frontend/tests/e2e/run-ci.sh down        stops the stack and deletes its volumes
 #
 # The groups are the ones TS-012 TC-012.7 and TS-020 describe. The 150-slice cases of `series` (`ct150`,
@@ -25,6 +30,7 @@
 #   E2E_BUILD          1 builds the images, 0 starts images already built  default 1
 #   E2E_COMPOSE_FILES  the Compose files of the stack                      default infra/docker-compose.yml, infra/compose.ci-e2e.yml
 #   E2E_PYTHON         Python with httpx for the viewer data               default backend/.venv/bin/python
+#   PERF_DURATION, PERF_PROJECT (default chromium), PERF_PAGE_RUNS, PERF_SERIES_RUNS, PERF_PAUSE_MS: group `perf`
 # Results (the HTML report of each Playwright run, its traces, the stack logs, the browser versions) are written to
 # $E2E_WORK/out, which the job uploads. The credential files are kept in $E2E_WORK/creds, which it does not; the
 # traces and the stack logs it does upload can hold the run's throwaway password and object-store access key.
@@ -197,9 +203,40 @@ finish_group() {
   exit "$status"
 }
 
+# The normal load of SR-026 AC 9 and the timing of its pages and series (TASK-112). The load test seeds 50 doctors and
+# patients and a patient with 500 entries inside the backend container (the image does not hold the script, PRB-054),
+# then runs from here through the proxy; Playwright starts once the load test says it is measuring and ends before it
+# does. The password of the load-test accounts is generated for the run.
+perf_run() {
+  make_ct150
+  viewer_data reference ct150
+  LOAD_TEST_PASSWORD=$(openssl rand -hex 16)
+  export LOAD_TEST_PASSWORD
+  echo "::add-mask::$LOAD_TEST_PASSWORD"
+  local dir
+  dir=$(dc exec -T backend mktemp -d /tmp/loadtest.XXXXXX)
+  dc cp "$ROOT/backend/scripts/load_test.py" "backend:$dir/"
+  dc exec -T -e LOAD_TEST_PASSWORD -e PYTHONPATH=/app backend python "$dir/load_test.py" seed --clients 50 \
+    --big-patient-entries 500 || return 1
+  dc exec -T backend rm -rf "$dir"
+  mkdir -p "$OUT/perf"
+  "$PYTHON" "$ROOT/backend/scripts/load_test.py" run --base-url "$T246_BASE_URL/api/v1" --insecure --clients 50 \
+    --think-ms 4900 --duration "${PERF_DURATION:-1200}" --json "$OUT/perf/load.json" > "$OUT/perf/load.txt" 2>&1 &
+  local load=$!
+  until grep -q '^measuring' "$OUT/perf/load.txt"; do
+    kill -0 "$load" 2> /dev/null || { cat "$OUT/perf/load.txt" >&2; return 1; }
+    sleep 2
+  done
+  echo "perf: load test measuring since $(date -u +%T) UTC"
+  playwright perf perf.pw.ts --project "${PERF_PROJECT:-chromium}" || status=1
+  echo "perf: Playwright finished at $(date -u +%T) UTC"
+  wait "$load" || status=1
+  cat "$OUT/perf/load.txt"
+}
+
 GROUP=${1:-}
 status=0
-case "$GROUP" in production | verify | purge) trap write_logs EXIT ;; esac
+case "$GROUP" in production | verify | purge | perf) trap write_logs EXIT ;; esac
 case "$GROUP" in
   versions)
     mkdir -p "$OUT"
@@ -235,6 +272,11 @@ case "$GROUP" in
     start_stack 20
     viewer_data reference || status=1
     T246_IDLE_SECONDS=20 playwright viewer-purge purge.pw.ts "${browsers[@]}" || status=1
+    finish_group
+    ;;
+  perf)
+    start_stack 900
+    perf_run || status=1
     finish_group
     ;;
   down)

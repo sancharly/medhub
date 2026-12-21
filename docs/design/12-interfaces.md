@@ -118,7 +118,7 @@ Provider `SI-MOD-DICOM-BE`, mounted under `/api/v1/modules/dicom-viewer` when th
 | same | `401`, `403`, `404` | As for every module route, not changed by CR-008: `401` no valid session; `403` the module is not enabled for the user, or the user may not open the attachment; `404` the attachment or its stored object does not exist |
 | same | `502` | Stored object failed its checksum verification |
 
-### API contract changes of CR-012 (TASK-270, PRB-114)
+### API contract changes of CR-012 (TASK-270, PRB-114; TASK-271, PRB-125)
 
 Checked against `backend/openapi/openapi.json` (regenerated; `frontend/src/api/generated/openapi.ts` follows from it).
 
@@ -127,6 +127,7 @@ Checked against `backend/openapi/openapi.json` (regenerated; `frontend/src/api/g
 | `POST /api/v1/groups/{group_id}/members` | Request changed | `AddMemberRequest` takes exactly one of `accountId` (UUID) or `email` (string); both are optional in the schema. The address is trimmed and lower-cased as at sign-in. The audit row `GROUP_MEMBER_ADD` names `group_id:account_id`, never the address |
 | same | New response | `422` `unprocessable-entity`: both fields or neither; checked after the authorisation, so a caller without `groups:manage_members` gets `403` first. The first `422` problem of the API (request-validation failures stay `400`) |
 | same | New response, type changed | `404` `account-not-found`: no account has the address ("No account has this e-mail address.") or the id ("Account <id> not found."). An unknown id answered `404` `not-found` before; `account-not-found` is a subtype with the same status, so `404` handling is unchanged. An unknown group stays `404` `not-found` |
+| `GET /api/v1/patients/{patient_id}/attachments` | New endpoint | `200` a list of `AttachmentResponse` (the existing schema, with `clinicalEntryId`) for all of the patient's entries, ordered by entry, then `createdAt`, then `id`; metadata only. Same decision as `GET /clinical-entries/{entry_id}/attachments` on that patient (`clinical:read`): `403` `AUTHZ_DENIED` for another patient, a doctor without an active consent, an administrator and a system administrator; `401` unauthenticated. One `AUTHZ_ALLOWED` and one `ATTACHMENT_ACCESS` row per allowed call (section 8.4). The per-entry endpoint is unchanged |
 
 ### API contract changes of CR-007
 
