@@ -10,7 +10,7 @@ Retrospective review of the authentication, session, authorization, identity, au
 | Reviewer | software-developer agent, for the human's signature |
 | Status | Draft for signature. Not signed. |
 | Records | TASK-113, PRB-103 (the deviation: the review was not done before the merge, CR-012 D-6), PRB-126 to PRB-135 (findings) |
-| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a) |
+| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a). 2026-12-21, TASK-273: PRB-130 resolved (section 4b); SR-026 AC 6 and SR-033 rows re-checked |
 
 ## 1. Scope and method
 
@@ -283,6 +283,25 @@ Residual points: one password serves all three clients (no ACL user per service)
 both were left out of TASK-272 on purpose (the network is internal and joined by three services of the same
 image). The existing `infra/.env` of a deployment must gain `REDIS_PASSWORD` before the next start (Compose stops
 and names it otherwise; `infra/DEPLOY.md`).
+
+### 4b. Update after TASK-273: PRB-130 resolved
+
+PRB-130 (`GET /activation/{token}` read every account) is resolved by TASK-273 (CR-012 D-23), made on top of
+`ec89eb3`, in the commit of TASK-273. A commit cannot name its own hash, so this document names the task; the
+human's sign-off of TASK-113 (section 8) records the hash of the commit signed, which contains TASK-273. PRB-130
+stays `open` in its record until QA approves TASK-273 and `resolved` then; the human closes it in MedTrace.
+The handler no longer iterates `repo.list()`: it calls `ActivationService.find_account_for_token`
+(`identity/activation.py`), which uses `AccountRepository.get_by_activation_token_hash` (one `SELECT ... WHERE
+activation_token_hash = :h`, served by the partial index `ix_account_activation_token_hash` of migration 0016) and
+the same `_validate_token` rule as the POST. The two rows below were re-checked against that commit's tree.
+
+| Criterion | Code | Test | Verdict |
+|---|---|---|---|
+| SR-026 AC 6 (a token validation reads at most one account row) | `api/routers/activation.py` (`validate_token`), `identity/activation.py` (`find_account_for_token`), `db/repositories/account_repo.py` (`get_by_activation_token_hash`), `db/alembic/versions/0016_account_activation_token_hash_index.py` | `identity/test_activation_one_row.py::test_get_activation_reads_one_account_row` (1 and 1 001 accounts: same statements, one row; it failed on the previous route with `assert 1001 == 1`) and `::test_negative_control_a_scan_fails_the_get_check`; `db/test_migration_0016_index.py` (`EXPLAIN` uses the index with no `Seq Scan` on 10 000 accounts; a `Seq Scan` at revision 0015) | met for the GET and the POST |
+| SR-033 AC 1, AC 2, AC 5, AC 7 (an expired, used or wrong link is refused; the POST activates and invalidates the link) | `identity/activation.py` (`_validate_token`, unchanged; used by both routes) | `api/test_activation_router.py` (valid, unknown, expired, used, other-hash: the same `valid: false` body), `identity/test_activation.py` | met, answers unchanged |
+
+The route is still public and not rate-limited (D-23): a call costs one index probe, as an unauthenticated
+`GET /healthz` does. A per-client limit on the activation routes stays possible under SR-042.
 
 ## 5. Dependency audit
 

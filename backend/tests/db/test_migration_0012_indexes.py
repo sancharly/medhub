@@ -221,9 +221,10 @@ def test_orm_drift_at_head_and_at_0011(engine, cfg):
     assert _diff() == []
     command.downgrade(cfg, "0011")
     # 0013 is also missing at 0011: remove exactly its two items, assert the rest (0015's unique
-    # index is the third)
+    # index and 0016's activation token hash index are the third and the first)
     diff = [d for d in _diff() if not _is_0013_item(d)]
     assert sorted((d[0], d[1].name) for d in diff) == [
+        ("add_index", "ix_account_activation_token_hash"),
         ("add_index", "ix_attachment_clinical_entry_id"),
         ("add_index", "ix_consent_grant_doctor_id_active"),
         ("add_index", "uq_consent_grant_active_manual"),

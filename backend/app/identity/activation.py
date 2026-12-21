@@ -113,6 +113,15 @@ class ActivationService:
 
         return account
 
+    def find_account_for_token(self, token: str) -> Account | None:
+        """The account whose activation link this token is, or None for a wrong, expired or used
+        one. One indexed lookup by the token hash, so it reads at most one row (SR-026 AC 6).
+        """
+        account = self._repo.get_by_activation_token_hash(_sha256(token))
+        if account is None or not self._validate_token(account, token):
+            return None
+        return account
+
     def resend_activation(self, actor: Account, account_id: uuid.UUID) -> str:
         """Re-issue an activation token. ADMIN or SYSADMIN only.
 

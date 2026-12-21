@@ -47,6 +47,13 @@ class AccountRepository(Repository[Account]):
         result = self._session.execute(select(Account).where(Account.email == email))
         return result.scalar_one_or_none()
 
+    def get_by_activation_token_hash(self, token_hash: str) -> Account | None:
+        """The account that holds this activation token hash: one indexed lookup (PRB-130)."""
+        result = self._session.execute(
+            select(Account).where(Account.activation_token_hash == token_hash)
+        )
+        return result.scalar_one_or_none()
+
     def count(self) -> int:
         return self._session.execute(select(func.count()).select_from(Account)).scalar_one()
 

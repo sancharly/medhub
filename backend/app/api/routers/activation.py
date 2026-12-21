@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, status
 
 from app.api.errors import ValidationProblem
@@ -34,21 +31,13 @@ def _get_activation_service(db: DbSession) -> ActivationService:
 @router.get("/{token}", response_model=ActivationTokenStatus)
 def validate_token(
     token: str,
-    db: DbSession,
+    svc: ActivationService = Depends(_get_activation_service),
 ) -> ActivationTokenStatus:
     """Validate an activation token without consuming it."""
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
-    repo = AccountRepository(db)
-    # Find account by token hash
-    for account in repo.list():
-        if account.activation_token_hash == token_hash:
-            if (
-                account.activation_token_expires_at is not None
-                and datetime.now(UTC) <= account.activation_token_expires_at
-            ):
-                return ActivationTokenStatus(valid=True, account_id=account.id)
-            return ActivationTokenStatus(valid=False)
-    return ActivationTokenStatus(valid=False)
+    account = svc.find_account_for_token(token)
+    if account is None:
+        return ActivationTokenStatus(valid=False)
+    return ActivationTokenStatus(valid=True, account_id=account.id)
 
 
 @router.post("/{token}", status_code=status.HTTP_204_NO_CONTENT)

@@ -31,6 +31,12 @@ class Account(UUIDMixin, TimestampMixin, Base):
     __table_args__ = (
         sa.UniqueConstraint("email", name="uq_account_email"),
         sa.Index("ix_account_email", "email"),
+        # PRB-130: the activation link is looked up by the hash of its token (migration 0016)
+        sa.Index(
+            "ix_account_activation_token_hash",
+            "activation_token_hash",
+            postgresql_where=sa.text("activation_token_hash IS NOT NULL"),
+        ),
     )
 
     email: Mapped[str] = mapped_column(nullable=False)

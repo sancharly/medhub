@@ -41,8 +41,8 @@ class TestValidateToken:
         account.activation_token_hash = token_hash
 
         with patch(
-            "app.db.repositories.account_repo.AccountRepository.list",
-            return_value=[account],
+            "app.db.repositories.account_repo.AccountRepository.get_by_activation_token_hash",
+            return_value=account,
         ):
             resp = client.get("/api/v1/activation/valid-token")
 
@@ -52,7 +52,10 @@ class TestValidateToken:
         assert data["accountId"] == str(account.id)
 
     def test_unknown_token_returns_valid_false(self, client):
-        with patch("app.db.repositories.account_repo.AccountRepository.list", return_value=[]):
+        with patch(
+            "app.db.repositories.account_repo.AccountRepository.get_by_activation_token_hash",
+            return_value=None,
+        ):
             resp = client.get("/api/v1/activation/unknown-token")
 
         assert resp.status_code == 200
@@ -65,10 +68,34 @@ class TestValidateToken:
         account.activation_token_expires_at = datetime.now(UTC) - timedelta(hours=1)
 
         with patch(
-            "app.db.repositories.account_repo.AccountRepository.list",
-            return_value=[account],
+            "app.db.repositories.account_repo.AccountRepository.get_by_activation_token_hash",
+            return_value=account,
         ):
             resp = client.get("/api/v1/activation/expired-token")
+
+        assert resp.status_code == 200
+        assert resp.json()["valid"] is False
+
+    def test_used_token_returns_valid_false(self, client):
+        # a used token has no hash on any account, so the lookup finds nothing
+        with patch(
+            "app.db.repositories.account_repo.AccountRepository.get_by_activation_token_hash",
+            return_value=None,
+        ) as lookup:
+            resp = client.get("/api/v1/activation/used-token")
+
+        lookup.assert_called_once()
+        assert resp.status_code == 200
+        assert resp.json() == {"valid": False, "accountId": None}
+
+    def test_account_with_another_hash_returns_valid_false(self, client):
+        account = _make_account()  # hash "abc123" is not the hash of this token
+
+        with patch(
+            "app.db.repositories.account_repo.AccountRepository.get_by_activation_token_hash",
+            return_value=account,
+        ):
+            resp = client.get("/api/v1/activation/other-token")
 
         assert resp.status_code == 200
         assert resp.json()["valid"] is False

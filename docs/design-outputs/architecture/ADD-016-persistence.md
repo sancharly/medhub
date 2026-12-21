@@ -2,15 +2,11 @@
 id: ADD-016
 type: architecture-doc
 title: Persistence (SI-PERSIST)
-status: approved
-version: "1.5"
+status: in_review
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-16"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-16"
-approved_digest: 127300f720968c6d8fa9b27da654bc72fef1a4a4f9a9d488c46ea0fea0799636
-approval_note: self-approved
+updated: "2026-12-21"
 links:
   - target: SR-026
     relation: implements
@@ -97,6 +93,11 @@ SQLAlchemy models, repositories, Alembic migrations, encryption-at-rest config
   (TASK-136, ADR-0022): `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT` settings, sized with the
   API thread pool; code defaults 5, 10, 30 s, deployed 20, 20, 10 s (SR-026 AC 5; approved by the
   human, D-14, D-24, D-25).
+- **CR-012 (TASK-273, D-23, PRB-130).** `U-PER-Migrations`: migration 0016 adds the partial index
+  `ix_account_activation_token_hash` on `account (activation_token_hash) WHERE activation_token_hash
+  IS NOT NULL` (plain `CREATE INDEX`, not unique); `U-PER-Repos`: `AccountRepository.
+  get_by_activation_token_hash` finds the account that holds an activation token with one indexed
+  lookup, so `GET /activation/{token}` reads at most one account row (SR-026 AC 6).
 
 Class B requires decomposition down to software units, not per-unit detailed design
 (§5.4.2–5.4.4 are class C). Each unit above is independently unit-testable and is the granularity
@@ -133,3 +134,4 @@ Participates in RISK-002, RISK-007, RISK-011 (see `docs/risks/`); the control me
 - 1.3 (2026-11-13) — CR-006 Plan stage (Software Architect role): migration 0011 indexes, the joined group lookup and the pool settings (ADR-0022) marked "CR-006 (planned)"; `implements` SR-026 added. Content change, so the 1.2 approval record is cleared and the record returns to review.
 - 1.4 (2026-11-13) — TASK-227 (CR-006, ADR-0023): `U-PER-Repos` states that the request transaction ends before the response (`DbSession`, scope `function`). Content change, so the 1.3 approval record is cleared and the record returns to review.
 - 1.5 (2026-11-14) — TASK-225 (Document Writer; TASK-219 QA finding 5): the "CR-006 (planned)" marker is removed. Migration 0011 (four indexes, TASK-219) is confirmed as implemented and migration 0012 (`ix_attachment_clinical_entry_id`, `ix_consent_grant_doctor_id_active`, TASK-220, D-29) is added; both use plain `CREATE INDEX` and block writes to the table while building. `groups_for_account` and the pool settings are confirmed as implemented, with the deployed values. Content change on an approved record, so the 1.4 approval record is cleared and the record returns to review.
+- 1.6 (2026-12-21) — TASK-273 (CR-012 D-23, SR-026 AC 6, PRB-130): migration 0016 (`ix_account_activation_token_hash`) and `AccountRepository.get_by_activation_token_hash` listed. Content change on an approved record: approval fields cleared, `in_review`.
