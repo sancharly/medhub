@@ -3,7 +3,7 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.17"
+version: "1.18"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
 updated: "2026-12-21"
@@ -214,6 +214,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | D-22 | 2026-12-19, TASK-271 plan gate: the human approved TASK-271 with one `ATTACHMENT_ACCESS` audit row per call of the patient attachment list (target `patient`, a new closed-set target type), not one per entry, a deliberate change to the audit trail; the per-entry list and the per-attachment download rows are unchanged. Records ADD-012 1.11 and RISK-006 1.10 (`in_review`) re-approved in MedTrace before TASK-271 is committed. No SR change (SR-023 AC 2, AC 7 and AC 9 are met by the per-call row). |
 | D-23 | 2026-12-21, TASK-113 security review (`docs/security/security-review-mvp.md`, PRB-126 to PRB-135): (a) criticality: PRB-126 `critical`; PRB-130, PRB-131, PRB-134 `major`; PRB-127, PRB-128, PRB-129, PRB-132, PRB-133, PRB-135 `minor`. (b) Fixed in this CR before the release: PRB-126 (Redis password, Redis off the proxy and frontend network; TASK-272), PRB-130 (activation-link check reads at most one account row, SR-026 AC 6, TC-018.6 extended to the GET route; TASK-273), PRB-134 (per-client sign-in limit; TASK-274), PRB-132 (react-router-dom and the other production npm packages with advisory fixes, under SOUP management; TASK-275). (c) PRB-131: disk or volume encryption is a required deployment prerequisite, documented in DEPLOY.md with the design text corrected; fixed in this CR as a documentation change (TASK-276). (d) PRB-127, PRB-128, PRB-129, PRB-133, PRB-135 are not fixed now; REL-001 lists them as known residual anomalies. (e) TASK-113's signature waits for TASK-272 to TASK-276 and the review's update for the changed code. Records drafted for re-approval in MedTrace: SR-022 1.6, SR-041 1.1, SR-042 1.1 (the limit of 20 failures per 900 s is the architect's proposal), ADD-006 1.6, ADD-026 1.12, RISK-001 1.11, RISK-005 1.14, RISK-007 1.25. |
 | D-24 | 2026-12-21, plan gate for TASK-272 to TASK-276: the human approved all five. TASK-274's limit is 20 failed sign-ins per client address per 900 s, with only the first refusal per address and window audited (a deliberate narrowing of SR-023 AC 1 for refused attempts). TASK-275 is traced to SR-019, not SR-031. |
+| D-25 | 2026-12-21, TASK-275 review: the remaining high production advisory (adm-zip 0.5.17, through dcmjs under @cornerstonejs/metadata and utils) has a fix within major 5: Cornerstone 5.27 and later no longer depend on dcmjs (5.29.8 uses @dcmjs-org/core and @dcmjs-org/legacy). The human chose to take Cornerstone 5.29.x before the release in its own task, with the viewer verification (TS-020) rerun. TASK-275 is finished as planned (react-router and lock refresh); its AC 1 is reworded accordingly. |
 
 ## Scope
 
@@ -351,3 +352,4 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 - 1.1 (2026-12-11) — Plan approved by the human: D-7 to D-11 added, TASK-260 planned, `in_progress`.
 - 1.0 (2026-12-11) — Created (Software Architect role, GitHub sancharly/medhub#30).
 - 1.17 (2026-12-21) — D-24 added (plan gate for TASK-272 to TASK-276; rate limit 20 per 900 s; TASK-275 traced to SR-019). `in_progress`.
+- 1.18 (2026-12-21) — D-25 added (Cornerstone 5.29.x upgrade in its own task to remove adm-zip). `in_progress`.

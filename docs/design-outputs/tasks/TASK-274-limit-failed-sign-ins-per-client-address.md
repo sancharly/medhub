@@ -3,7 +3,7 @@ id: "TASK-274"
 type: task
 title: "Limit failed sign-in attempts per originating client address"
 status: approved
-version: "1.5"
+version: "1.6"
 author: "Carlos Santiago Liceras"
 created: "2026-12-21"
 updated: "2026-12-21"
@@ -73,7 +73,7 @@ One client cannot try passwords against many accounts without bound, and cannot 
 - [x] AC 2 — Audit (real PostgreSQL): the first refusal of a window writes exactly one `LOGIN_RATE_LIMITED` FAILURE row with the address and no actor or username; 50 further refusals write none; evaluated failures keep their `LOGIN_FAILURE` and lockout rows; the retrieval route's limit and tests are unchanged.
 - [x] AC 3 — Web: on a 429 the login page shows the message and keeps the e-mail; `LoginPage.test.tsx` covers it; the login workflow spec passes on three engines.
 - [x] AC 4 — Started stack (`smoke-test.sh`, through the reverse proxy): 21 failed sign-ins from the test client end in 429; a sign-in sent through the proxy from a second client address (a throwaway container on the `medhub` network, whose address the proxy forwards) is still evaluated.
-- [ ] AC 5 — The CI test sets on Node 20, the hosted end-to-end run and the five workflow specs on three engines pass (no spec reaches 20 failures on one stack); `traceability-check` on TASK-274, PRB-134, SR-042, ADD-006, TS-016, RISK-005, CR-012: 0 errors.
+- [x] AC 5 — The CI test sets on Node 20, the hosted end-to-end run and the five workflow specs on three engines pass (no spec reaches 20 failures on one stack); `traceability-check` on TASK-274, PRB-134, SR-042, ADD-006, TS-016, RISK-005, CR-012: 0 errors.
 - [x] AC 6 — The security review `docs/security/security-review-mvp.md` is updated for this change before the human signs TASK-113: PRB-134 marked resolved with the commit, the SR-029, SR-042 and SR-002 rows re-checked.
 
 ## Verification
@@ -174,3 +174,4 @@ Findings (LOW, not blocking; for a later task or the human):
   Verification: backend suite 2119 passed, 13 skipped, 96.49 %; ruff, black, mypy, `ruff format --check` clean; infra tests 226 passed; `check_image_pins` exit 0; smoke section 16 with the flag on project `rds274`: 3 of 3 passed (95 passed, 1 failed as before, a scratch-Compose artifact), skipped without the flag; e2e workflow specs on chromium, firefox, webkit, project `rds274e`: 144 passed, 3 skipped as before, `prb113` 1 passed, no refusal row (12 `LOGIN_FAILURE`). Frontend not touched in round 2.
 - 1.4 (2026-12-21) — QA round 2: APPROVED (4 LOW, see QA review — round 2). AC 1 to AC 4 and AC 6 ticked; AC 5 waits for the hosted run after the push. `in_review → approved`. TS-016 and TS-001 approved; PRB-134 resolved.
 - 1.5 (2026-12-21) — Design bullet "Order in login" reworded to the round-2 order (QA round 2 LOW 2). Wording only; `approved` stands.
+- 1.6 (2026-12-21) — QA: AC 5 ticked on the evidence of hosted CI run 50816329471 (https://github.com/sancharly/medhub/actions/runs/50816329471, push on 7d5e7ad, which contains ec89eb3 TASK-272, a3cdd1b TASK-273, 1c0cad1 TASK-274 and the CI follow-up 7d5e7ad): all 9 jobs succeeded, Backend Tests and Frontend Tests among them. End-to-end Tests ran `run-ci.sh` `production` (workflow specs 192 passed, 4 skipped on chrome, msedge, firefox and webkit, so on the Blink, Gecko and WebKit engines; `prb113` 1 passed; controls/csp 8 passed; ct150 12 passed), `verify` (122 passed, 2 skipped: the WebKit-Linux narrow references excluded under PRB-124) and `purge` (4 passed); no stack reached the sign-in limit (no 429 failed a spec). Traceability: 0 errors (QA round 2). Status stays `approved`.

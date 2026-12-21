@@ -3,7 +3,7 @@ id: "TASK-273"
 type: task
 title: "Look up the activation link by its token hash, reading at most one account row"
 status: approved
-version: "1.3"
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-21"
 updated: "2026-12-21"
@@ -120,3 +120,4 @@ Records updated by QA: this task `approved`; TS-018 `approved` (1.14); PRB-130 `
 - 1.1 (2026-12-21) — Implemented (Software Developer role): migration 0016, `get_by_activation_token_hash`, `ActivationService.find_account_for_token` shared by the GET and the POST; TC-018.6 extended; security review section 4b; PRB-130 Resolution written. `in_review`.
 - 1.2 (2026-12-21) — AC 3 and AC 4 run (Software Developer role): `run-ci.sh production` on a started stack with migration 0016 applied (Compose project `medhub-t273`, Node 20.19.0), chromium, firefox and webkit: the five workflow specs 144 passed, 3 skipped, 0 failed; `prb113` 1 passed; viewer specs 6 and 9 passed; exit code 0. Frontend lint 0, typecheck 0, vitest 956 passed, 24 skipped. `check_image_pins.py` exit 0. Stack removed with `down -v`. `in_review`.
 - 1.3 (2026-12-21) — QA round 1: APPROVED (2 LOW). All ACs ticked. `in_review → approved`.
+- 1.4 (2026-12-21) — QA: the commit (a3cdd1b) also passed the hosted CI: hosted CI run 50816329471 (https://github.com/sancharly/medhub/actions/runs/50816329471, push on 7d5e7ad, which contains ec89eb3 TASK-272, a3cdd1b TASK-273, 1c0cad1 TASK-274 and the CI follow-up 7d5e7ad): all 9 jobs succeeded, Backend Tests and End-to-end Tests among them. Status stays `approved`.
