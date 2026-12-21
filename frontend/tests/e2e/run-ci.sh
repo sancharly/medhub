@@ -72,14 +72,15 @@ dc() { docker compose -p "$PROJECT" "${compose_args[@]}" --env-file "$WORK/stack
 generate_env() {
   [ -f "$WORK/stack.env" ] && return 0
   mkdir -p "$WORK"
-  local access_key secret_key field_key sse_key pg app_pw
+  local access_key secret_key field_key sse_key pg app_pw redis_pw
   access_key=$(openssl rand -hex 12)
   secret_key=$(openssl rand -base64 32)
   field_key=$(openssl rand -base64 32 | tr '+/' '-_')
   sse_key=$(openssl rand -base64 32)
   pg=$(openssl rand -hex 24)
   app_pw=$(openssl rand -hex 24)
-  for secret in "$access_key" "$secret_key" "$field_key" "$sse_key" "$pg" "$app_pw"; do
+  redis_pw=$(openssl rand -hex 32)
+  for secret in "$access_key" "$secret_key" "$field_key" "$sse_key" "$pg" "$app_pw" "$redis_pw"; do
     echo "::add-mask::$secret"
   done
   (
@@ -98,6 +99,7 @@ generate_env() {
       echo "POSTGRES_PASSWORD=$pg"
       echo "DATABASE_OWNER_URL=postgresql://medhub:$pg@postgres:5432/medhub"
       echo "DATABASE_URL=postgresql://medhub_app:$app_pw@postgres:5432/medhub"
+      echo "REDIS_PASSWORD=$redis_pw"
       echo "SMTP_HOST=mail-sink"
       echo "SMTP_PORT=1025"
       echo "SMTP_PASSWORD="

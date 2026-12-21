@@ -20,7 +20,8 @@ from pathlib import Path
 import pytest
 
 _BACKEND = Path(__file__).resolve().parents[2]
-_BROKER = "redis://broker-under-test:6379/5"
+# The start-up rule needs a password in the URL.
+_BROKER = "redis://:broker-pw-8f3k2xq7-0123456789abcdef@broker-under-test:6379/5"
 
 # (module, task) for every call site that dispatches from the API process.
 _CALL_SITES = [
@@ -40,7 +41,8 @@ def _broker_seen_by_the_api(module: str, task: str) -> str:
         "async def run():\n"
         "    with patch('app.modules.discovery.discover_modules', return_value=[]):\n"
         "        async with m._lifespan(m.create_app()):\n"
-        "            uri = await asyncio.to_thread(lambda: t.app.connection_for_write().as_uri())\n"
+        "            conn = t.app.connection_for_write()\n"
+        "            uri = await asyncio.to_thread(lambda: conn.as_uri(include_password=True))\n"
         "            print('BROKER=' + uri)\n"
         "asyncio.run(run())\n"
     )

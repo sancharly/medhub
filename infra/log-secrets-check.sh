@@ -17,9 +17,10 @@
 #   4. a sign-in as a seeded test user, then authenticated requests, one of them state-changing and
 #      sent with X-CSRF-Token;
 #   5. an erasure (the retrieval code goes to the e-mail task) and a retrieval with that code;
-#   6. a search of the logs of backend, celery-worker, celery-beat, reverse-proxy, frontend and
-#      db-migrate for the activation token, the session token, the CSRF token, the passwords, the
-#      retrieval code and the secrets of infra/.env, labelled "env ..." (database passwords, object-store secret key,
+#   6. a search of the logs of backend, celery-worker, celery-beat, reverse-proxy, frontend,
+#      db-migrate and redis for the activation token, the session token, the CSRF token, the
+#      passwords, the retrieval code and the secrets of infra/.env, labelled "env ..." (database
+#      passwords, the Redis password and the connection URL built from it, object-store secret key,
 #      at-rest key, object-store SSE key; read from the file, never printed). The object-store
 #      ACCESS key and the `object-store` service stay out: the store logs that key itself at
 #      start-up, and its log is not in SR-043 AC 4's list.
@@ -37,7 +38,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
 BASE_URL="${BASE_URL:-https://localhost}"
 ENV_FILE="${ENV_FILE:-$SCRIPT_DIR/.env}"
-SERVICES="backend celery-worker celery-beat reverse-proxy frontend db-migrate"
+SERVICES="backend celery-worker celery-beat reverse-proxy frontend db-migrate redis"
 WORK="$(mktemp -d)"
 SEEDER_DIR=""
 cleanup() {
@@ -95,8 +96,8 @@ ACT_PASSWORD="Lc-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))'
 REJECTED_PASSWORD="Lc-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 
 # Secrets of infra/.env, one file per value under $WORK/env-values (never printed): the password
-# parts of the two database URLs, POSTGRES_PASSWORD, the object-store secret key, the at-rest key
-# and the object-store SSE key. An empty or missing one is reported in step 6.
+# parts of the two database URLs, POSTGRES_PASSWORD, REDIS_PASSWORD and the Redis URL Compose builds
+# from it (SR-041 AC 7), the object-store secret key, the at-rest key and the object-store SSE key. An empty or missing one is reported in step 6.
 mkdir -p "$WORK/env-values"
 python3 - "$ENV_FILE" "$WORK/env-values" <<'PY'
 import sys
@@ -111,6 +112,10 @@ for line in Path(sys.argv[1]).read_text().splitlines():
 out = Path(sys.argv[2])
 found = {
     "POSTGRES_PASSWORD": values.get("POSTGRES_PASSWORD", ""),
+    "REDIS_PASSWORD": values.get("REDIS_PASSWORD", ""),
+    "REDIS_URL": (
+        f"redis://:{values['REDIS_PASSWORD']}@redis:6379/0" if values.get("REDIS_PASSWORD") else ""
+    ),
     "OBJECT_STORE_SECRET_KEY": values.get("OBJECT_STORE_SECRET_KEY", ""),
     "AT_REST_ENCRYPTION_KEY": values.get("AT_REST_ENCRYPTION_KEY", ""),
     "OBJECT_STORE_SSE_KEY": values.get("OBJECT_STORE_SSE_KEY", ""),
@@ -369,7 +374,7 @@ for f in "$KNOWN"/*; do
         [ "$N" -gt 0 ] && DETAIL="$DETAIL $svc=$N"
     done
     if [ "$TOTAL" -eq 0 ]; then
-        check "the $label is absent from every log (0 matches in 6 services)" "ok"
+        check "the $label is absent from every log (0 matches in $(echo $SERVICES | wc -w | tr -d ' ') services)" "ok"
     else
         check "the $label is absent from every log" "$TOTAL matching line(s):$DETAIL"
     fi

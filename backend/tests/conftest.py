@@ -16,7 +16,7 @@ import pytest
 
 _BASELINE_ENV = {
     "DATABASE_URL": "postgresql://user:db-pw-8f3k2xq7@localhost:5432/medhub",
-    "REDIS_URL": "redis://localhost:6379/0",
+    "REDIS_URL": "redis://:redis-pw-8f3k2xq7-0123456789abcdef@localhost:6379/0",
     "OBJECT_STORE_ENDPOINT": "http://localhost:9000",
     "OBJECT_STORE_ACCESS_KEY": "test-access-key",
     "OBJECT_STORE_SECRET_KEY": "test-secret-key-24-chars-xx",

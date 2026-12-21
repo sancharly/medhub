@@ -42,7 +42,26 @@ be a different value), and never copy a value from this document or from a ticke
 | `AT_REST_ENCRYPTION_KEY` | `backend`, `celery-worker`, `celery-beat`, `db-migrate` (field encryption); `object-store-preflight` (compared with the SSE key, nothing else) | `openssl rand -base64 32` (base64 of exactly 32 bytes) | Not by editing the value (pair it with `AT_REST_ENCRYPTION_KEY_ID`): follow "Field-encryption key rotation" ([ADR-0018](../docs/design/adr/0018-field-encryption-key-identifier-and-key-separation.md)) |
 | `OBJECT_STORE_SSE_KEY` | `object-store` (as `WEED_S3_SSE_KEY`) and `object-store-preflight`; no other service | `openssl rand -base64 32` (base64 of exactly 32 bytes), a command of its own: never `AT_REST_ENCRYPTION_KEY` or a retired field key | Not by editing the value: the key belongs to the volume that holds the attachments. Follow "Separating the object-store SSE key" (a copy to a new volume under the new key) |
 | `AT_REST_ENCRYPTION_RETIRED_KEYS` | `backend`, `celery-worker`, `celery-beat`, `db-migrate` (optional; decryption only) | Earlier keys as comma-separated `id:key` entries, each key `openssl rand -base64 32` output; empty unless a rotation is under way. Ids differ from `AT_REST_ENCRYPTION_KEY_ID` and from each other; a key must not equal the current key | Remove an entry only as the last step of "Field-encryption key rotation", once `--check` shows no value under its id |
+| `REDIS_PASSWORD` | `redis` (as `REDISCLI_AUTH`, read by its health check and by `redis-cli`) and, inside the `REDIS_URL` that Compose builds, `backend`, `celery-worker`, `celery-beat` and `db-migrate` | `openssl rand -hex 32` (hex: safe in a URL), a command of its own. Only letters, digits, `-` and `_` are accepted, at least 32 of them: the `redis` container refuses any other value (naming `REDIS_PASSWORD`, never the value) and stops, and the application refuses a shorter one. A base64 value does not fit | Change the value in `infra/.env` and run `docker compose -f infra/docker-compose.yml up -d` (every service that holds it is recreated). Sessions are not lost: the data does not change |
 | `SMTP_PASSWORD` | `celery-worker` only | Issued by your mail relay. Required only when `SMTP_USER` is set; leave `SMTP_USER` and `SMTP_PASSWORD` empty for a relay without authentication | Issue a new one at the relay, change the value, recreate `celery-worker` |
+
+`REDIS_PASSWORD` protects the session store (SR-041 AC 7, PRB-126). A session is a plain record in
+Redis, so a process that could write to it could sign in as any account. Redis therefore refuses every
+command without the password, and it is on a network of its own, `session-store`, which is `internal`
+(no egress, no published port) and joined only by `redis`, `backend`, `celery-worker` and
+`celery-beat`: the reverse proxy, the frontend and PostgreSQL cannot reach it. There is no `REDIS_URL`
+setting to write: Compose builds `redis://:<REDIS_PASSWORD>@redis:6379/0` for the services that need it (which is why the password is limited to letters, digits, `-` and `_`: `/`, `#`, `?` and `%` break a URL, and a space or quote breaks the server's configuration file). The
+password never appears in a command line (`ps`, `docker top`): the `redis` container writes it to a
+configuration file in a `tmpfs` (mode 0600) when it starts and the server reads it from there. The
+`redis` container also has `REDISCLI_AUTH` set to it, so `docker compose exec redis redis-cli ...` is
+already authenticated: never pass the password with `-a` (it would show in the process list and in the
+shell history). The commands of this guide that use `redis-cli` rely on this.
+
+**Upgrading an installation that already runs.** Add `REDIS_PASSWORD=<value>` to `infra/.env` before the
+next `docker compose up`, generated with `openssl rand -hex 32`. Until it is set, Compose stops and
+names it (`REDIS_PASSWORD must be set`). Existing sessions and queued tasks stay (the data volume does
+not change): `up` recreates `redis` and the services that connect to it, and signed-in users keep their
+session. Remove a `REDIS_URL` line from `infra/.env` if you have one: it is ignored.
 
 `AT_REST_ENCRYPTION_KEY_ID` is **not a secret** but is required, with no default: the identifier of
 the current field-encryption key (1 to 32 characters of `a-z`, `0-9`, `-`; for example `k1`). Every
@@ -70,7 +89,7 @@ attachments under the new key.
 
 What refuses an unsafe value, and where:
 
-- **Compose**: `POSTGRES_PASSWORD`, `DATABASE_OWNER_URL`, `DATABASE_URL`, `AT_REST_ENCRYPTION_KEY`, `AT_REST_ENCRYPTION_KEY_ID`,
+- **Compose**: `POSTGRES_PASSWORD`, `DATABASE_OWNER_URL`, `DATABASE_URL`, `REDIS_PASSWORD`, `AT_REST_ENCRYPTION_KEY`, `AT_REST_ENCRYPTION_KEY_ID`,
   `CLINIC_TIME_ZONE`, `OBJECT_STORE_SSE_KEY` and the two object-store keys use `${NAME:?…}`. `docker compose` stops before creating anything and the
   message names the first setting it finds unset or empty. Check it without starting anything: take
   a filled `.env`, remove one line (for example `POSTGRES_PASSWORD=`) and run
@@ -79,7 +98,7 @@ What refuses an unsafe value, and where:
 - **The application** (backend and worker start-up): refuses a secret that is a known placeholder
   (the weak words, any value starting with the `change-me` prefix and any value earlier templates
   shipped; any case; list in `backend/app/core/secret_settings.py`), a database URL
-  without a password, an `AT_REST_ENCRYPTION_KEY` that does not decode to 32 bytes, a missing or
+  or a `REDIS_URL` without a password, an `AT_REST_ENCRYPTION_KEY` that does not decode to 32 bytes, a missing or
   malformed `AT_REST_ENCRYPTION_KEY_ID`, a retired key that is malformed, repeats an id, does not
   decode to 32 bytes or equals the current key, and (in
   `db-migrate`, where both URLs are present) a `DATABASE_URL` that names the same user or has the
@@ -327,6 +346,17 @@ bash infra/smoke-test.sh
 ```
 
 Expected output: all checks PASS.
+
+**The session store** (SR-041 AC 7): the smoke test proves, on the started stack, that an
+unauthenticated `PING` and `SET session:probe` are refused with `NOAUTH`, that the proxy, the frontend
+and PostgreSQL cannot open a connection to `redis:6379`, that the backend, the worker and the scheduler
+can, and that the password is in no process argument. To look by hand, from the `redis` container, with
+the container's own `REDISCLI_AUTH` (never `-a`):
+
+```bash
+docker compose -f infra/docker-compose.yml exec redis redis-cli ping                       # PONG
+docker compose -f infra/docker-compose.yml exec redis env -u REDISCLI_AUTH redis-cli ping  # NOAUTH Authentication required.
+```
 
 **Module manifests.** At start-up the backend discovers installed modules (entry-point group
 `medhub.modules`). A module whose manifest is invalid (a `module_key` not matching

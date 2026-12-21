@@ -2,14 +2,11 @@
 id: SOUP-021
 type: soup
 title: Redis server
-status: approved
-version: "1.5"
+status: in_review
+version: "1.6"
 author: Carlos Santiago Liceras
 created: "2026-10-21"
-updated: "2026-11-10"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-10"
-approval_note: approved by the human in chat at the close of CR-004
+updated: "2026-12-21"
 manufacturer: Redis Ltd.
 soup_version: 7.4.12
 anomaly_review: "2026-10-29"
@@ -42,6 +39,14 @@ Relied-on behaviour (commands MedHub sends to the server):
 - `EXISTS` (TASK-205, PRB-065): tells whether a session key is still alive, so expired sessions are
   not counted toward the cap.
 - `SET … EX`, `GET`, `DEL`, key expiry and the sorted-set commands for the session store.
+- Authentication, `requirepass` (TASK-272, PRB-126, SR-041 AC 7; IEC 62304 §5.3.3): the server must
+  refuse every command except `AUTH` and `HELLO … AUTH` from a client that has not authenticated,
+  replying `-NOAUTH`, and must read the password from a configuration file given on the command
+  line (the file is written into a `tmpfs` at container start, so the password is not an argument).
+  The session store's protection against a forged session rests on this behaviour. It is verified
+  against the pinned image: `backend/tests/integration/test_redis_password.py` (a real Redis with a
+  password) and `infra/smoke-test.sh` section 10b (started stack). `redis-cli` reads the password
+  from `REDISCLI_AUTH`, supported since Redis 6.0.
 
 ## Required hardware and software environment
 
@@ -254,3 +259,4 @@ The base OS leaves Debian LTS support on 2028-06-30, and Redis 7.4 reaches end o
   the one CR-003 selected. Approval record cleared for re-approval.
 - 2026-11-02 — 7.4.12 (unchanged). Version 1.4: relied-on requirements extended with `INCR`, `MULTI`/`EXEC`, `EXPIRE … NX` (Redis 7.0 or later; retrieval rate limiter, carried from the TASK-186 QA review) and `WATCH`/`MULTI`/`EXEC` (atomic session cap, TASK-199, PRB-023). No version or image change, no new anomaly review. Approval record cleared for re-approval.
 - 2026-11-06 — 7.4.12 (unchanged). Version 1.5: relied-on requirements extended with `SET … EX … XX` (conditional session refresh, TASK-205, PRB-064) and `EXISTS` (live-member count, PRB-065); the queued commands of the session-cap transaction restated. No version or image change, no new anomaly review. Record stays `in_review`.
+- 2026-12-21 — 7.4.12 (unchanged). Version 1.6: relied-on requirements extended with `requirepass` authentication (TASK-272, PRB-126, CR-012 D-23; SR-041 AC 7). No version or image change, no new anomaly review. Approval record cleared for re-approval; `in_review`.

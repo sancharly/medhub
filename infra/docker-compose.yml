@@ -26,6 +26,13 @@ networks:
   object-store:
     driver: bridge
     internal: true
+  # Session store network (SR-041 AC 7, PRB-126): joined only by redis and its three clients,
+  # backend, celery-worker and celery-beat. internal: no egress and no published port. The proxy,
+  # the frontend and the database cannot reach Redis, so a process there cannot write a session
+  # even if it learns the password.
+  session-store:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_data:
@@ -80,7 +87,7 @@ services:
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       SMTP_HOST: ${SMTP_HOST:-smtp.example.com}
       OBJECT_STORE_ENDPOINT: ${OBJECT_STORE_ENDPOINT:-http://object-store:8333}
       OBJECT_STORE_ACCESS_KEY: ${OBJECT_STORE_ACCESS_KEY:?OBJECT_STORE_ACCESS_KEY must be set}
@@ -112,12 +119,13 @@ services:
       db-migrate:
         condition: service_completed_successfully
       redis:
-        condition: service_started
+        condition: service_healthy
       object-store-init:
         condition: service_completed_successfully
     networks:
       - medhub
       - object-store
+      - session-store
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
@@ -194,7 +202,7 @@ services:
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       SMTP_HOST: ${SMTP_HOST:-smtp.example.com}
       OBJECT_STORE_ENDPOINT: ${OBJECT_STORE_ENDPOINT:-http://object-store:8333}
       OBJECT_STORE_ACCESS_KEY: ${OBJECT_STORE_ACCESS_KEY:?OBJECT_STORE_ACCESS_KEY must be set}
@@ -208,15 +216,44 @@ services:
     restart: "no"
 
   # ── Redis 7 (sessions + Celery broker) ────────────────────────────────────
+  # Requires a password (SR-041 AC 7, PRB-126). The container writes the `requirepass` line to a
+  # configuration file in a tmpfs (mode 0600, owned by the image's `redis` user, gone when the
+  # container stops) and starts the server from it, so the password is in no command line and not
+  # in `ps` or `docker top`. REDISCLI_AUTH makes `redis-cli` in this container authenticate without
+  # `-a`: the health check and `docker compose exec redis redis-cli ...` use it. Only the session
+  # store network reaches the server. The entrypoint refuses, before writing the file and without printing
+  # the value, a password with a character outside letters, digits, - and _ (Redis would print the line
+  # of a malformed one to its log, and `/`, `#`, `?`, `%` break the URL) or shorter than 32 characters.
+  # Runs as the image's `redis` user: /data is that user's.
   redis:
     image: redis:7.4.12-bookworm@sha256:b6b6e3dc0c0952737748e55d5d885272840c7e42ba41ab1d5489f693419882f5
-    command: redis-server --appendonly yes
+    user: redis
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case "$$REDISCLI_AUTH" in
+          *[!0-9A-Za-z_-]*) echo "REDIS_PASSWORD must contain only letters, digits, - and _" >&2; exit 1;;
+        esac
+        [ "$${#REDISCLI_AUTH}" -ge 32 ] || { echo "REDIS_PASSWORD must be at least 32 characters" >&2; exit 1; }
+        umask 077
+        printf 'requirepass %s\n' "$$REDISCLI_AUTH" > /run/redis-auth/redis.conf
+        exec redis-server /run/redis-auth/redis.conf --appendonly yes
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    tmpfs:
+      - /run/redis-auth:mode=0700,uid=999,gid=999,size=64k
     volumes:
       - redis_data:/data
     expose:
       - "6379"
     networks:
-      - medhub
+      - session-store
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   # ── Object-store credential preflight (one-shot, no network) ──────────────
@@ -325,7 +362,7 @@ services:
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       SMTP_HOST: ${SMTP_HOST:-smtp.example.com}
       OBJECT_STORE_ENDPOINT: ${OBJECT_STORE_ENDPOINT:-http://object-store:8333}
       OBJECT_STORE_ACCESS_KEY: ${OBJECT_STORE_ACCESS_KEY:?OBJECT_STORE_ACCESS_KEY must be set}
@@ -340,11 +377,12 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://medhub.example}
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       db-migrate:
         condition: service_completed_successfully
     networks:
       - medhub
+      - session-store
     restart: unless-stopped
 
   # ── Celery Beat (scheduler) ───────────────────────────────────────────────
@@ -370,7 +408,7 @@ services:
       # Optional "id:key,id:key" earlier keys, decryption only. No default, no guard (like SMTP_PASSWORD).
       AT_REST_ENCRYPTION_RETIRED_KEYS: ${AT_REST_ENCRYPTION_RETIRED_KEYS}
       ENVIRONMENT: ${ENVIRONMENT:-local}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       SMTP_HOST: ${SMTP_HOST:-smtp.example.com}
       OBJECT_STORE_ENDPOINT: ${OBJECT_STORE_ENDPOINT:-http://object-store:8333}
       OBJECT_STORE_ACCESS_KEY: ${OBJECT_STORE_ACCESS_KEY:?OBJECT_STORE_ACCESS_KEY must be set}
@@ -379,9 +417,10 @@ services:
       RETENTION_SWEEP_CRON: "${RETENTION_SWEEP_CRON:-0 2 * * *}"
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       db-migrate:
         condition: service_completed_successfully
     networks:
       - medhub
+      - session-store
     restart: unless-stopped

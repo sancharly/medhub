@@ -53,7 +53,7 @@ def render(names: list[str], files: list[Path], shell: dict | None = None):
 class E2eStackRenders(unittest.TestCase):
     def test_the_script_writes_the_guarded_names_and_the_mail_settings(self):
         names = env_names()
-        for required in ("POSTGRES_PASSWORD", "DATABASE_OWNER_URL", "DATABASE_URL",
+        for required in ("POSTGRES_PASSWORD", "DATABASE_OWNER_URL", "DATABASE_URL", "REDIS_PASSWORD",
                          "AT_REST_ENCRYPTION_KEY", "AT_REST_ENCRYPTION_KEY_ID", "CLINIC_TIME_ZONE",
                          "OBJECT_STORE_SSE_KEY", "OBJECT_STORE_ACCESS_KEY", "OBJECT_STORE_SECRET_KEY",
                          "SMTP_HOST", "SMTP_PORT", "SMTP_USE_TLS", "SMTP_USE_SSL", "SMTP_PASSWORD"):

@@ -9,7 +9,7 @@ from app.main import create_app
 
 VALID_ENV = {
     "DATABASE_URL": "postgresql://user:pass@localhost:5432/medhub",
-    "REDIS_URL": "redis://localhost:6379/0",
+    "REDIS_URL": "redis://:redis-pw-8f3k2xq7-0123456789abcdef@localhost:6379/0",
     "OBJECT_STORE_ENDPOINT": "http://localhost:9000",
     "OBJECT_STORE_ACCESS_KEY": "test-access-key",
     "OBJECT_STORE_SECRET_KEY": "test-secret-key-24-chars-xx",
@@ -63,5 +63,26 @@ async def test_lifespan_refuses_a_placeholder_secret_before_starting(monkeypatch
                 pass
         assert "SMTP_PASSWORD" in str(exc.value)
         assert "changeme" not in str(exc.value)
+    finally:
+        get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_lifespan_refuses_a_redis_url_without_a_password(monkeypatch) -> None:
+    """TASK-272, SR-041 AC 7: the API start-up stops and names REDIS_URL, not its value."""
+    for k, v in VALID_ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("REDIS_URL", "redis://redis:6379/0")
+
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        with pytest.raises(SystemExit) as exc:
+            async with app.router.lifespan_context(app):
+                pass
+        assert "REDIS_URL" in str(exc.value)
+        assert "6379" not in str(exc.value)
     finally:
         get_settings.cache_clear()

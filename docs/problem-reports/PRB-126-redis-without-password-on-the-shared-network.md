@@ -2,8 +2,8 @@
 id: "PRB-126"
 type: problem-report
 title: "Redis has no password and is reachable from every container on the medhub network"
-status: open
-version: "1.2"
+status: resolved
+version: "1.4"
 author: "Carlos Santiago Liceras"
 created: "2026-12-21"
 updated: "2026-12-21"
@@ -54,10 +54,19 @@ An open `critical` PRB blocks the release gate of `iec62304-sdlc` until it is cl
 
 ## Resolution
 
-Not fixed. Found by the retrospective security review `docs/security/security-review-mvp.md`, which does not change code.
+Fixed in CR-012 by TASK-272 (D-23), approved by QA on 2026-12-21 (round 2); `resolved`. The human closes it in MedTrace after the release.
+
+- Redis requires the new secret setting `REDIS_PASSWORD` (`openssl rand -hex 32`, a `:?` guard in `infra/docker-compose.yml`, empty in `infra/.env.example`). The `redis` container writes a configuration file with the `requirepass` line into a `tmpfs` (mode 0600) and starts the server from it, so the password is in no command line, `ps` or `docker top`; the health check and `docker compose exec redis redis-cli` authenticate through `REDISCLI_AUTH`.
+- `backend`, `celery-worker`, `celery-beat` and `db-migrate` get a `REDIS_URL` that carries the password, built in the Compose file; the default URL is removed. `REDIS_URL` joined `SECRET_SETTINGS` (`backend/app/core/secret_settings.py`): the API, the worker and beat refuse a URL without a real password at start-up, naming the setting and never the value.
+- Redis left the `medhub` network for a new `internal: true` network `session-store`, joined by `redis`, `backend`, `celery-worker` and `celery-beat` only.
+- Verification (TS-015 TC-015.5): `infra/tests/test_compose_redis.py` and the secret-rule tests (written first and failing on the old definition), a real-Redis integration test (`-NOAUTH`), and a started stack with generated secrets: `PING` and `SET session:probe` refused with `NOAUTH`; no name resolution from `reverse-proxy`, `frontend` and `postgres`; the password in no process argument or log (`infra/smoke-test.sh` section 10b, `infra/log-secrets-check.sh`). The same probe that succeeded on the old definition (a `SET` from a second container) now fails.
+- Upgrade: an existing `infra/.env` must gain `REDIS_PASSWORD` before the next start (`infra/DEPLOY.md`). Security review `docs/security/security-review-mvp.md`, section 4a, records the update.
+- Not done, by design: an ACL user per service and TLS to Redis.
 
 ## Version history
 
 - 1.0 (2026-12-21) — Raised by the TASK-113 security review of commit 1618db3. `open`; criticality proposed.
 - 1.1 (2026-12-21) — Criticality set to `critical` by the human (CR-012 D-23). `open`.
 - 1.2 (2026-12-21) — Wording (TASK-113 QA LOW): the release gate is blocked until the PRB is closed or rejected, not resolved. To be fixed in CR-012 (D-23). `open`.
+- 1.3 (2026-12-21) — TASK-272: Resolution filled (fix described, verification named). Status stays `open` until QA approves TASK-272. Criticality unchanged.
+- 1.4 (2026-12-21) — QA approved TASK-272 (round 2): `open → resolved`. Criticality unchanged (`critical`); it blocks the release gate until it is closed.

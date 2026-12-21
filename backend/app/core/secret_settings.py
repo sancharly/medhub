@@ -22,6 +22,9 @@ from urllib.parse import unquote, urlsplit
 # the audit flow scan (backend/tests/audit/test_audit_no_secrets.py), so the two cannot drift.
 DATABASE_URL = "DATABASE_URL"
 DATABASE_OWNER_URL = "DATABASE_OWNER_URL"  # only in the db-migrate service (TASK-191)
+# The session store and Celery broker URL. Compose builds it from REDIS_PASSWORD, which Redis reads
+# too, so the URL must carry a real password (SR-041 AC 7, PRB-126).
+REDIS_URL = "REDIS_URL"
 SMTP_PASSWORD = "SMTP_PASSWORD"  # only checked when SMTP_USER is set (CR-004 Q-5)
 AT_REST_ENCRYPTION_KEY = "AT_REST_ENCRYPTION_KEY"
 # Not a secret: the identifier of the current key, written into every new field ciphertext
@@ -39,6 +42,7 @@ OBJECT_STORE_SECRET_KEY = "OBJECT_STORE_SECRET_KEY"
 SECRET_SETTINGS = (
     DATABASE_URL,
     DATABASE_OWNER_URL,
+    REDIS_URL,
     SMTP_PASSWORD,
     AT_REST_ENCRYPTION_KEY,
     AT_REST_ENCRYPTION_RETIRED_KEYS,
@@ -46,7 +50,13 @@ SECRET_SETTINGS = (
     OBJECT_STORE_ACCESS_KEY,
     OBJECT_STORE_SECRET_KEY,
 )
-_REQUIRED = (DATABASE_URL, AT_REST_ENCRYPTION_KEY, OBJECT_STORE_ACCESS_KEY, OBJECT_STORE_SECRET_KEY)
+_REQUIRED = (
+    DATABASE_URL,
+    REDIS_URL,
+    AT_REST_ENCRYPTION_KEY,
+    OBJECT_STORE_ACCESS_KEY,
+    OBJECT_STORE_SECRET_KEY,
+)
 
 # Weak words, compared in lower case. The object-store credential rule has always refused these.
 KNOWN_DEFAULTS = frozenset({"minioadmin", "changeme", "admin", "password", "secret"})
@@ -60,6 +70,7 @@ KNOWN_PLACEHOLDERS = KNOWN_DEFAULTS | {
 PLACEHOLDER_PREFIX = "change-me"  # any value starting with this is a placeholder
 
 MIN_OBJECT_STORE_SECRET_LENGTH = 16
+MIN_REDIS_PASSWORD_LENGTH = 32  # Redis has no attempt limit; the generated value has 64
 AT_REST_KEY_BYTES = 32
 KEY_ID_PATTERN = re.compile(r"[a-z0-9-]{1,32}")
 
@@ -183,7 +194,7 @@ def sse_key_problems(
     return problems
 
 
-def _database_password(url: str) -> str | None:
+def _url_password(url: str) -> str | None:
     try:
         password = urlsplit(url).password
     except ValueError:
@@ -191,14 +202,19 @@ def _database_password(url: str) -> str | None:
     return unquote(password) if password is not None else None
 
 
+# Settings whose secret is the password part of a URL.
+_URL_SETTINGS = (DATABASE_URL, DATABASE_OWNER_URL, REDIS_URL)
+
+
 def _one(name: str, value: str | None) -> list[str]:
-    if name in (DATABASE_URL, DATABASE_OWNER_URL):
+    if name in _URL_SETTINGS:
         if value is None or value.strip() == "":
             return [f"{name} is not set"]
-        password = _database_password(value)
+        password = _url_password(value)
         if password is None:
             return [f"{name} has no password or is not a valid URL"]
-        return check_value(f"{name} (password)", password)
+        minimum = MIN_REDIS_PASSWORD_LENGTH if name == REDIS_URL else 0
+        return check_value(f"{name} (password)", password, minimum)
     if name == OBJECT_STORE_SECRET_KEY:
         return check_value(name, value, MIN_OBJECT_STORE_SECRET_LENGTH)
     problems = check_value(name, value)
@@ -227,8 +243,8 @@ def _roles_problems(env: Mapping[str, str | None]) -> list[str]:
     problems = []
     if _database_user(runtime) == _database_user(owner):
         problems.append(f"{DATABASE_URL} and {DATABASE_OWNER_URL} name the same database user")
-    runtime_password = _database_password(runtime)
-    if runtime_password is not None and runtime_password == _database_password(owner):
+    runtime_password = _url_password(runtime)
+    if runtime_password is not None and runtime_password == _url_password(owner):
         problems.append(f"{DATABASE_URL} and {DATABASE_OWNER_URL} have the same password")
     return problems
 
@@ -243,8 +259,8 @@ def secret_values(env: Mapping[str, str | None]) -> list[str]:
         raw = env.get(name)
         if not raw or not raw.strip():
             continue
-        if name in (DATABASE_URL, DATABASE_OWNER_URL):
-            password = _database_password(raw)
+        if name in _URL_SETTINGS:
+            password = _url_password(raw)
             values.extend([password] if password else [])
         elif name == AT_REST_ENCRYPTION_RETIRED_KEYS:
             values.extend(key.strip() for _, key in split_retired_keys(raw))
@@ -286,6 +302,7 @@ def settings_env() -> dict[str, str | None]:
     s = get_settings()
     env: dict[str, str | None] = {
         DATABASE_URL: str(s.database_url),
+        REDIS_URL: s.redis_url,
         "SMTP_USER": s.smtp_user,
         SMTP_PASSWORD: s.smtp_password.get_secret_value() if s.smtp_password else None,
         AT_REST_ENCRYPTION_KEY: s.at_rest_encryption_key.get_secret_value(),

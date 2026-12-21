@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import secrets
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -79,14 +80,17 @@ def pg_engine() -> Iterator[Engine]:
 
 @pytest.fixture(scope="session")
 def redis_url() -> Iterator[str]:
+    """The pinned Redis with a password, as the shipped stack runs it (SR-041 AC 7, TASK-272)."""
+    password = secrets.token_hex(16)
     container = (
         DockerContainer(pinned_redis_image())
+        .with_command(f"redis-server --requirepass {password}")
         .with_exposed_ports(6379)
         .waiting_for(LogMessageWaitStrategy("Ready to accept connections"))
     )
     with container:
         host = container.get_container_host_ip()
-        yield f"redis://{host}:{int(container.get_exposed_port(6379))}/0"
+        yield f"redis://:{password}@{host}:{int(container.get_exposed_port(6379))}/0"
 
 
 class MemoryObjectStore:

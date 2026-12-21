@@ -20,19 +20,22 @@ _spec.loader.exec_module(secret_settings)
 
 # The secret settings of backend/app/core/secret_settings.py plus the database image's password,
 # which SR-041 names too. Compose passes some under other names to the object store.
-SECRETS = set(secret_settings.SECRET_SETTINGS) | {"POSTGRES_PASSWORD"}
+SECRETS = set(secret_settings.SECRET_SETTINGS) | {"POSTGRES_PASSWORD", "REDIS_PASSWORD"}
 TARGETS = {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "WEED_S3_SSE_KEY"}
 # Required wherever the application reads them from `environment:` (the rest of the list is
 # optional or conditional and reaches the containers through env_file).
 GUARDED = {
-    "backend": set(secret_settings._REQUIRED),
-    "celery-worker": set(secret_settings._REQUIRED),
+    "backend": set(secret_settings._REQUIRED) - {"REDIS_URL"},
+    "celery-worker": set(secret_settings._REQUIRED) - {"REDIS_URL"},
     "postgres": {"POSTGRES_PASSWORD"},
     # The preflight compares the SSE key with the field key (SR-041 AC 5, TASK-196).
     "object-store-preflight": {"OBJECT_STORE_SSE_KEY", "AT_REST_ENCRYPTION_KEY"},
 }
 
 
+# Settings whose value is built in Compose from a guarded secret (TASK-272, SR-041 AC 7): the
+# Python services read REDIS_URL, and its password is the one `REDIS_PASSWORD` that Redis reads.
+BUILT_URLS = {"REDIS_URL": r"^redis://:\$\{REDIS_PASSWORD:\?REDIS_PASSWORD must be set\}@redis:6379/0$"}
 # Optional secrets: passed through bare (`${NAME}`), no default and no guard; the application
 # checks them only when set. SMTP_PASSWORD is required only with SMTP_USER, the retired keys only
 # during a key rotation.
@@ -76,6 +79,9 @@ class StaticGuards(unittest.TestCase):
                         # Optional or conditional secret: no default, no guard; the application
                         # refuses an empty SMTP_PASSWORD when a user is set.
                         self.assertEqual(m.group(2), "${" + m.group(1) + "}", service)
+                        continue
+                    if m.group(1) in BUILT_URLS:
+                        self.assertRegex(m.group(2), BUILT_URLS[m.group(1)], service)
                         continue
                     self.assertRegex(m.group(2), r"^\$\{\w+:\?", f"{service} {m.group(1)}")
 
@@ -133,6 +139,11 @@ class BringUpRefusal(unittest.TestCase):
             self.assertEqual(env["CLINIC_TIME_ZONE"], GOOD["CLINIC_TIME_ZONE"], service)
             self.assertEqual(env["AT_REST_ENCRYPTION_RETIRED_KEYS"], "", service)
             self.assertEqual(env["DATABASE_URL"], GOOD["DATABASE_URL"], service)
+            # SR-041 AC 7: the URL carries the one Redis password, built in Compose.
+            self.assertEqual(
+                env["REDIS_URL"], f"redis://:{GOOD['REDIS_PASSWORD']}@redis:6379/0", service
+            )
+            self.assertNotIn("REDIS_PASSWORD", env, service)
             self.assertEqual(env["AT_REST_ENCRYPTION_KEY"], GOOD["AT_REST_ENCRYPTION_KEY"], service)
             # SR-041 AC 5: the store's SSE key reaches no Python service but the preflight.
             self.assertNotIn("OBJECT_STORE_SSE_KEY", env, service)
@@ -143,14 +154,14 @@ class BringUpRefusal(unittest.TestCase):
 
     def test_unset_secret_is_refused_naming_it(self):
         for name in ("POSTGRES_PASSWORD", "DATABASE_URL", "DATABASE_OWNER_URL", "AT_REST_ENCRYPTION_KEY",
-                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY", "CLINIC_TIME_ZONE"):
+                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY", "CLINIC_TIME_ZONE", "REDIS_PASSWORD"):
             result, _ = compose_config({k: v for k, v in GOOD.items() if k != name})
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(f"{name} must be set", result.stderr)
 
     def test_empty_secret_is_refused_naming_it(self):
         for name in ("POSTGRES_PASSWORD", "DATABASE_URL", "DATABASE_OWNER_URL", "AT_REST_ENCRYPTION_KEY",
-                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY", "CLINIC_TIME_ZONE"):
+                     "AT_REST_ENCRYPTION_KEY_ID", "OBJECT_STORE_SSE_KEY", "CLINIC_TIME_ZONE", "REDIS_PASSWORD"):
             result, _ = compose_config({**GOOD, name: ""})
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(f"{name} must be set", result.stderr)
@@ -164,7 +175,7 @@ class BringUpRefusal(unittest.TestCase):
         }
         result, _ = compose_config(template)
         self.assertNotEqual(result.returncode, 0)
-        self.assertRegex(result.stderr, r"(POSTGRES_PASSWORD|DATABASE_OWNER_URL|DATABASE_URL|AT_REST_ENCRYPTION_KEY|AT_REST_ENCRYPTION_KEY_ID|CLINIC_TIME_ZONE|OBJECT_STORE_\w+_KEY) must be set")
+        self.assertRegex(result.stderr, r"(POSTGRES_PASSWORD|DATABASE_OWNER_URL|DATABASE_URL|AT_REST_ENCRYPTION_KEY|AT_REST_ENCRYPTION_KEY_ID|CLINIC_TIME_ZONE|REDIS_PASSWORD|OBJECT_STORE_\w+_KEY) must be set")
 
 
 if __name__ == "__main__":

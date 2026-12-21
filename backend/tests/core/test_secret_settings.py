@@ -16,6 +16,7 @@ from app.core.secret_settings import KNOWN_PLACEHOLDERS, SECRET_SETTINGS, check,
 GOOD_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
 GOOD = {
     "DATABASE_URL": "postgresql://medhub:Zx9Qw3Lm7Rt2Vb5N@postgres:5432/medhub",
+    "REDIS_URL": "redis://:3f9a1c5e7b2d4f60a8c1e3b5d7f90214@redis:6379/0",
     "SMTP_USER": "noreply@example.com",
     "SMTP_PASSWORD": "Kd83hf02Lqz9Pw41",
     "AT_REST_ENCRYPTION_KEY": GOOD_KEY,
@@ -42,6 +43,8 @@ def _with_secret(name: str, value: str | None) -> dict[str, str | None]:
     """GOOD with one secret setting replaced; the database one is a URL password."""
     if name == "DATABASE_URL":
         return _env(DATABASE_URL=None if value is None else f"postgresql://medhub:{value}@h/db")
+    if name == "REDIS_URL":
+        return _env(REDIS_URL=None if value is None else f"redis://:{value}@redis:6379/0")
     return _env(**{name: value})
 
 
@@ -60,6 +63,7 @@ def test_every_historical_template_value_is_a_known_placeholder() -> None:
     "name",
     [
         "DATABASE_URL",
+        "REDIS_URL",
         "SMTP_PASSWORD",
         "AT_REST_ENCRYPTION_KEY",
         "OBJECT_STORE_ACCESS_KEY",
@@ -78,6 +82,63 @@ def test_missing_or_placeholder_secret_is_refused_by_name(name: str, value: str 
 def test_database_url_without_a_password_is_refused() -> None:
     messages = check(_env(DATABASE_URL="postgresql://medhub@postgres:5432/medhub"))
     assert len(messages) == 1 and "DATABASE_URL" in messages[0]
+
+
+# TASK-272, SR-041 AC 7: the session store's URL must carry a password, and the message never
+# carries the value (the URL, the host or the password).
+@pytest.mark.parametrize(
+    "url",
+    [
+        "redis://redis:6379/0",
+        "redis://redis/0",
+        "redis://:@redis:6379/0",
+        "redis://default@redis:6379/0",
+        "redis://redis:6379/0 not a url",
+        "redis://:[bad@redis:6379/0",
+    ],
+)
+def test_redis_url_without_a_password_is_refused_by_name(url: str) -> None:
+    messages = check(_env(REDIS_URL=url))
+    assert len(messages) == 1 and "REDIS_URL" in messages[0]
+    assert "6379" not in messages[0] and url not in messages[0]
+
+
+@pytest.mark.parametrize("password", ["x", "a" * 31])
+def test_redis_url_with_a_short_password_is_refused_by_name_only(password: str) -> None:
+    """Redis has no attempt limit: the password needs at least 32 characters."""
+    messages = check(_env(REDIS_URL=f"redis://:{password}@redis:6379/0"))
+    assert len(messages) == 1 and "REDIS_URL" in messages[0] and "32" in messages[0]
+    assert f":{password}@" not in messages[0]
+
+
+def test_redis_url_with_a_32_character_password_is_accepted() -> None:
+    assert check(_env(REDIS_URL="redis://:" + "a1" * 16 + "@redis:6379/0")) == []
+
+
+def test_redis_url_with_a_hex_password_is_accepted() -> None:
+    assert check(_env(REDIS_URL="redis://:" + "ab12" * 16 + "@redis:6379/0")) == []
+
+
+def test_redis_url_placeholder_password_message_does_not_carry_it() -> None:
+    messages = check(_env(REDIS_URL="redis://:change-me-to-a-random-value@redis:6379/0"))
+    assert messages and all("REDIS_URL" in m for m in messages)
+    assert all("change-me" not in m for m in messages)
+
+
+def test_secret_values_returns_the_redis_password_not_the_url() -> None:
+    values = secret_settings.secret_values(_env(REDIS_URL="redis://:s3cr3t-pw-value@redis:6379/0"))
+    assert "s3cr3t-pw-value" in values
+    assert not any("redis://" in v for v in values)
+
+
+def test_settings_env_reads_the_redis_url_from_settings(monkeypatch) -> None:
+    from app.core.config import get_settings  # noqa: PLC0415
+
+    monkeypatch.setenv("REDIS_URL", "redis://redis:6379/0")
+    get_settings.cache_clear()
+    with pytest.raises(SystemExit, match="REDIS_URL") as exc:
+        enforce()
+    assert "6379" not in str(exc.value)
 
 
 @pytest.mark.parametrize(
@@ -318,6 +379,7 @@ def test_object_store_rule_shares_the_placeholder_list() -> None:
 def test_secret_settings_list_names_every_checked_setting() -> None:
     assert set(SECRET_SETTINGS) >= {
         "DATABASE_URL",
+        "REDIS_URL",
         "DATABASE_OWNER_URL",
         "SMTP_PASSWORD",
         "AT_REST_ENCRYPTION_KEY",

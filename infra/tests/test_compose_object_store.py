@@ -21,6 +21,7 @@ GOOD = {
     "POSTGRES_PASSWORD": "throwaway-postgres-password",
     "DATABASE_OWNER_URL": "postgresql://medhub:throwaway-postgres-password@postgres:5432/medhub",
     "DATABASE_URL": "postgresql://medhub_app:throwaway-runtime-password@postgres:5432/medhub",
+    "REDIS_PASSWORD": "throwaway-redis-password-config-only",
     "AT_REST_ENCRYPTION_KEY": "throwaway-at-rest-key-for-config-only",
     "AT_REST_ENCRYPTION_KEY_ID": "throwaway-id",
     "CLINIC_TIME_ZONE": "Europe/Madrid",
@@ -164,9 +165,14 @@ class ComposeWiring(unittest.TestCase):
         self.assertEqual(set(members), {"object-store", "object-store-init", "backend"})
         self.assertEqual(members["object-store"], {"object-store"})
         self.assertEqual(members["object-store-init"], {"object-store"})
-        self.assertEqual(members["backend"], {"medhub", "object-store"})
-        for name in ("reverse-proxy", "frontend", "postgres", "redis", "celery-worker"):
+        self.assertEqual(members["backend"], {"medhub", "object-store", "session-store"})
+        for name in ("reverse-proxy", "frontend", "postgres"):
             self.assertEqual(set(self.config["services"][name]["networks"]), {"medhub"}, name)
+        # Redis has its own network (TASK-272); the worker reaches it and the database.
+        self.assertEqual(set(self.config["services"]["redis"]["networks"]), {"session-store"})
+        self.assertEqual(
+            set(self.config["services"]["celery-worker"]["networks"]), {"medhub", "session-store"}
+        )
         self.assertEqual(self.config["services"]["object-store-preflight"]["network_mode"], "none")
         self.assertNotIn("networks", self.config["services"]["object-store-preflight"])
         # No service but the proxy publishes a port.

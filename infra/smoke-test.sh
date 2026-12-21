@@ -10,6 +10,7 @@
 # SR-023 AC 8: the application connects as the runtime role, which cannot alter audit_log (section 12)
 # PRB-061: the Celery worker and beat run (sections 11 and 12)
 # SR-041 AC 5: the object store's SSE key is its own value and reaches only the store (section 12)
+# SR-041 AC 7: Redis refuses commands without its password and only its three clients reach it (section 10b)
 
 set -uo pipefail
 
@@ -24,6 +25,7 @@ if [ ! -f "$ENV_FILE" ]; then
     # fill the secret settings with throwaway values: this file only lets `compose config` parse.
     awk -F= '
         $1 == "POSTGRES_PASSWORD" || $1 == "DATABASE_URL" || $1 == "DATABASE_OWNER_URL" \
+            || $1 == "REDIS_PASSWORD" \
             || $1 == "AT_REST_ENCRYPTION_KEY" || $1 == "AT_REST_ENCRYPTION_KEY_ID" \
             || $1 == "OBJECT_STORE_SSE_KEY" \
             || $1 == "OBJECT_STORE_ACCESS_KEY" || $1 == "OBJECT_STORE_SECRET_KEY" \
@@ -214,8 +216,9 @@ elif [ -z "$(compose ps -q object-store 2>/dev/null)" ] || [ -z "$(compose ps -q
 else
     # service:tool:control host:control port. Each control is a connection to another container,
     # so it also proves the probe tool and the service-name resolution work from that container.
-    for entry in reverse-proxy:nc:backend:8000 frontend:nc:backend:8000 postgres:bash:redis:6379 \
-                 redis:bash:postgres:5432 celery-worker:bash:redis:6379; do
+    # redis is on the session-store network only (TASK-272): its control is the backend, which is on it too.
+    for entry in reverse-proxy:nc:backend:8000 frontend:nc:backend:8000 postgres:bash:backend:8000 \
+                 redis:bash:backend:8000 celery-worker:bash:redis:6379; do
         IFS=: read -r svc tool chost cport <<<"$entry"
         if ! connects "$svc" "$tool" "$chost" "$cport"; then
             check "probe tool works in '${svc}' (control $chost:$cport)" "control connection failed"
@@ -250,6 +253,96 @@ print("ok")' 2>&1 | tail -1)
     else
         check "object-store publishes no host port" "ok"
     fi
+fi
+
+# ── 10b. Session store: password and network (SR-041 AC 7, PRB-126) ─────────
+# Started-stack checks. The password is read from the redis container into a file (mode 600) and is
+# never printed or placed on a command line; the unauthenticated probes drop REDISCLI_AUTH.
+# 1. an unauthenticated PING and SET are refused with NOAUTH (in the redis container, and from the
+#    backend container over the network, so a client on the session-store network gets no more);
+# 2. the proxy, the frontend, the database and the object store cannot open a connection to
+#    redis:6379, each with a positive control (a port that must answer from the same container);
+# 3. the backend, the worker and beat can; the backend's own client writes and reads a key;
+# 4. the password is in no process argument of any service that holds it (/proc/*/cmdline and
+#    `docker top`), and its file in the redis container is mode 600.
+echo ""
+echo "-- Session store (SR-041 AC 7) --"
+if [ -z "$(compose ps -q redis 2>/dev/null)" ] || [ -z "$(compose ps -q backend 2>/dev/null)" ]; then
+    echo "  [SKIP] redis or backend not running — session store checks skipped (run after docker compose up)"
+else
+    REDIS_ANON=$(compose exec -T redis env -u REDISCLI_AUTH redis-cli ping 2>&1 | tr -d '\r')
+    case "$REDIS_ANON" in
+        NOAUTH*) check "an unauthenticated PING is refused with NOAUTH" "ok" ;;
+        *) check "an unauthenticated PING is refused with NOAUTH" "got '${REDIS_ANON}'" ;;
+    esac
+    REDIS_ANON_SET=$(compose exec -T redis env -u REDISCLI_AUTH redis-cli set session:probe forged 2>&1 | tr -d '\r')
+    case "$REDIS_ANON_SET" in
+        NOAUTH*) check "an unauthenticated SET session:probe is refused with NOAUTH" "ok" ;;
+        *) check "an unauthenticated SET session:probe is refused with NOAUTH" "got '${REDIS_ANON_SET}'" ;;
+    esac
+    # Raw protocol, so the answer does not depend on the client library: the server's own error code.
+    NET_ANON=$(compose exec -T backend python -c '
+import socket
+s = socket.create_connection(("redis", 6379), timeout=5)
+s.sendall(b"*3\r\n$3\r\nSET\r\n$13\r\nsession:probe\r\n$6\r\nforged\r\n")
+print(s.recv(200).decode().split()[0])' 2>&1 | tail -1 | tr -d '\r')
+    [ "$NET_ANON" = "-NOAUTH" ] && check "an unauthenticated SET over the network (from the backend container) is refused with NOAUTH" "ok" \
+        || check "an unauthenticated SET over the network (from the backend container) is refused with NOAUTH" "got '${NET_ANON}'"
+    for entry in reverse-proxy:nc:backend:8000 frontend:nc:backend:8000 postgres:bash:backend:8000 \
+                 object-store:nc:127.0.0.1:8333; do
+        IFS=: read -r svc tool chost cport <<<"$entry"
+        if ! connects "$svc" "$tool" "$chost" "$cport"; then
+            check "probe tool works in '${svc}' (control $chost:$cport)" "control connection failed"
+        elif connects "$svc" "$tool" redis 6379; then
+            check "'${svc}' cannot reach redis:6379" "connection succeeded"
+        else
+            check "'${svc}' cannot reach redis:6379" "ok"
+        fi
+    done
+    for svc in backend celery-worker celery-beat; do
+        if connects "$svc" bash redis 6379; then
+            check "'${svc}' reaches redis:6379" "ok"
+        else
+            check "'${svc}' reaches redis:6379" "connection failed"
+        fi
+    done
+    KEY_ROUND_TRIP=$(compose exec -T backend python -c '
+from app.api.deps import get_redis
+r = get_redis()
+r.set("smoke:session-store", b"ok", ex=30)
+try:
+    assert r.get("smoke:session-store") == b"ok"
+finally:
+    r.delete("smoke:session-store")
+print("ok")' 2>&1 | tail -1 | tr -d '\r')
+    check "'backend' writes and reads a key with the password from REDIS_URL" "$([ "$KEY_ROUND_TRIP" = ok ] && echo ok || echo "$KEY_ROUND_TRIP")"
+    REDIS_PW_FILE=$(mktemp)
+    chmod 600 "$REDIS_PW_FILE"
+    compose exec -T redis printenv REDISCLI_AUTH 2>/dev/null | tr -d '\r\n' > "$REDIS_PW_FILE"
+    if [ ! -s "$REDIS_PW_FILE" ]; then
+        check "the Redis password can be read from the redis container" "empty or unreadable"
+    else
+        MODE=$(compose exec -T redis stat -c %a /run/redis-auth/redis.conf 2>/dev/null | tr -d '\r\n')
+        [ "$MODE" = "600" ] && check "the Redis configuration file is mode 600" "ok" \
+            || check "the Redis configuration file is mode 600" "mode '${MODE}'"
+        for svc in redis backend celery-worker celery-beat; do
+            CID=$(compose ps -q "$svc" 2>/dev/null | head -n 1)
+            # Every process of the container: /proc/<pid>/cmdline with NUL as separator, and `docker top`.
+            ARGS_FILE=$(mktemp)
+            chmod 600 "$ARGS_FILE"
+            compose exec -T "$svc" sh -c 'for f in /proc/[0-9]*/cmdline; do tr "\0" " " < "$f"; echo; done' > "$ARGS_FILE" 2>/dev/null
+            docker top "$CID" >> "$ARGS_FILE" 2>/dev/null
+            if ! grep -q . "$ARGS_FILE"; then
+                check "'${svc}' process arguments can be read" "empty"
+            elif grep -qaF -f "$REDIS_PW_FILE" "$ARGS_FILE"; then
+                check "the Redis password is in no process argument of '${svc}'" "found in a command line"
+            else
+                check "the Redis password is in no process argument of '${svc}'" "ok"
+            fi
+            rm -f "$ARGS_FILE"
+        done
+    fi
+    rm -f "$REDIS_PW_FILE"
 fi
 
 # ── 11. Non-root containers (SR-041 AC 1, AC 6) ─────────────────────────────

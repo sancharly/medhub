@@ -34,3 +34,15 @@ def test_worker_init_handler_stops_on_a_placeholder(monkeypatch) -> None:
 
 def test_worker_init_handler_accepts_good_settings() -> None:
     _module()._enforce_secret_settings(sender=None)
+
+
+@pytest.mark.parametrize("url", ["redis://redis:6379/0", "redis://:@redis:6379/0"])
+def test_worker_and_beat_refuse_a_redis_url_without_a_password(monkeypatch, url: str) -> None:
+    """TASK-272, SR-041 AC 7: both start-up hooks run the rule; the message names the setting."""
+    from app.core.config import get_settings  # noqa: PLC0415
+
+    monkeypatch.setenv("REDIS_URL", url)
+    get_settings.cache_clear()
+    with pytest.raises(SystemExit) as exc:
+        _module()._enforce_secret_settings(sender=None)
+    assert "REDIS_URL" in str(exc.value) and "6379" not in str(exc.value)

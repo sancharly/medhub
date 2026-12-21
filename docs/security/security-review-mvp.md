@@ -10,6 +10,7 @@ Retrospective review of the authentication, session, authorization, identity, au
 | Reviewer | software-developer agent, for the human's signature |
 | Status | Draft for signature. Not signed. |
 | Records | TASK-113, PRB-103 (the deviation: the review was not done before the merge, CR-012 D-6), PRB-126 to PRB-135 (findings) |
+| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a) |
 
 ## 1. Scope and method
 
@@ -130,6 +131,8 @@ Test paths are under `backend/tests/` unless they begin with `infra/` or `fronte
 | 7 | `session.py:109-165` (WATCH/MULTI cap of 3), `auth/login.py` reports the eviction | `test_session_service.py:94,113,206,223`; `auth/test_session_cap_concurrency.py`; `LoginPage.test.tsx:143` | met |
 | 8 | `frontend/.../SessionActivityProvider.tsx` (deadline from `sessionExpiresInSeconds`), `api/queryClient.ts:5` (401 ends the session) | `SessionActivityProvider.test.tsx`; `useIdleTimer.test.ts` | met |
 
+Re-checked after TASK-272 (PRB-126): the session record is a plain `session:<id>` entry in Redis, so AC 1 to AC 8 hold only while no other process can write it. After TASK-272 Redis refuses unauthenticated commands (`NOAUTH`, `integration/test_redis_password.py`, `smoke-test.sh` section 10b) and sits on the `internal` `session-store` network that only `backend`, `celery-worker` and `celery-beat` join. The SR-030 code and tests above are unchanged and still pass (backend suite, TASK-272 run); the started-stack round trip (sign-in, `GET /me`, `POST /auth/session/extend`) passed through the proxy in `infra/log-secrets-check.sh`.
+
 ### SR-031 Web vulnerability mitigations
 
 | AC | Code | Test | Verdict |
@@ -156,11 +159,12 @@ Test paths are under `backend/tests/` unless they begin with `infra/` or `fronte
 | AC | Code | Test | Verdict |
 |---|---|---|---|
 | 1 | `backend/Dockerfile:20` (`USER medhub`), `frontend/Dockerfile:20` (`USER nginx`) | `infra/tests/test_images_non_root.py:47,51,55,68` | met |
-| 2 | `docker-compose.yml` (`${NAME:?...}`), every secret | `infra/tests/test_compose_secrets.py:54,70,144,151` | met |
-| 3 | `core/secret_settings.py:67-86,256-330` (`enforce()` in the lifespan, `main.py`) | `core/test_secret_settings.py:70,288` | met |
-| 4 | `infra/.env.example` (empty secrets), `infra/DEPLOY.md` | `backend/tests/test_env_example.py:37,71,94` | met |
+| 2 | `docker-compose.yml` (`${NAME:?...}`), every secret, `REDIS_PASSWORD` included after TASK-272 | `infra/tests/test_compose_secrets.py` (`REDIS_PASSWORD` in `SECRETS`, `BUILT_URLS`); `test_compose_redis.py` | met |
+| 3 | `core/secret_settings.py` (`enforce()` in the lifespan, `main.py`; `REDIS_URL` joined `SECRET_SETTINGS` in TASK-272) | `core/test_secret_settings.py` (Redis cases at 100-125, and the parametrised placeholder cases) | met |
+| 4 | `infra/.env.example` (empty secrets, `REDIS_PASSWORD=`), `infra/DEPLOY.md` (generation command, upgrade note) | `backend/tests/test_env_example.py:37,71,94`; `infra/tests/test_compose_redis.py` (template) | met |
 | 5 | `core/secret_settings.py:162-185` | `core/test_secret_settings.py:389,401`; `infra/tests/test_compose_object_store.py:242` | met |
 | 6 | Deployment definition, images, preflight | as AC 1 to 5 (the started-stack job not re-run) | met |
+| 7 | `docker-compose.yml:33-37` (`session-store`, `internal: true`), `:225-250` (`redis`: `requirepass` from a file in a `tmpfs`, no argument, `REDISCLI_AUTH` health check, `session-store` only), `:90,205,358,404` (`REDIS_URL` built from the guarded `REDIS_PASSWORD`), `core/secret_settings.py:27,55,205` (`REDIS_URL` refused without a real password) | `infra/tests/test_compose_redis.py` (definition, rendered config, no password in arguments); `core/test_secret_settings.py:100-125`; `test_lifespan.py`, `test_celery_start_up.py` (API, worker and beat refuse); `integration/test_redis_password.py` (real Redis: `-NOAUTH`, wrong password, the application signs in); started stack `infra/smoke-test.sh` section 10b and `infra/log-secrets-check.sh` (section 4a) | met (after TASK-272; was not met at `1618db3`, PRB-126) |
 
 ### SR-042 Client address and per-client rate limiting
 
@@ -192,10 +196,10 @@ Test paths are under `backend/tests/` unless they begin with `infra/` or `fronte
 
 | Verdict | Criteria |
 |---|---|
-| met | 65 |
+| met | 66 (65 at `1618db3` plus SR-041 AC 7, added by CR-012 D-23 and met after TASK-272) |
 | partly | 8 (SR-022 AC 2, SR-023 AC 7, SR-025 AC 4, AC 5, AC 7, SR-029 AC 5, SR-031 AC 5, AC 6) |
 | not met | 1 (SR-025 AC 6) |
-| Total | 74 (72 criteria of the 12 SRs, plus SR-033 AC 9 and SR-034 AC 8) |
+| Total | 75 (73 criteria of the 12 SRs, plus SR-033 AC 9 and SR-034 AC 8) |
 
 ## 3. The code new in CR-012
 
@@ -213,6 +217,15 @@ Test paths are under `backend/tests/` unless they begin with `infra/` or `fronte
   `ATTACHMENT_ACCESS` row with target type `patient` and the patient id only (`:231`, `:296`). A denied call
   writes no access row (`:250`). One observation: the decision row uses target type `attachment` with a
   patient id, which is not wrong but is a label the human may want aligned.
+
+- TASK-272 (PRB-126, after the commit reviewed): Redis requires `REDIS_PASSWORD`, read from a `tmpfs` file the
+  container writes at start (no command-line argument); the clients get `REDIS_URL` with the password, built in
+  Compose and refused without one by the start-up rule; Redis is on the `internal` network `session-store` with
+  `backend`, `celery-worker` and `celery-beat` only. Reviewed by reading `infra/docker-compose.yml`,
+  `core/secret_settings.py` and `infra/smoke-test.sh`, and by the probes in section 4a. No new finding. The
+  password is in the `redis` container's environment (`REDISCLI_AUTH`), so anyone who can run `docker inspect`
+  or `docker exec` on the host reads it; that is the same exposure as every other secret of the stack
+  (`POSTGRES_PASSWORD`, the object-store keys), which SR-041 does not forbid.
 
 ## 4. Findings
 
@@ -245,6 +258,31 @@ applied (same origin); the `SESSION_*` timeouts can be overridden by the operato
 required values); `ACCOUNT_UNLOCK` is audited with no actor; `remove_member` writes an audit row when there
 was no membership; `RequireAuth` redirects with `?next=` which `LoginPage` ignores, so there is no open
 redirect.
+
+### 4a. Update after TASK-272: PRB-126 resolved
+
+PRB-126 (Redis without a password) is resolved by TASK-272 (CR-012 D-23). The change was made on top of
+`1618db3` (HEAD `0e138f9` when it was written), in the commit of TASK-272. A commit cannot name its own hash,
+so this document names the task; the human's sign-off of TASK-113 (section 8) records the hash of the commit
+signed, which contains TASK-272. PRB-126 stays `open` in its record until QA approves
+TASK-272 and `resolved` then; the human closes it in MedTrace. The SR-041 table (AC 2, AC 3, AC 4, AC 7) and the
+SR-030 note in section 2 were re-checked against that commit's tree.
+
+Probes on a started stack (Compose project of its own, generated secrets, the pinned Redis image):
+
+| Probe | Result |
+|---|---|
+| `PING` and `SET session:probe` without the password, from the `redis` container and over the network from the backend container | refused, `NOAUTH Authentication required.` |
+| TCP connection to `redis:6379` from `reverse-proxy`, `frontend` and `postgres` | none: the name does not resolve (`NXDOMAIN`) |
+| The same from `backend`, `celery-worker` and `celery-beat` | connects; the backend writes and reads a key with the password from `REDIS_URL` |
+| `docker top` and `/proc/*/cmdline` of `redis`, `backend`, `celery-worker`, `celery-beat` searched for the password | not found (the check was shown to fail when the password was placed in an argument) |
+| The configuration file in the `tmpfs` | mode 0600, owned by `redis` |
+| Sign-in through the proxy, `GET /me`, `POST /auth/session/extend`, an erasure whose e-mail task the worker consumed | as before; `infra/log-secrets-check.sh`: neither the password nor the URL in the log of any of seven services |
+
+Residual points: one password serves all three clients (no ACL user per service) and the connection is not TLS;
+both were left out of TASK-272 on purpose (the network is internal and joined by three services of the same
+image). The existing `infra/.env` of a deployment must gain `REDIS_PASSWORD` before the next start (Compose stops
+and names it otherwise; `infra/DEPLOY.md`).
 
 ## 5. Dependency audit
 
@@ -306,8 +344,8 @@ example a hash).
 
 ## 8. Signature
 
-I have read this review. I accept the findings and decisions recorded for commit `1618db3`.
+I have read this review. I accept the findings and decisions recorded for the commit named below.
 
 Name: ______________________________  Date: ______________  Signature: ______________________________
 
-Commit reviewed: `1618db3`
+Commit reviewed: ______________________________ (the commit that holds the CR-012 fixes; the human enters it when signing)

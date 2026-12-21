@@ -7,6 +7,10 @@ import pytest
 
 from app.core.config import Settings
 
+# Settings that Compose builds from another template setting, so the template names that one
+# instead (TASK-272: REDIS_URL is built from REDIS_PASSWORD and is not a line of the template).
+_BUILT_IN_COMPOSE = {"REDIS_URL": "REDIS_PASSWORD"}
+
 
 def test_env_example_covers_all_settings_fields() -> None:
     env_example = Path(__file__).parents[2] / "infra" / ".env.example"
@@ -19,7 +23,7 @@ def test_env_example_covers_all_settings_fields() -> None:
         if (match := re.match(r"^([A-Z_][A-Z0-9_]*)=", line))
     }
     for field_name in Settings.model_fields:
-        env_key = field_name.upper()
+        env_key = _BUILT_IN_COMPOSE.get(field_name.upper(), field_name.upper())
         assert (
             env_key in defined_keys
         ), f"Settings field '{field_name}' is missing from infra/.env.example"
@@ -60,6 +64,7 @@ def test_env_example_has_no_object_store_default_strings() -> None:
 _TEMPLATE_SECRETS = (
     "POSTGRES_PASSWORD",
     "DATABASE_URL",
+    "REDIS_PASSWORD",
     "SMTP_PASSWORD",
     "AT_REST_ENCRYPTION_KEY",
     "OBJECT_STORE_SSE_KEY",
@@ -84,7 +89,8 @@ def test_env_example_secret_list_covers_the_application_rule() -> None:
         rule.DATABASE_OWNER_URL,
         rule.AT_REST_ENCRYPTION_RETIRED_KEYS,
     }
-    assert set(rule.SECRET_SETTINGS) - optional_not_in_template <= set(_TEMPLATE_SECRETS)
+    covered = {_BUILT_IN_COMPOSE.get(name, name) for name in rule.SECRET_SETTINGS}
+    assert covered - optional_not_in_template <= set(_TEMPLATE_SECRETS)
     # An optional secret that is in the template must be empty too.
     for name, value in _env_example_values().items():
         if name in rule.SECRET_SETTINGS:
