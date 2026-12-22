@@ -3,10 +3,10 @@ id: RISK-003
 type: risk
 title: DICOM image rendered incorrectly or the wrong study displayed
 status: approved
-version: "1.10"
+version: "1.11"
 author: Carlos Santiago Liceras
 created: "2026-09-17"
-updated: "2026-11-29"
+updated: "2026-12-22"
 hazard: An imaging study displayed with wrong pixel data, wrong window/level, wrong orientation or laterality, or belonging to another study.
 cause: A defect in DICOM parsing, frame selection, transfer-syntax handling or viewport state (or a browser-specific rendering quirk), an object in a transfer syntax the backend cannot decode faithfully being decoded anyway, or decoded pixel data served under a media type that presents it as a DICOM object → the viewer shows an image that does not faithfully represent the acquired data → the clinician interprets it as the patient's image.
 harm: Missed or wrong diagnosis leading to wrong or delayed treatment.
@@ -16,8 +16,8 @@ severity_residual: 4
 probability_residual: 2
 acceptability: alarp
 approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 55e18cc0d37d090f4087b6755c3db6debde9d85188ca745e24cfec3bd6354045
+approved_on: "2026-12-22"
+approved_digest: 4c31216e5729214bd38ad8c25f985a71edf1942f7f9f7c577261a9b4a53f3517
 approval_note: self-approved
 links:
   - target: SOUP-015
@@ -271,6 +271,8 @@ still not proposed (damaged-but-complete streams, Edge unverified, synthetic dat
 
 **Decided by:** the owner accepted version 1.9 on 2026-11-29; version 1.10 is pending the owner's approval.
 
+**Change analysis (CR-012 D-25, 2026-12-21, TASK-277).** The viewer libraries move from Cornerstone 5.17.2 to 5.29.x within major 5 (SOUP-038, 039, 040, 041, 043), which replaces `dcmjs` 0.52.2 by `@dcmjs-org/core` and `@dcmjs-org/legacy` (new SOUP records) and removes `adm-zip` (PRB-132). Every rendering control of this record depends on these libraries: decoding and the modality and VOI transforms, the series order, the identity values read from the object (SR-017 AC 12, now parsed by the new `@dcmjs-org` code) and the purge of the cache. No new hazard is introduced, but each control's evidence was obtained on 5.17.2, so it is re-obtained on 5.29.x: TS-020 TC-020.1 to TC-020.13 and TS-021 TC-021.1 to TC-021.7 on Chromium, Firefox and WebKit, locally and in hosted CI, with the reference tolerance (1 grey level) and the PRB-124 skip unchanged. A difference from a reference, a wrong order or a changed identity value is a PRB, never a tolerance change. The known anomalies recorded for 5.17.2 (SOUP-039, SOUP-045) are re-read for 5.29.x in the SOUP reviews. **Expected residual: 4 × 2 → alarp, unchanged**, once the rerun passes. Planned verification: TASK-277 AC 2 to AC 5.
+
 ## ALARP justification
 
 Severity is fixed by the clinical use of imaging. Probability is reduced to Remote by rendering only the authoritative object (verified: the bytes the module endpoint returns reach the loader unchanged), refusing every encoding that is not lossless and every object that cannot be shown completely, ordering a series by its geometry with a visible notice when it cannot, showing patient and study identity next to the image, purging the previous study, and verifying against reference images per browser: on 2026-11-29 the reference images matched within one grey level in Chromium, Firefox and WebKit, in every allow-listed lossless syntax, and the series order and slice index were correct on the rendered pixels of a shuffled 150-slice series. MedHub is a viewer for consultation, not a diagnostic workstation, so the clinician confirms findings on the acquiring system when it matters. A stream damaged in the middle but complete, in a lossless format that carries no integrity check, is displayed with visible local errors and no message (JPEG Lossless and JPEG 2000 in the TASK-246 run); the stored-object checksum covers damage after upload, not before, and the clinician's confirmation on the acquiring system is the remaining protection. Further reduction would require diagnostic-grade display certification, out of the intended use. Safari passed the manual check on 2026-11-29; Edge is not yet verified; the owner accepts the record knowing that.
@@ -307,6 +309,8 @@ viewer then shows the decode message and no image (availability, RISK-007), and 
 end-of-image check handles the padding byte (TS-020 TC-020.3). One WebGL context serves the viewer only;
 nothing else in the SPA uses WebGL.
 
+CR-012 D-25 (2026-12-21): the newer libraries add new third-party code to the parse path of every study shown (supply chain, RISK-010, RISK-001); the upgrade removes one high advisory and is reviewed per soup-management. Keeping 5.17.2 would leave the advisory; upgrading puts verified behaviour at stake, which the full rerun addresses.
+
 ## Version history
 
 - 1.1 (2026-10-21) — Approved (self-approved).
@@ -321,3 +325,4 @@ nothing else in the SPA uses WebGL.
 - 1.10 (2026-11-29) — Manual Safari pass recorded in the control rows, "Residual risk" and the ALARP justification; Edge
   stays pending. Scores unchanged (4 x 2 → alarp). Content change on an approved record, so the approval record is
   cleared and the record returns to `in_review`.
+- 1.11 (2026-12-21) — CR-012 D-25, §7.4 change analysis (Software Architect role): Cornerstone 5.17.2 → 5.29.x and dcmjs → @dcmjs-org (TASK-277) assessed; full rerun of TS-020 and TS-021 planned; "Risks introduced by controls" extended. Scores unchanged (4 × 2 → alarp). Content change, so the approval record is cleared and the record returns to review.

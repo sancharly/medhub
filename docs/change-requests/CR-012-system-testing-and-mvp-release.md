@@ -3,7 +3,7 @@ id: CR-012
 type: change-request
 title: "Phase 9: correct the release defects, complete patient erasure and release the MVP"
 status: in_progress
-version: "1.18"
+version: "1.19"
 author: Carlos Santiago Liceras
 created: "2026-12-11"
 updated: "2026-12-21"
@@ -164,6 +164,8 @@ links:
     relation: relates_to
   - target: TASK-276
     relation: relates_to
+  - target: TASK-277
+    relation: relates_to
   - target: TASK-113
     relation: relates_to
   - target: TASK-256
@@ -257,6 +259,7 @@ MedHub has no release. Before the first one, seven open problems have to be corr
 | Activation-link check by indexed token-hash lookup, migration 0016 (TASK-273, PRB-130, D-23) | None new; answers unchanged | Restores SR-026 AC 6 for the public GET route; the API cost no longer grows with the accounts | RISK-007 (1.25) |
 | Failed sign-ins limited per originating client address, 20 per 900 s, one audit row per address and window (TASK-274, PRB-134, D-23) | Users sharing one public address with an attacker can be refused for up to 15 minutes (availability); successes are not counted | Bounds password spraying and the Argon2id load; the per-account lockout is unchanged | RISK-005 (1.14), RISK-007, RISK-004 |
 | react-router-dom and transitive production packages upgraded within their major versions (TASK-275, PRB-132, D-23) | A patch release can change routing behaviour; checked by the unit, route and workflow specs | Removes advisories with a fix; remaining ones recorded with reachability in the SOUP reviews | RISK-010, RISK-001 |
+| Cornerstone viewer libraries 5.17.2 → 5.29.x; `dcmjs` replaced by `@dcmjs-org/core` and `@dcmjs-org/legacy`; `adm-zip` removed (TASK-277, PRB-132, D-25) | None new; every rendering, ordering, identity and purge control was verified on 5.17.2 and could change with the libraries, and the identity values are parsed by new code | Removes the last high production advisory; the controls are re-verified by the full TS-020 and TS-021 rerun on three engines, tolerance and PRB-124 skip unchanged; a difference is a PRB | RISK-003 (1.11), RISK-010, RISK-001 |
 | Disk or volume encryption a stated installation prerequisite; design text corrected (TASK-276, PRB-131, D-23) | None new; the control lives with the operator, whose recorded check is the evidence per installation | Covers the plain-text data at rest that the application does not field-encrypt | RISK-001 (1.11) |
 | Verification, CI and records | None | Verifies existing controls | RISK-003, RISK-010, RISK-012 |
 
@@ -302,9 +305,10 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 | 13b | TASK-273 | Activation-link check by token hash (PRB-130) | S | parallel possible |
 | 13c | TASK-274 | Per-client sign-in limit (PRB-134) | M | SR-042 1.1, ADD-006 1.6 re-approved; TASK-272 |
 | 13d | TASK-275 | Production npm upgrades with SOUP records (PRB-132) | M | parallel possible |
+| 13f | TASK-277 | Cornerstone 5.17.2 → 5.29.x, dcmjs and adm-zip removed; full viewer verification rerun (PRB-132, D-25) | M | TASK-275 committed; RISK-003 1.11 re-approved |
 | 13e | TASK-276 | Disk-encryption prerequisite and design text (PRB-131) | S | SR-022 1.6 re-approved; TASK-272 (same files) |
-| | **Checkpoint D3** | 13a to 13e QA approved; the five workflow specs on three engines and the hosted end-to-end run green; `docs/security/security-review-mvp.md` updated for the changed code; then the human signs TASK-113 | | human |
-| 14 | TASK-256 | Safari pass | S | human; after 13c and 13d (login page and router change) |
+| | **Checkpoint D3** | 13a to 13f QA approved; the five workflow specs on three engines and the hosted end-to-end run green; `docs/security/security-review-mvp.md` updated for the changed code; then the human signs TASK-113 | | human |
+| 14 | TASK-256 | Safari pass | S | human; after 13c, 13d and 13f (login page, router and viewer upgrade) |
 | | **Checkpoint E** | Code frozen; any later code change repeats 12 to 14 as affected | | |
 | 15 | TASK-257 | SOUP and support review | M | web access |
 | 16 | TASK-258 | TP-002, TR-003, risk re-scoring | M | human approval |
@@ -353,3 +357,4 @@ Dependencies are in each task. Corrections first, verification on the corrected 
 - 1.0 (2026-12-11) — Created (Software Architect role, GitHub sancharly/medhub#30).
 - 1.17 (2026-12-21) — D-24 added (plan gate for TASK-272 to TASK-276; rate limit 20 per 900 s; TASK-275 traced to SR-019). `in_progress`.
 - 1.18 (2026-12-21) — D-25 added (Cornerstone 5.29.x upgrade in its own task to remove adm-zip). `in_progress`.
+- 1.19 (2026-12-21) — TASK-277 planned as 13f (Software Architect role, D-25): Cornerstone 5.29.x with the full viewer verification rerun; Checkpoint D3 covers 13a to 13f; TASK-256 after 13f; §7.4 row added; RISK-003 1.11 drafted (`in_review`). `in_progress`.
