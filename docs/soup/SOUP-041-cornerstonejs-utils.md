@@ -2,19 +2,15 @@
 id: SOUP-041
 type: soup
 title: Cornerstone3D utils (@cornerstonejs/utils)
-status: approved
-version: "1.0"
+status: in_review
+version: "1.1"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-29"
+updated: "2026-12-21"
 manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
-anomaly_review: "2026-11-27"
-anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 23a409cc6430488df4d173e1fec417c37491c70611d05df8fc52501680afb29b
-approval_note: self-approved
+anomaly_review: "2026-12-21"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit --omit=dev (2026-12-21); https://api.osv.dev/v1/querybatch
 links:
   - target: ADD-022
     relation: relates_to
@@ -83,6 +79,11 @@ advisories list nothing; no open issue of `cornerstonejs/cornerstone3D` found by
 it. The advisories of its dependency `dcmjs` are evaluated in SOUP-040. No hazard-relevant anomaly is handed to
 `risk-management`.
 
+### Re-review of 2026-12-21 (TASK-275, PRB-132, CR-012 D-23)
+
+`npm audit` lists `@cornerstonejs/utils` 5.17.2 only through its dependency `dcmjs` 0.52.2 and `adm-zip` 0.5.17 (`npm audit` reports `@cornerstonejs/utils@5.29.8` as the fix, not a major: Cornerstone 5.27 and later (5.29.8 on 2026-12-21) no longer depend on `dcmjs`, and `dcmjs` 0.53.0 drops `adm-zip`; the upgrade is taken in a separate task (CR-012 D-25). Until then `adm-zip` is not reachable: no source map or built asset references it.). The evaluation is in SOUP-040:
+`adm-zip` is not in the built bundle and not reachable. OSV lists no advisory of its own for `@cornerstonejs/utils` 5.17.2. Version of this item unchanged (5.17.2).
+
 ## Monitoring
 
 Per [PLAN-002](../plans/PLAN-002-maintenance-plan.md): reviewed at every dependency change, before every
@@ -95,3 +96,4 @@ MedHub become PRBs.
 - 2026-11-27 — Record created at 5.17.2 by TASK-102 (viewer phase #29): new runtime dependency (peer), exact
   pin by the human (H-6). First anomaly-list review.
 - 2026-11-27 — Round 2 of TASK-102 (QA-R1-5): linked from RISK-003 `relates_to`; no behaviour of this package is relied on directly.
+- 2026-12-21 — Anomaly review repeated for the lock refresh of TASK-275 (PRB-132): audit finding through `dcmjs` and `adm-zip` evaluated in SOUP-040 (not reachable); item version unchanged (5.17.2). Record 1.0 → 1.1, approval record removed for re-approval.

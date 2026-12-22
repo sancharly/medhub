@@ -2,18 +2,15 @@
 id: SOUP-027
 type: soup
 title: React Router (react-router-dom)
-status: approved
-version: "1.1"
+status: in_review
+version: "1.2"
 author: Carlos Santiago Liceras
 created: "2026-10-21"
-updated: "2026-10-23"
+updated: "2026-12-21"
 manufacturer: Remix Software / Shopify
-soup_version: 7.18.0
-anomaly_review: "2026-10-22"
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-10-23"
-approved_digest: d361b60b3d562690a71f58be14c1465a7113eff63322ea2e72244ce35ddb92b7
-approval_note: self-approved
+soup_version: 7.18.8
+anomaly_review: "2026-12-21"
+anomaly_source: OSV.dev (react-router, react-router-dom 7.18.8 and 7.18.0); GitHub Advisory Database; https://github.com/remix-run/react-router/security/advisories; https://github.com/remix-run/react-router/blob/v7/packages/react-router/CHANGELOG.md; https://registry.npmjs.org/react-router-dom; npm audit --omit=dev (2026-12-21)
 links: []
 tags:
   - soup
@@ -21,7 +18,7 @@ tags:
   - class:B
 ---
 
-# SOUP-027 — React Router (react-router-dom) 7.18.0
+# SOUP-027 — React Router (react-router-dom) 7.18.8
 
 ## Functional and performance requirements
 
@@ -32,6 +29,61 @@ Client-side routing, authentication redirect and route composition.
 React 18 (SOUP-025).
 
 ## Anomaly list review
+
+### Review of 7.18.8 (2026-12-21, TASK-275, PRB-132, CR-012 D-23)
+
+**Version reviewed:** `react-router-dom` 7.18.8 and its runtime dependency `react-router` 7.18.8, as resolved by
+`frontend/package-lock.json` (npm registry `integrity` of `react-router-dom` 7.18.8, published 2026-12-16, not
+deprecated, equals the lock's `sha512-tBoMzcF2…`). The range in `frontend/package.json` went from `^7.18.0` to `^7.18.8`;
+the lock pins the exact version. Transitive `set-cookie-parser` went from 2.7.2 to 2.7.3 in the same refresh; `cookie` is unchanged.
+
+**Anomaly source:** OSV (npm); GitHub Advisory Database; GitHub Security Advisories for `remix-run/react-router`;
+React Router v7 changelog; npm registry metadata. Published information only; nothing from the package's repository was
+fetched to be built or run. `npm audit --omit=dev` was also run as a cross-check (see below).
+
+**Sources checked**
+
+- OSV, `POST https://api.osv.dev/v1/query` with `react-router` and `react-router-dom` at 7.18.8: no advisory for either.
+  The same query at 7.18.0 lists seven advisories, all fixed by 7.18.8 (table below). The OSV batch query of the 181
+  production packages of the new lock returned hits only for `adm-zip`, `fflate`, `glob` and `uuid` (see SOUP-038 to
+  SOUP-041); none for `react-router`, `cookie` or `set-cookie-parser`.
+- React Router v7 changelog, https://github.com/remix-run/react-router/blob/v7/packages/react-router/CHANGELOG.md,
+  7.18.3 to 7.18.8.
+- `npm audit --omit=dev` before the change (2026-12-21, 19 advisories, 8 high): `react-router` 7.18.0 flagged
+  ("fix available"); after it (12 advisories, 1 high): `react-router` no longer flagged.
+
+**Advisories that affected 7.18.0 and are fixed in 7.18.8**
+
+| Advisory | Subject | Fixed in | Applies to MedHub's use (declarative, client only) |
+|---|---|---|---|
+| GHSA-qwww-vcr4-c8h2 | RSC mode: action runs before the 400 response | 7.18.2 | No: unstable RSC APIs, not used |
+| GHSA-7m2v-44vx-v55w (CVE-2026-139997) | open redirect: tab character in `redirect()` paths | 7.18.3 | No: `redirect()` is a data-router and server API; MedHub navigates only to constant paths and `/patients/${id}/clinical-entries` |
+| GHSA-8wpx-2pj4-ggvx (CVE-2026-139999) | cross-scheme CSRF bypass in Origin validation | 7.18.3 | No: server action handling; MedHub's CSRF control is the backend's (SR-031) |
+| GHSA-x8j4-g9rr-8j87 (CVE-2026-139998) | ReDoS in `matchPath`/`matchRoutes` trailing-slash handling | 7.18.3 | Yes in kind: library-mode matching ran the code, but the route table is fixed and the input is the browser's own path, so no attacker-chosen pattern reaches it |
+| GHSA-mjj8-rxh9-q8f5 (CVE-2026-139994) | XSS: `escapeHtml` in meta refresh attributes | 7.18.4 | No: server rendering, not used |
+| GHSA-2rq8-3rm6-2w8f (CVE-2026-139995) | unauthenticated DoS: route-manifest expansion during SSR | 7.18.5 | No: server rendering, not used |
+| GHSA-qhgm-jj2j-75wj (CVE-2026-139996) | prototype pollution: vendored turbo-stream deserializer | 7.18.5 | No: framework-mode data transport, not used |
+
+**Behaviour changes 7.18.1 to 7.18.8 that touch declarative routing** (changelog): 7.18.3 route matching performance
+and client navigation URL validation (#15446); 7.18.6 path generation and URL validation across `href()`,
+`generatePath()`, links, forms, fetchers and redirects (#15787); 7.18.7 `matchPath` rejects patterns with more than 12
+optional (`?`) markers (#15829); 7.18.8 redirect and navigation targets that begin with three or more slashes, or a
+backslash after the first two slashes, are rejected as external (#15933), and optional-segment alignment (#15941). MedHub's
+route table (`frontend/src/app/App.tsx`) has no optional segments, and every `navigate()` and `<Navigate>` target is a
+constant path or the patient clinical-entries path built from an API id, so none of these changes alters a MedHub
+navigation. Verified by the unchanged routing tests (`routeRoles`, `App.lazy`, the navigation specs), the full unit
+suite and the five workflow end-to-end specs on Chromium, Firefox and WebKit (TASK-275 hand-off).
+
+**How MedHub uses it.** Unchanged from the review of 7.18.0 below: declarative mode only (`<BrowserRouter>`,
+`<Routes>`, `<Route>`, `<Navigate>`, `useNavigate`, `useLocation`, `useParams`, `<Outlet>`), no data router, framework
+mode, SSR or RSC, and no `@react-router/*` package. The `next` query parameter that `RequireAuth.tsx` sets is read by no
+component.
+
+**Judgement.** No anomaly is published for 7.18.8. The one advisory of the library-mode path (matchPath ReDoS) is fixed
+in it; the others never applied to MedHub's use. Not hazard-relevant for RISK-005 or RISK-001. No RISK input and no PRB
+(2026-12-21). PRB-132 is resolved for this package.
+
+### Previous review of 7.18.0 (2026-10-22, TASK-154, CR-001 AC-11)
 
 **Review date:** 2026-10-22 (TASK-154, CR-001 AC-11). **Version reviewed:** `react-router-dom`
 7.18.0 and its runtime dependency `react-router` 7.18.0, as resolved by
@@ -121,3 +173,9 @@ accountable. Hazard-relevant anomalies go to `risk-management`; defects affectin
   GHSA-qwww-vcr4-c8h2 applies to 7.18.0 (fixed in 7.18.2) but only to the unstable RSC APIs, which
   MedHub does not use (declarative routing); not hazard-relevant, no escalation. Record 1.0 → 1.1,
   approval record removed for re-approval.
+- 2026-12-21 — 7.18.0 → 7.18.8 (TASK-275, PRB-132, CR-012 D-23; range `^7.18.0` → `^7.18.8` in `frontend/package.json`, lock
+  pinned; `set-cookie-parser` 2.7.2 → 2.7.3). Reason: seven advisories listed by OSV and `npm audit` for 7.18.0, fixed in
+  7.18.2 to 7.18.5. Impact analysis: patch releases of the same minor; changelog 7.18.1 to 7.18.8 read, behaviour changes
+  to URL validation and `matchPath` do not alter MedHub's constant navigation targets and route table; no source change;
+  RISK-005 and RISK-001 have no control that depends on the changed behaviour; routing tests and the five workflow
+  specs on three engines pass. Record 1.1 → 1.2, approval record removed for re-approval.

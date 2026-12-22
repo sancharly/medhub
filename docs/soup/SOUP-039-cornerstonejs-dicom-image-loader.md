@@ -2,19 +2,15 @@
 id: SOUP-039
 type: soup
 title: Cornerstone3D DICOM image loader (@cornerstonejs/dicom-image-loader)
-status: approved
-version: "1.0"
+status: in_review
+version: "1.1"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-29"
+updated: "2026-12-21"
 manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
-anomaly_review: "2026-11-27"
-anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues; https://github.com/cornerstonejs/codecs/issues; npm audit
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 0f25689f42c470fda714ff48ef283636c67540cdabfa09bd469f64452b994a51
-approval_note: self-approved
+anomaly_review: "2026-12-21"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/issues; https://github.com/cornerstonejs/codecs/issues; npm audit --omit=dev (2026-12-21); https://api.osv.dev/v1/querybatch
 links:
   - target: ADD-022
     relation: relates_to
@@ -160,6 +156,15 @@ the repository advisories list nothing for 5.17.2, but the issue tracker does:
 
 No other hazard-relevant anomaly was found for 5.17.2.
 
+### Re-review of 2026-12-21 (TASK-275, PRB-132, CR-012 D-23)
+
+**`uuid` 9.0.1 (declared dependency, exact pin; GHSA-w5hq-g745-h8pq, moderate, v3/v5/v6 with a `buf` argument; fixed in 11.1.1, a major version): no fix inside the
+pin, unchanged in the lock. Not reachable (re-checked):** no file of the installed loader's `dist` mentions `uuid`, and the source-map package list of the
+built bundle does not contain `uuid`; the loader's own `uuidv4` helper is Cornerstone code. `npm audit` lists `@cornerstonejs/dicom-image-loader` only through
+`uuid`, `@cornerstonejs/core` and `@cornerstonejs/metadata` (SOUP-038, SOUP-040).
+
+Sources: OSV `POST https://api.osv.dev/v1/querybatch` with the 181 production packages of the new `frontend/package-lock.json`; `npm audit --omit=dev` (npm 10.8.2, 2026-12-21; 12 advisories after the refresh, 1 high); the GitHub Advisory Database entries cited. Reachability was judged from a `vite build --sourcemap` of the new lock: the list of `node_modules` packages in its source maps contains `dcmjs`, `fflate`, `@kitware/vtk.js` and `react-router`, and none of `adm-zip`, `uuid`, `shelljs`, `glob`, `js-yaml`, `brace-expansion`, `postcss`, `nanoid` or `source-map-js`. Version of this item unchanged (5.17.2).
+
 ## Monitoring
 
 Per [PLAN-002](../plans/PLAN-002-maintenance-plan.md): reviewed at every dependency change, before every
@@ -181,3 +186,4 @@ MedHub become PRBs.
   picture as the uncompressed control; **#1925 not reproduced**: Rescale Slope 0.5 (intercept -100) and 0.25 (intercept 50), uncompressed and SV1, rendered with
   the cached samples equal to stored x slope + intercept and no black image. Both stay known anomalies (no PRB) and are re-read at each release. The
   objects are synthetic and small (128 x 128); the reporter's own file for #757 was not fetched. Impact: RISK-003.
+- 2026-12-21 — Anomaly review repeated for the lock refresh of TASK-275 (PRB-132): `uuid` 9.0.1 advisory still without a fix inside the exact pin, still not in the bundle; item version unchanged (5.17.2). Record 1.0 → 1.1, approval record removed for re-approval.

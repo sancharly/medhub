@@ -2,19 +2,15 @@
 id: SOUP-038
 type: soup
 title: Cornerstone3D core (@cornerstonejs/core)
-status: approved
-version: "1.0"
+status: in_review
+version: "1.1"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-29"
+updated: "2026-12-21"
 manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
-anomaly_review: "2026-11-27"
-anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 7f0d64e587c5c24055ac345f4515560a35647271dae1b06e5f8b1a058b28da83
-approval_note: self-approved
+anomaly_review: "2026-12-21"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit --omit=dev (2026-12-21); https://api.osv.dev/v1/querybatch
 links:
   - target: ADD-022
     relation: relates_to
@@ -149,6 +145,28 @@ hazard-relevant anomaly of this package is handed to `risk-management`.
 Evidence that the pipeline renders correctly is not an anomaly review: the reference-image cases of
 TASK-246 (generated CT, MR and X-ray objects with known values per browser) are the control (RISK-003).
 
+### Re-review of 2026-12-21 (TASK-275, PRB-132, CR-012 D-23)
+
+**Transitive packages refreshed in the lock (all under `@kitware/vtk.js` 36.4.1, shared with SOUP-043), no direct dependency changed.**
+`postcss` 8.5.15 → 8.5.35 (through `autoprefixer`), `nanoid` 3.3.13 → 3.3.20 and `source-map-js` 1.2.1 → 1.3.0 (through `postcss`), `js-yaml`
+4.2.0 → 4.3.3 (through `xmlbuilder2`), `brace-expansion` 1.1.15 → 1.1.22 (through `minimatch` and `glob` 7.2.3 under `shelljs`). Each had an advisory
+with a fix inside its major version (`npm audit fix` without `--force`); `npm audit` no longer lists any of them. None of the five is in the built
+bundle (as the review of 2026-11-27 found), so the refresh changes no shipped code; the unit suite, the build with its 165 kB budget and the end-to-end
+specs ran on the new lock.
+
+**Advisories left, no fix available inside the pinned versions (`npm audit`: `No fix available`):**
+
+- `fflate` 0.7.3 (GHSA-px8p-9vwx-vf98, moderate; fixed in 0.7.5 and later): vtk.js 36.4.1 declares it with an exact version. **Not reachable** (unchanged
+  finding): the bundle imports only `decompressSync` from `fflate` (`@kitware/vtk.js/IO/XML/XMLReader.js`), not `unzipSync`, and MedHub never passes a ZIP
+  or a vtk XML file to the viewer.
+- `shelljs` 0.8.5 → `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g, moderate, published 2026-12-04: an absolute `ignore` pattern is bypassed when `root` or `cwd`
+  contains braces; fixed in 14.0.6, a major version). vtk.js declares `shelljs` exactly. **Not reachable:** command-line tooling of vtk.js, absent from
+  the bundle (source-map package list above), never run in the browser; MedHub passes no glob pattern anywhere.
+- `@kitware/vtk.js`, `@cornerstonejs/core` and `@cornerstonejs/tools` are listed by `npm audit` only because they depend on the two packages above; OSV
+  lists no advisory of their own for 5.17.2 or 36.4.1.
+
+Sources: OSV `POST https://api.osv.dev/v1/querybatch` with the 181 production packages of the new `frontend/package-lock.json`; `npm audit --omit=dev` (npm 10.8.2, 2026-12-21; 12 advisories after the refresh, 1 high); the GitHub Advisory Database entries cited. Reachability was judged from a `vite build --sourcemap` of the new lock: the list of `node_modules` packages in its source maps contains `dcmjs`, `fflate`, `@kitware/vtk.js` and `react-router`, and none of `adm-zip`, `uuid`, `shelljs`, `glob`, `js-yaml`, `brace-expansion`, `postcss`, `nanoid` or `source-map-js`. Version of this item unchanged (5.17.2).
+
 ## Monitoring
 
 Per [PLAN-002](../plans/PLAN-002-maintenance-plan.md): reviewed at every dependency change, before every
@@ -169,3 +187,4 @@ MedHub become PRBs.
   `vite.config.ts`, see the build note); `d3-array` and `d3-interpolate`, which `@kitware/vtk.js` uses through
   `d3-scale`, went from 3.2.5 and 3.0.2 to 3.2.4 and 3.0.1 when `@cornerstonejs/tools` (SOUP-043) was installed (OSV
   lists nothing for either). Version of this item unchanged (5.17.2).
+- 2026-12-21 — Transitive refresh under `@kitware/vtk.js` (TASK-275, PRB-132, CR-012 D-23): `postcss`, `nanoid`, `source-map-js`, `js-yaml`, `brace-expansion` to fixed patch/minor versions (see the re-review); item version unchanged (5.17.2). Impact analysis: none of the five is in the viewer bundle, so no viewer behaviour or risk control (RISK-003, RISK-001) depends on them; unit suite, build budget and end-to-end specs ran on the new lock. Record 1.0 → 1.1, approval record removed for re-approval.

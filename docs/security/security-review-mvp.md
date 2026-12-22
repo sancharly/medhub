@@ -10,7 +10,7 @@ Retrospective review of the authentication, session, authorization, identity, au
 | Reviewer | software-developer agent, for the human's signature |
 | Status | Draft for signature. Not signed. |
 | Records | TASK-113, PRB-103 (the deviation: the review was not done before the merge, CR-012 D-6), PRB-126 to PRB-135 (findings) |
-| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a). 2026-12-21, TASK-273: PRB-130 resolved (section 4b); SR-026 AC 6 and SR-033 rows re-checked. 2026-12-21, TASK-274: PRB-134 resolved (section 4c; count-before-evaluation after QA round 1); SR-002, SR-029 and SR-042 rows re-checked |
+| Updated | 2026-12-21, TASK-272: PRB-126 resolved (section 4a); SR-041 and SR-030 rows re-checked (section 3, section 4a). 2026-12-21, TASK-273: PRB-130 resolved (section 4b); SR-026 AC 6 and SR-033 rows re-checked. 2026-12-21, TASK-274: PRB-134 resolved (section 4c; count-before-evaluation after QA round 1); SR-002, SR-029 and SR-042 rows re-checked. 2026-12-21, TASK-275: PRB-132 partly resolved (section 4d; `adm-zip` waits for the Cornerstone task of CR-012 D-25); `npm audit` re-run on the new lock (section 5) |
 
 ## 1. Scope and method
 
@@ -250,7 +250,7 @@ human sets the criticality; an open `critical` PRB blocks the release gate. No o
 | PRB-129 | `DELETE /accounts/{id}` answers 404, 400 or 403 before the authorization decision, so any signed-in user can test whether an account id exists and whether an e-mail and type match; no decision row for the 404 and 400 | minor | SR-023 AC 7, SR-031 AC 5 |
 | PRB-130 | `GET /activation/{token}` loads every account to find the token (`api/routers/activation.py:43-51`): an unauthenticated, unthrottled full-table scan. PRB-022 was rejected after looking only at `identity/activation.py`. SR-026 AC 6 (a token validation reads at most one account row) is not met for the GET route; TC-018.6 tests only `ActivationService.activate` | major | SR-026 AC 6, SR-031, SR-033 |
 | PRB-131 | Only the clinical entry description and the anonymized dataset are field-encrypted. Names, dates of birth, e-mail, appointments, notification text, and health data in attachment file names and DICOM metadata are plain text, and the volume encryption the design relies on is neither configured nor required by the deployment guide | major | SR-022 AC 2 |
-| PRB-132 | `npm audit --omit=dev` reports 19 advisories (8 high), among them `react-router-dom` 7.18.0 (direct, fix 7.18.5); `adm-zip` through `dcmjs` has no fix. Dev-only: 5 critical (section 5). Overlaps TASK-257 | minor | SR-031 |
+| PRB-132 | `npm audit --omit=dev` reports 19 advisories (8 high), among them `react-router-dom` 7.18.0 (direct, fix 7.18.5); `adm-zip` through `dcmjs` has no fix. Dev-only: 5 critical (section 5). Overlaps TASK-257 | minor | SR-031; partly resolved by TASK-275 (section 4d), `adm-zip` by the Cornerstone task of CR-012 D-25 |
 | PRB-133 | The lockout audit row cannot carry the attempted username (closed fields), and a lockout of an unknown address is not audited | minor | SR-029 AC 5 |
 | PRB-134 | `POST /auth/login` has no per-client rate limit: password spraying across accounts is unbounded and each attempt costs an Argon2id hash (`auth/login.py:80-96`); `docs/design/11-risks-and-technical-debt.md:43` lists it as open | major | SR-031, SR-042, RISK-005; resolved by TASK-274, section 4c |
 | PRB-135 | Test isolation: `tests/audit/test_authz_decision_audit.py::test_allowed_deletion_of_own_account_writes_one_row` returns 503 when `tests/identity/test_activation.py` runs before it (`uv run pytest tests/identity/test_activation.py tests/audit/test_authz_decision_audit.py`). Not a product defect | minor | none |
@@ -346,6 +346,27 @@ Counting is in Redis, so a flush of Redis (or its loss) resets the counters. A R
 with a server error, as it already did for the lockout and the session store. The activation routes stay
 unthrottled (section 4b).
 
+### 4d. Update after TASK-275: PRB-132 partly resolved
+
+PRB-132 (production npm advisories) is partly resolved by TASK-275 (CR-012 D-23), in the commit of TASK-275. A commit cannot
+name its own hash, so this document names the task; the human's sign-off of TASK-113 (section 8) records the hash of
+the commit signed, which contains TASK-275. PRB-132 stays `open` in its record until the Cornerstone task of CR-012 D-25 is done too
+(QA decision at TASK-275); the human closes it in MedTrace.
+
+`react-router-dom` and `react-router` went from 7.18.0 to 7.18.8 (`^7.18.8`; the seven advisories OSV lists for 7.18.0
+are fixed in 7.18.2 to 7.18.5, none for 7.18.8). `npm audit fix --omit=dev` without `--force` refreshed `postcss`,
+`nanoid`, `source-map-js`, `js-yaml` and `brace-expansion` inside their majors, and `set-cookie-parser` followed
+`react-router`. No source file changed. Section 5 gives the audit re-run. SOUP-027, 038, 039, 040, 041 and 043 carry the
+version, the dated anomaly review and the reachability of each remaining advisory. `adm-zip` is the one advisory with a fix in major 5 that this task does not take: Cornerstone 5.27 and later (5.29.8 on 2026-12-21) no longer depend on `dcmjs`, and `dcmjs` 0.53.0 drops `adm-zip`; the upgrade is taken in a separate task (CR-012 D-25). Until then `adm-zip` is not reachable: no source map or built asset references it. PRB-132 is resolved in full only after that task.
+
+| Check | Result |
+|---|---|
+| `npm audit --omit=dev` (npm 10.8.2, 2026-12-21) | before 19 (11 moderate, 8 high); after 12 (11 moderate, 1 high, 0 critical) |
+| `npm ci` from the new lock | reproducible on Node 20.19.0 and Node 24.22.2 (npm 11.19.1); lock unchanged |
+| lint, typecheck, `npx vitest run` (Node 20.19.0) | 0 errors; 64 files passed, 4 skipped; 957 tests passed, 24 skipped |
+| `npm run build` | initial JavaScript 163.16 kB gzip, budget 165 kB |
+| `run-ci.sh production`, chromium, firefox, webkit (project `medhub-t275`) | five workflow specs 144 passed, 3 skipped as before; `prb113` 1 passed; viewer controls and csp 6 passed; 150-slice series 9 passed |
+
 ## 5. Dependency audit
 
 Date 2026-12-21 (about 07:10 UTC). Tools: uv 0.11.23; pip-audit 2.10.1 (run through `uvx`, it is not in the
@@ -363,14 +384,20 @@ Backend, `uv export --frozen --no-hashes --no-emit-project` into a requirements 
 
 Frontend:
 
-- `npm audit --omit=dev`: 19 vulnerabilities (11 moderate, 8 high, 0 critical) of 174 production packages.
-  `react-router` and `react-router-dom` 7.18.0 (direct, high, fix 7.18.5; most advisories concern server
+- `npm audit --omit=dev`, commit reviewed: 19 vulnerabilities (11 moderate, 8 high, 0 critical) of 174 production
+  packages: `react-router` and `react-router-dom` 7.18.0 (direct, high, fix 7.18.5; most advisories concern server
   rendering, two concern library mode: path-matching ReDoS and a `redirect()` open redirect, the app
   navigates only to fixed paths), `postcss`, `nanoid`, `source-map-js`, `js-yaml`, `brace-expansion` (high,
   fixes available, build-time or transitive), `adm-zip` through `dcmjs` 0.52.2 (high, no fix; not imported by
   the build and not in `dist/assets`), and moderate items in `@cornerstonejs/*`, `@kitware/vtk.js`, `fflate`,
-  `glob`, `shelljs`, `uuid` (no fix). Reachability beyond the above was not established.
-- Full `npm audit`: 40 vulnerabilities (26 moderate, 9 high, 5 critical). The 5 critical are development
+  `glob`, `shelljs`, `uuid` (no fix). The `adm-zip` fix in Cornerstone 5.27 and later was found later (next item).
+- `npm audit --omit=dev` re-run on the lock of TASK-275 (section 4d): 12 vulnerabilities (11 moderate, 1 high, 0
+  critical). The high one is `adm-zip` 0.5.17 (its parents are `dcmjs` and the `@cornerstonejs/*` packages). It has a fix inside Cornerstone major 5: Cornerstone 5.27 and later (5.29.8 on 2026-12-21) no longer depend on `dcmjs`, and `dcmjs` 0.53.0 drops `adm-zip`; the upgrade is taken in a separate task (CR-012 D-25). Until then `adm-zip` is not reachable: no source map or built asset references it. The other advisories left are
+  the moderate ones: `fflate`, `glob`, `shelljs`, `uuid` and the packages that depend on them. None of those has a fix
+  inside the pinned versions, and none is in the built bundle or reachable (the package list of a source-mapped
+  build holds none of `adm-zip`, `uuid`, `shelljs`, `glob`; `fflate` only through `decompressSync`); the reasoning is
+  in the anomaly review of SOUP-038, 039, 040, 041 and 043.
+- Full `npm audit`: 40 vulnerabilities (26 moderate, 9 high, 5 critical); 35 (26 moderate, 4 high, 5 critical) after TASK-275. The 5 critical are development
   tools: `vite` <= 6.4.5, `vitest`, `@vitest/coverage-v8`, `tinypool`, `cross-spawn` (Windows). They do not
   run in the deployed image. The raw outputs were not kept in the repository.
 

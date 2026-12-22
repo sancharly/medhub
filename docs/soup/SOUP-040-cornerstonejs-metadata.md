@@ -2,19 +2,15 @@
 id: SOUP-040
 type: soup
 title: Cornerstone3D metadata (@cornerstonejs/metadata)
-status: approved
-version: "1.0"
+status: in_review
+version: "1.1"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-29"
+updated: "2026-12-21"
 manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
-anomaly_review: "2026-11-27"
-anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/dcmjs-org/dcmjs/security-advisories; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 482a063eeb3d30862001cc88e6f660ce2382ef98191e784ebeaada55fc37cf35
-approval_note: self-approved
+anomaly_review: "2026-12-21"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/dcmjs-org/dcmjs/security-advisories; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit --omit=dev (2026-12-21); https://api.osv.dev/v1/querybatch
 links:
   - target: ADD-022
     relation: relates_to
@@ -50,8 +46,8 @@ packages are mocked there (ADR-0025 decision 9). Licence: MIT.
 Peers and dependencies: `@cornerstonejs/utils` 5.17.2 (SOUP-041), `dcmjs` 0.52.0 (MIT; declares
 `engines.node >= 22.13`), `@cornerstonejs/calculate-suv` 1.0.3 (PT only, not used), and through `dcmjs`:
 `adm-zip` 0.5.17, `gl-matrix` 3.4.4, `lodash.clonedeep`, `loglevel`, `ndarray` and `pako` 2.1.0. Pinned exactly at 5.17.2 (`npm install --save-exact`, decision H-6) in `frontend/package.json` and held by `frontend/package-lock.json` and `npm ci`. Published 2026-11-13T00:47Z.
-Even `@cornerstonejs/metadata` 5.20.3 (the newest on the review date) pins `dcmjs` 0.52.0 exactly, so a newer
-Cornerstone release does not change the `dcmjs` version.
+Even `@cornerstonejs/metadata` 5.20.3 (the newest on the review date) pinned `dcmjs` 0.52.0 exactly, so a newer
+Cornerstone release did not change the `dcmjs` version then. Update of 2026-12-21: Cornerstone 5.27 and later (5.29.8 on 2026-12-21) no longer depend on `dcmjs`, and `dcmjs` 0.53.0 drops `adm-zip`; the upgrade is taken in a separate task (CR-012 D-25). Until then `adm-zip` is not reachable: no source map or built asset references it.
 
 **Override (round 2, 2026-11-27, human decision (c), QA-R1-3).** `frontend/package.json` declares
 `"overrides": { "dcmjs": "0.52.2" }`, so `npm ci` resolves `dcmjs` **0.52.2** (published 2026-10-15) for both
@@ -127,6 +123,17 @@ evaluated, and one transitive package flagged by `npm audit`:
 
 No hazard-relevant anomaly is handed to `risk-management` for this package.
 
+### Re-review of 2026-12-21 (TASK-275, PRB-132, CR-012 D-23)
+
+**`adm-zip` 0.5.17 (declared by `dcmjs` 0.52.2, which `frontend/package.json` overrides; `npm audit` high; a fix exists within Cornerstone major 5, see below): eight advisories, the same as on
+2026-11-27** (GHSA-vwc7-r8mq-g2x9 symlink extraction, GHSA-7q85-xj36-vmfc, GHSA-rcw4-f5rp-g42v, GHSA-j5f4-cc29-5x44, GHSA-p634-w6r4-rjp2, GHSA-c6fg-446q-cg94,
+GHSA-8238-w5pm-2374, GHSA-xcpc-8h2w-3j85; all within `<= 0.6.0`, no fixed version of `adm-zip` itself is published). **Fix path:** Cornerstone 5.27 and later (5.29.8 on 2026-12-21) no longer depend on `dcmjs`, and `dcmjs` 0.53.0 drops `adm-zip`; the upgrade is taken in a separate task (CR-012 D-25). Until then `adm-zip` is not reachable: no source map or built asset references it. **Not reachable (re-checked):** the published `dcmjs` builds
+(`build/dcmjs.js`, `dcmjs.es.js`, `dcmjs.min.js`) contain no reference to `adm-zip`, and the package is absent from the source-map package list of the built
+bundle and from `dist/assets`; every one of these advisories concerns ZIP reading or extraction, which MedHub does not do in the browser. `dcmjs` itself is in
+the bundle (0.52.2) with no advisory in OSV. `npm audit` lists `@cornerstonejs/metadata` only through `dcmjs`. A reachable use would become a PRB; none was found.
+
+Sources: OSV `POST https://api.osv.dev/v1/querybatch` with the 181 production packages of the new `frontend/package-lock.json`; `npm audit --omit=dev` (npm 10.8.2, 2026-12-21; 12 advisories after the refresh, 1 high); the GitHub Advisory Database entries cited. Reachability was judged from a `vite build --sourcemap` of the new lock: the list of `node_modules` packages in its source maps contains `dcmjs`, `fflate`, `@kitware/vtk.js` and `react-router`, and none of `adm-zip`, `uuid`, `shelljs`, `glob`, `js-yaml`, `brace-expansion`, `postcss`, `nanoid` or `source-map-js`. Version of this item unchanged (5.17.2).
+
 ## Monitoring
 
 Per [PLAN-002](../plans/PLAN-002-maintenance-plan.md): reviewed at every dependency change, before every
@@ -147,3 +154,4 @@ MedHub become PRBs.
   uncompressed, and .4.70, .4.80 and .4.90 objects, in Chromium) all ran on 0.52.2; there is no browser run on 0.52.0 to
   compare with. Risk controls that depend on the parse: the modality LUT and the default window are shown by the
   TASK-246 reference images, which will run on 0.52.2. Version of the record unchanged.
+- 2026-12-21 — Anomaly review repeated for the lock refresh of TASK-275 (PRB-132): `adm-zip` 0.5.17 (8 advisories; removed by Cornerstone 5.27 or later, which the human takes in its own task, CR-012 D-25) re-judged not reachable; `dcmjs` 0.52.2 unchanged; item version unchanged (5.17.2). Record 1.0 → 1.1, approval record removed for re-approval.

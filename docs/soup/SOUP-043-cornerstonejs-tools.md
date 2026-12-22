@@ -2,19 +2,15 @@
 id: SOUP-043
 type: soup
 title: Cornerstone3D tools (@cornerstonejs/tools)
-status: approved
-version: "1.0"
+status: in_review
+version: "1.1"
 author: Carlos Santiago Liceras
 created: "2026-11-27"
-updated: "2026-11-29"
+updated: "2026-12-21"
 manufacturer: Cornerstone.js (cornerstonejs organisation)
 soup_version: 5.17.2
-anomaly_review: "2026-11-27"
-anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit
-approved_by: Carlos Santiago Liceras
-approved_on: "2026-11-29"
-approved_digest: 86bfec129ec07a3539e3742101ecaf912e0aef6b58216d27f781cae3e2418ce2
-approval_note: self-approved
+anomaly_review: "2026-12-21"
+anomaly_source: OSV.dev; GitHub Advisory Database; https://github.com/cornerstonejs/cornerstone3D/security/advisories; https://github.com/cornerstonejs/cornerstone3D/releases/tag/v5.17.2; https://github.com/cornerstonejs/cornerstone3D/issues; npm audit --omit=dev (2026-12-21); https://api.osv.dev/v1/querybatch
 links:
   - target: ADD-022
     relation: relates_to
@@ -156,6 +152,13 @@ added. Four open issues concern the tools MedHub uses; none makes the displayed 
 - Evidence that the tools do the right thing is not an anomaly review: the controls are verified in a browser
   (TASK-246, TS-021) and the display of the window, zoom and slice comes from the viewport, not from the tools.
 
+### Re-review of 2026-12-21 (TASK-275, PRB-132, CR-012 D-23)
+
+Shares the `@kitware/vtk.js` 36.4.1 tree with SOUP-038: its `postcss`, `nanoid`, `source-map-js`, `js-yaml` and `brace-expansion` entries were refreshed in the lock
+(TASK-275; versions and the bundle check are in SOUP-038), and the remaining `fflate` and `shelljs`/`glob` advisories are evaluated there (not reachable).
+`@cornerstonejs/tools` 5.17.2 itself has no advisory in OSV; `npm audit` lists it only through `@cornerstonejs/core` and `@kitware/vtk.js`.
+Its direct code is unchanged and none of the changed packages is in the bundle. Version of this item unchanged (5.17.2).
+
 ## Monitoring
 
 Per [PLAN-002](../plans/PLAN-002-maintenance-plan.md): reviewed at every dependency change, before every
@@ -174,3 +177,4 @@ re-read this record, not a reason to act (the call is a configuration lookup). H
   display read from the viewport) and RISK-010; the `d3-array` and `d3-interpolate` versions under `@kitware/vtk.js`
   went from 3.2.5 and 3.0.2 to 3.2.4 and 3.0.1. ADD-022 is approved; the link to this record is on this side
   (`relates_to` ADD-022), and RISK-003 links here.
+- 2026-12-21 — Transitive refresh under the shared `@kitware/vtk.js` tree (TASK-275, PRB-132): see SOUP-038; item version unchanged (5.17.2). Impact analysis as in SOUP-038 (no changed package is in the bundle). Record 1.0 → 1.1, approval record removed for re-approval.
